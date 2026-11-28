@@ -19,3 +19,9 @@ Fontes: `src/bar.ts` (ajuste, débito em lote) e `src/manifest-bars.ts` (rótulo
 
 - `barLabelKey(rótulo)` — o rótulo como se compara: NFD sem marcas `\p{M}`, `trim`, minúsculas ("Pontos de Ação " = "pontos de acao"). O `resolveSheetBar` do client (`bars.adjust` por nome) usa este; o bootstrap da ficha tem cópia própria porque é serializado no frame e não importa nada.
 - `missingManifestBars(existentes, manifesto, teto)` → `{ added, skipped }`: as barras do manifesto que o dono não tem (pelo `barLabelKey`), na ordem do manifesto, até `teto` barras no total; as que faltam e não cabem voltam em `skipped` pelo rótulo. As existentes nunca mudam; rótulo repetido no manifesto entra uma vez. Genérica no tipo (a entrada do manifesto volta inteira, com cor e máximo). Teto que não é inteiro ≥ 1 → `RangeError` citando o valor.
+
+## Fases da barra principal (`src/bar-phase.ts`)
+
+- `BarPhase` = `{ upTo, imageAssetId }` ("até `upTo`%", 0–100 inteiro; imagem `null` = o asset sumiu). `barPhaseImageOf(barra, fases)` → a imagem da fase ou `null` (a arte de sempre): a barra está em `atual ÷ máximo` (o **temp não conta**), na fase de menor limiar que ainda a cobre ("até 50%" inclui 50%); acima de todos os limiares, nenhuma; abaixo do menor, fica nele (zero e negativo inclusos). A conta é cruzada (`atual × 100 ≤ limiar × máximo`): 1 de 3 cabe em "até 34%" e não em "até 33%". A ordem da lista não importa; sem barra (`undefined`), `null`. Limiar fora de 0–100 ou não inteiro → `RangeError` citando o valor.
+- `phaseListOf({ activeFormId, forms, tokenPhases })` → a lista que vale: a da forma mostrada (forma **sem** fases = nenhuma, nunca as do token) ou, sem forma ativa da lista, as do token. Usado pelo mapper do server e pelo client ([`../tokens/fases-da-barra.md`](../tokens/fases-da-barra.md)).
+- Spec: `test/bar-phase.spec.ts`.

@@ -27,6 +27,8 @@ Os tetos do plano nos comandos de token (barras, formas, tipo de aura, bloqueado
 - Bloqueadores além do teto: desligar (`blocksSight: false`) não conta (`blockersTurnedOn` = 0) e passa; religar é `room`. O bloqueador não tem outra configuração, então não há `readOnly`.
 - Ordem no serviço: depois da trava e do achar o token, antes de contar tokens e de gravar; recusa não grava, não sobe versão nem publica. O ack leva `planLimit` pelo `toAckError` do `board-command-edge.ts`.
 
+- Fases da barra principal (`tokenBarPhases`): por lista (a do token e a de cada forma), só o crescimento é recusado, e o teto é o maior entre a mesa e quem edita (`tokenPhasePlanOf`, que só lê o plano do editor quando a mesa não basta). Detalhe em [`fases-da-barra.md`](fases-da-barra.md).
+
 ## Barras pelo SDK da ficha e pelo modelo
 
 - Nada da ficha muda a configuração de uma barra que existe: `bars.adjust` e `bars.spend` mexem só nos valores (jogo, livres na barra além do teto) e `bars.create` só acrescenta depois das barras (achar pelo rótulo devolve o id sem gravar). Por isso o `sheet-bars.service.ts` e o `sheet-bar-creation.bo.ts` não chamam o `requireEditable`.

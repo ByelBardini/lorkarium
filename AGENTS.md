@@ -102,7 +102,7 @@ Uma linha por **hub**; o detalhe mora no arquivo, não nesta tabela. O hub de um
 | library          | Biblioteca: grids, imagens, pastas, visibilidade, apresentação e ativação               | [`docs/context/library.md`](docs/context/library.md)                   |
 | library-maps     | Mapas da biblioteca: tabelas, regiões, link sobrevivente, Principal, DAOs               | [`docs/context/library-maps.md`](docs/context/library-maps.md)         |
 | documents        | Documentos ricos: abas, conteúdo, prévia, posse, versão, imagens protegidas             | [`docs/context/documents.md`](docs/context/documents.md)               |
-| tokens           | Barras, controle, cone, luz, aura, formas, invisível, bloqueio, elenco, patrulha        | [`docs/context/tokens.md`](docs/context/tokens.md)                     |
+| tokens           | Barras e fases, controle, cone, luz, aura, formas, invisível, bloqueio, patrulha        | [`docs/context/tokens.md`](docs/context/tokens.md)                     |
 | characters       | Personagem da mesa: tabelas, regra, `character:*`, ciclo de vida, token ligado          | [`docs/context/characters.md`](docs/context/characters.md)             |
 | profiles         | Perfil: apelido, cor, bio, foto, banner, preferências, card de outra conta              | [`docs/context/profiles.md`](docs/context/profiles.md)                 |
 | badges           | Insígnias: catálogo do admin, imagem 128, ordem, concessão por conta, card              | [`docs/context/badges.md`](docs/context/badges.md)                     |

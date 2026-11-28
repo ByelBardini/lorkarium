@@ -53,6 +53,11 @@ O diálogo em que se cria e ajusta um token: a prévia ao lado (que é também o
 
 - **Cone** (detalhe em [`cones.md`](cones.md)): "Campo de visão (°)" fica na aba "Visão e luz" **fora** do "Enxerga no escuro" e "Abertura do feixe (°)" dentro do "Emite luz", cada um com a sua dica (360 = em volta); erro em `errors.sightAngle` / `errors.lightAngle` marca a aba. A prévia (`LightGlow`) vira cunha na direção do token abaixo de 360.
 
+## Fases da barra principal (`bar-phases-editor.tsx`, `bar-phases-form-state.ts`)
+
+- `BarPhasesEditor` embaixo da aba Barras ("Fases da barra principal", as do token) e em cada forma da aba Formas ("Fases desta forma"): uma linha por fase com a imagem (botão que envia pelo `useImageSender`, `purpose: 'token'`), "Até (%)" e a faixa que cobre ("31% a 75%", a última "até 30%"), mais "Imagem normal acima de X%". "Nova fase" põe 25 pontos abaixo da menor (a primeira é "até 50%") e fica travada sem barra (`NO_MAIN_BAR_HINT`) e pelo `PlanGated` no teto: o maior entre a mesa e a conta (`barPhaseLimitsOf`), nunca abaixo do que a lista já tinha.
+- `TokenFormValues.barPhases` + `barPhasesEdited` (só a lista tocada vai no `token:update`); `parseBarPhases` recusa fase sem imagem, porcentagem fora de 0–100 e repetida, e o erro (`errors.barPhases`) marca a aba Barras. Nas formas, `FormDraft.phases` e o erro em `errors[phasesErrorKeyOf(id)]` (o card fica marcado).
+
 ## Testes
 
 - Sem DOM: `test/features/tokens/bar-form-state.spec.ts` (PV primeiro, presets, sugestões, cheia no máximo, o atual mantido, 8 no máximo), `test/lib/token-side.spec.ts`; `firstErrorTab`, `previewMetaOf`, `controllerIds`, `stepSide`, `SIZE_PRESETS`, a visão padrão do `emptyTokenForm(distância)` e o `lightSwitchedOn` e a cor da luz (`lightColor`: o token com luz `moon` abre e salva `moon`, o novo é `null`, desligar manda `light: null`) em `test/features/tokens/token-form-state.spec.ts`.

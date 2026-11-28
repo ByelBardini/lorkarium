@@ -30,6 +30,10 @@ O tabuleiro em PixiJS 8 (`client/src/renderer/`, sem React): o que é conta pura
 - `texture-memory.ts` (puro) — `textureMemoryBytes(fontes)` (largura × altura × resolução² × 4, cada referência uma vez) e `bytesToMegabytes`; `pixi-texture-gauge.ts` — `PixiTextureGauge(probe).sample(agora, renderer)`: o medidor `texture.mb` do painel, uma vez por segundo e nunca com o `NO_PERF_PROBE`.
 - `pixi-board-renderer.ts` — `createPixiBoardRenderer(onIntent, probe = NO_PERF_PROBE)` (o `PerfProbe` do painel de dev, ver [`performance.md`](performance.md)): casca fina sobre PixiJS 8 (apertar no vazio com Selecionar começa o retângulo; Shift não limpa a seleção e soma; soltar manda `tokensMarqueed`; Shift+clique num token = `tokenPicked { additive: true }`; botão direito curto = `tokenMenuRequested`) (`Application.init({ resizeTo: host, preference: 'webgl' })` — WebGL mesmo onde há WebGPU: os shaders das auras são só GLSL —, fundo `panel`, cena `card`, grid dourado em linhas finas `1/zoom` só no visível, régua dourada com rótulo). Roda com `{ passive: false }`; `contextmenu` do navegador cancelado no `document` quando o clique cai dentro do retângulo do host (`blocksBrowserMenu` em `camera-input.ts`; campo de texto continua com o menu); teclas no host focável, não na `window`; W A S D pelo `ticker`. Provado pelo e2e.
 
+## Imagem da fase
+
+- `artOf` e a silhueta do `token-view.ts` desenham `shownTokenImageOf(token)` (`src/lib/shown-token-image.ts`: `phaseImageAssetId ?? imageAssetId`), com a borda e o inverter do token; o `TokenAvatar` do dock usa o mesmo. O `token-redraw` já compara a `url` da arte.
+
 ## Armadilhas
 
 - **Campo novo no `TokenView` que o desenho lê entra no `tokenRedrawOf`**, senão o token não redesenha quando ele muda; e nada desenha fora do `flush` (o `draw(view)` só marca). As regras que seguram o tempo do renderer estão em [`performance.md`](performance.md), Regras de desempenho.

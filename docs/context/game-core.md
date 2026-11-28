@@ -15,6 +15,7 @@ Regra de jogo pura, calculada igual no server e no client. Vive em `packages/gam
 - `src/drawing-box.vo.ts` — a caixa do desenho em casas fracionárias (VO)
 - `src/map-region.vo.ts` — a geometria de uma região de mapa da biblioteca (VO), os limites do mapa, a área, o ponto de foco e a ordem de pintura
 - `src/bar.ts` — ajuste de barra (PV e qualquer outra) e débito de várias de uma vez
+- `src/bar-phase.ts` — a imagem da fase pela % da barra principal e a lista de fases que vale (forma ou token)
 - `src/manifest-bars.ts` — o rótulo de barra comparável e as barras do manifesto da ficha que faltam
 - `src/initiative.vo.ts` — o valor da iniciativa (VO)
 - `src/initiative-order.ts` — a ordem de turno e o empate
@@ -84,7 +85,7 @@ Regra de jogo pura, calculada igual no server e no client. Vive em `packages/gam
 
 ## Barra
 
-Ajuste (`applyBarChange`, `adjustBarValues`), débito em lote tudo ou nada (`spendBars`), rótulo sem acento/caixa (`barLabelKey`) e barras do manifesto que faltam (`missingManifestBars`): [`game-core/barra.md`](game-core/barra.md).
+Ajuste (`applyBarChange`, `adjustBarValues`), débito em lote tudo ou nada (`spendBars`), rótulo sem acento/caixa (`barLabelKey`), barras do manifesto que faltam (`missingManifestBars`) e fases da barra principal (`barPhaseImageOf`, `phaseListOf`): [`game-core/barra.md`](game-core/barra.md).
 
 ## Combate
 
