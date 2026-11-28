@@ -68,6 +68,7 @@ const SPEC_GROUPS: Readonly<Record<string, readonly string[]>> = {
     'images',
     'auras',
     'token-forms',
+    'token-bar-phases',
     'token-patrol',
     'free-movement',
     'saved-tokens',
