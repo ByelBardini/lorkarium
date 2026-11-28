@@ -15,7 +15,8 @@ export const SAVED_TOKEN_FOLDER_NAME_MAX_LENGTH = 40;
 export const savedTokenFolderNameKey = savedRollNameKey;
 
 /** A form of a saved token: the token's form without id (the spawn gives each copy new ids). */
-export const savedTokenFormDto = tokenFormDto.omit({ id: true });
+// The bar phases stay on the board: a saved token keeps no phases (yet).
+export const savedTokenFormDto = tokenFormDto.omit({ id: true, phases: true });
 export type SavedTokenFormDto = z.infer<typeof savedTokenFormDto>;
 
 // What a paste carries, minus what belongs to one copy on one grid: the place, the control, the
@@ -26,6 +27,7 @@ const bodyShape = createTokenCommandDto.omit({
   col: true,
   row: true,
   controllerIds: true,
+  barPhases: true,
 }).shape;
 
 /** The token a member saved, as the spawn sends it again: `activeForm` is the index of the form

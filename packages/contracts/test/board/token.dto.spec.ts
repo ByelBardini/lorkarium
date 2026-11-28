@@ -68,6 +68,7 @@ describe('createTokenCommandDto', () => {
     expect(createTokenCommandDto.parse(CREATE)).toEqual({
       ...CREATE,
       layer: 'tokens',
+      barPhases: [],
       imageAssetId: null,
       aura: null,
       frame: 'square',
@@ -232,6 +233,8 @@ describe('tokenDto', () => {
       createdBy: null,
       forms: [],
       activeFormId: null,
+      barPhases: [],
+      phaseImageAssetId: null,
       patrol: null,
     };
     expect(tokenDto.parse(token).bars.map((b) => b.position)).toEqual([1, 2]);
@@ -368,6 +371,8 @@ describe('defeated', () => {
     createdBy: null,
     forms: [],
     activeFormId: null,
+    barPhases: [],
+    phaseImageAssetId: null,
     patrol: null,
   };
 
@@ -455,6 +460,8 @@ describe('the field of view and the lantern of a token', () => {
       createdBy: null,
       forms: [],
       activeFormId: null,
+      barPhases: [],
+      phaseImageAssetId: null,
       patrol: null,
     } as Record<string, unknown>;
     delete token.actionId;
@@ -526,6 +533,8 @@ describe('a token that blocks sight', () => {
       createdBy: null,
       forms: [],
       activeFormId: null,
+      barPhases: [],
+      phaseImageAssetId: null,
       patrol: null,
     } as Record<string, unknown>;
     delete token.actionId;
@@ -573,6 +582,8 @@ describe('tokenDto.patrol', () => {
     createdBy: null,
     forms: [],
     activeFormId: null,
+    barPhases: [],
+    phaseImageAssetId: null,
   } as Record<string, unknown>;
   delete confirmed.actionId;
   delete confirmed.campaignId;

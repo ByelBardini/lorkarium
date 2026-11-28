@@ -96,6 +96,7 @@ describe('switching a token to a form (token-form-flow)', () => {
       width: 10,
       height: 10,
       frame: 'round' as const,
+      phases: [],
     };
     const tiny = { ...VHARN_SCENE, widthCells: 4, heightCells: 4 };
 

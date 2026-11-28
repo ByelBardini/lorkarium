@@ -4,6 +4,7 @@ import { tokenBoxShape, tokenSideLengthDto } from './half-cell.dto';
 import { tokenFrameDto } from './token-frame.dto';
 import { firstRepeated } from './token-id-group.dto';
 import { patrolPausesShape } from './token-patrol.dto';
+import { barPhasesDto } from './token-bar-phase.dto';
 
 /** Forms one token (or its anchor) keeps at most: the keys 1–8 switch to them. */
 export const TOKEN_FORMS_MAX = 8;
@@ -20,6 +21,8 @@ export const tokenFormDto = z.strictObject({
   width: tokenSideLengthDto,
   height: tokenSideLengthDto,
   frame: tokenFrameDto,
+  /** The phases of the main bar while it shows this form (none = its own image at any value). */
+  phases: barPhasesDto.default([]),
 });
 export type TokenFormDto = z.infer<typeof tokenFormDto>;
 

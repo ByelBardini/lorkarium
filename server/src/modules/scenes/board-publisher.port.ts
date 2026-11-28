@@ -38,6 +38,7 @@ import type {
   TokenMovedDto,
   TokenDto,
   TokenFormChangedDto,
+  TokenPhaseImagesChangedDto,
   TokenUpdatedDto,
   TokensDeletedDto,
   TokensResizedDto,
@@ -193,6 +194,12 @@ export interface BoardPublisherPort {
   tokenFormChanged(
     event: GridEvent<TokenFormChangedDto>,
     veil: VeilCuts<GridEvent<TokenFormChangedDto>>,
+  ): void;
+  /** The tokens that moved into another phase of the main bar: the image is no secret (the
+   *  thresholds are, and they are not in the event); a hidden token's goes only to who sees it. */
+  tokenPhaseImagesChanged(
+    event: GridEvent<TokenPhaseImagesChangedDto>,
+    veil: VeilCuts<GridEvent<TokenPhaseImagesChangedDto>>,
   ): void;
   /** A route saved or taken away, patrols started or paused: the patrol is not a secret, but a
    *  hidden token's goes only to who sees the token (the veil). */

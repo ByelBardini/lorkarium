@@ -1,4 +1,5 @@
 import {
+  type BarPhaseDto,
   TOKEN_SIZE_MAX,
   TOKEN_SIZE_MIN,
   updateTokenCommandDto,
@@ -40,6 +41,7 @@ import {
   type AuraFormValues,
 } from './aura-form-state';
 import { barDraftsOf, barFormsOf, type BarFormErrors, type BarFormValues } from './bar-form-state';
+import { parseBarPhases } from './bar-phases-form-state';
 import {
   emptyFormsForm,
   formsFormOf,
@@ -85,6 +87,10 @@ export type TokenFormValues = Readonly<{
   /** "Cor da luz": `null` is neutral. */
   lightColor: LightColorDto | null;
   bars: readonly BarFormValues[];
+  /** "Fases da barra principal": the image by the % of the first bar, without a form. */
+  barPhases: BarPhaseDto[];
+  /** Only phases someone touched are sent: untouched, the token keeps its own. */
+  barPhasesEdited: boolean;
   /** "Bloqueia a visão": the token cuts sight and light by its shape. */
   blocksSight: boolean;
   /** Only a switch the master touched is sent: untouched, the token keeps its own. */
@@ -108,6 +114,7 @@ export type TokenFormErrors = Readonly<{
   lightAngle?: string;
   magicSight?: string;
   bars?: Readonly<Record<number, BarFormErrors>>;
+  barPhases?: string;
   aura?: AuraFormErrors;
   forms?: FormsFormErrors;
 }>;
@@ -194,7 +201,9 @@ export function firstErrorTab(errors: TokenFormErrors): TokenDialogTab | null {
  *  Example: `tabHasErrors(errors, 'vision')` */
 export function tabHasErrors(errors: TokenFormErrors, tab: TokenDialogTab): boolean {
   if (tab === 'basics') return BASICS_FIELDS.some((field) => errors[field] !== undefined);
-  if (tab === 'bars') return Object.keys(errors.bars ?? {}).length > 0;
+  if (tab === 'bars') {
+    return Object.keys(errors.bars ?? {}).length > 0 || errors.barPhases !== undefined;
+  }
   if (tab === 'aura') return Object.keys(errors.aura ?? {}).length > 0;
   if (tab === 'forms') return Object.keys(errors.forms ?? {}).length > 0;
   const vision = [errors.sight, errors.light, errors.sightAngle, errors.lightAngle];
@@ -238,6 +247,8 @@ export function emptyTokenForm(distance: SceneDistance): TokenFormValues {
     blocksSightEdited: false,
     magicSight: NO_MAGIC_SIGHT_FIELDS,
     bars: [],
+    barPhases: [],
+    barPhasesEdited: false,
     aura: auraFormOf(null, distance),
     auraEdited: false,
     forms: emptyFormsForm(),
@@ -262,6 +273,7 @@ export function tokenFormOf(token: TokenDto, distance: SceneDistance): TokenForm
   const look = { controllerIds, imageAssetId, bars, sight, light, lightColor, ...angles };
   const aura = { aura: auraFormOf(token.aura, distance), auraEdited: false };
   const forms = formsFormOf(token);
+  const phases = { barPhases: [...token.barPhases], barPhasesEdited: false };
   const blocker = {
     blocksSight: token.blocksSight,
     blocksSightEdited: false,
@@ -275,6 +287,7 @@ export function tokenFormOf(token: TokenDto, distance: SceneDistance): TokenForm
     width,
     height,
     ...look,
+    ...phases,
     ...blocker,
     ...aura,
     forms,
@@ -340,8 +353,16 @@ export function parseTokenForm(
   const look = player ? parseTokenFields(form, NO_RANGES) : parseTokenLook(form, distance);
   const aura = form.auraEdited ? withPart(look, auraPartOf(form, distance)) : look;
   const seen = player ? aura : withPart(aura, magicSightPartOf(form, distance));
-  const sent = withPart(seen, blockerPartOf(form));
+  const blocked = withPart(seen, blockerPartOf(form));
+  const sent = form.barPhasesEdited ? withPart(blocked, barPhasesPartOf(form)) : blocked;
   return form.forms.edited ? withPart(sent, formsPartOf(form.forms)) : sent;
+}
+
+function barPhasesPartOf(form: TokenFormValues): PartResult {
+  const parsed = parseBarPhases(form.barPhases);
+  return parsed.ok
+    ? { ok: true, edit: { barPhases: parsed.phases } }
+    : { ok: false, errors: { barPhases: parsed.error } };
 }
 
 /** A tab parsed on its own (the aura, the forms): the fields it adds, or what is wrong. */

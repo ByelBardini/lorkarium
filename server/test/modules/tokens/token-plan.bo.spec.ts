@@ -1,4 +1,4 @@
-import { PLAN_LIMITS, type PlanLimitDto } from '@lorkarium/contracts';
+import { PLAN_LIMITS, barPhaseLimitsOf, type PlanLimitDto } from '@lorkarium/contracts';
 import { describe, expect, it } from 'vitest';
 import { PlanLimitError } from '../../../src/modules/plans/plans.error';
 import {
@@ -308,5 +308,81 @@ describe('TokenPlanBo.requireBlockers', () => {
 describe('TokenPlanBo.limits', () => {
   it('exposes the effective limits of the table for the other checks of a token command', () => {
     expect(free.limits).toBe(PLAN_LIMITS.free);
+  });
+});
+
+describe('TokenPlanBo and the bar phases', () => {
+  const apoiadorAtFree = new TokenPlanBo(
+    PLAN_LIMITS.free,
+    barPhaseLimitsOf(PLAN_LIMITS.free, 'apoiador'),
+  );
+  const holderOf = (act: () => void): string | undefined => {
+    try {
+      act();
+    } catch (error) {
+      if (error instanceof PlanLimitError) return error.holder;
+      throw error;
+    }
+    throw new Error('expected a PlanLimitError; the act passed');
+  };
+
+  it('one phase on a free table, edited by a free member, is tokenBarPhases with limit 0', () => {
+    expect(refusalOf(() => free.requireNew({ bars: 1, barPhases: 1 }))).toEqual({
+      resource: 'tokenBarPhases',
+      limit: 0,
+      plan: 'free',
+    });
+  });
+
+  it('an Apoiador at a free table fits 2 phases and the third is refused as theirs', () => {
+    expect(() => apoiadorAtFree.requireNew({ bars: 1, barPhases: 2 })).not.toThrow();
+    const third = (): void => apoiadorAtFree.requireNew({ bars: 1, barPhases: 3 });
+    expect(refusalOf(third)).toEqual({ resource: 'tokenBarPhases', limit: 2, plan: 'apoiador' });
+    expect(holderOf(third)).toBe('account');
+  });
+
+  it('a Narrador table counts per list: 4 on the token and 4 on each form pass', () => {
+    const sent = {
+      bars: 1,
+      barPhases: 4,
+      formPhases: [
+        { id: 'wolf', phases: 4 },
+        { id: 'raven', phases: 4 },
+      ],
+    };
+    expect(() => narrator.requireNew(sent)).not.toThrow();
+  });
+
+  it('a fifth phase on one form of a Narrador table is refused', () => {
+    const sent = { bars: 1, formPhases: [{ id: 'wolf', phases: 5 }] };
+    expect(refusalOf(() => narrator.requireNew(sent))).toEqual({
+      resource: 'tokenBarPhases',
+      limit: 4,
+      plan: 'narrador',
+    });
+  });
+
+  it('a token holding 6 phases after the plan went down keeps them, and may drop one', () => {
+    const held = { bars: 1, forms: 0, auraKind: null, barPhases: 6 };
+    expect(() => narrator.requireChange(held, { barPhases: 6 })).not.toThrow();
+    expect(() => narrator.requireChange(held, { barPhases: 5 })).not.toThrow();
+  });
+
+  it('the same token adding a seventh phase is refused', () => {
+    const held = { bars: 1, forms: 0, auraKind: null, barPhases: 6 };
+    expect(refusalOf(() => narrator.requireChange(held, { barPhases: 7 })).resource).toBe(
+      'tokenBarPhases',
+    );
+  });
+
+  it('a form the token already has keeps its phase count as held', () => {
+    const held = { bars: 1, forms: 1, auraKind: null, formPhases: [{ id: 'wolf', phases: 6 }] };
+    const sent = { formPhases: [{ id: 'wolf', phases: 6 }] };
+    expect(() => narrator.requireChange(held, sent)).not.toThrow();
+  });
+
+  it('absent phases keep what the token holds and check nothing', () => {
+    const held = { bars: 1, forms: 0, auraKind: null, barPhases: 6 };
+    expect(() => free.requireChange(held, { bars: 1 })).not.toThrow();
   });
 });

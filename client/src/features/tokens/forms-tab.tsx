@@ -11,6 +11,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { initialsOf } from '@lorkarium/game-core';
 import type { AssetsApi } from '@/services/assets-api';
+import { BarPhasesEditor } from './bar-phases-editor';
 import { FormCard } from './form-card';
 import { FormImageField } from './form-image-field';
 import {
@@ -19,6 +20,7 @@ import {
   duplicateForm,
   makeBaseForm,
   patchForm,
+  phasesErrorKeyOf,
   removeForm,
   selectForm,
   type FormDraft,
@@ -39,6 +41,8 @@ export type FormsTabProps = Readonly<{
   /** The form the token has on the map now. */
   activeFormId: string | null;
   images: Readonly<{ campaignId: string; assets: AssetsApi }>;
+  /** Whether the token has a bar at position 0, which the phases of a form follow. */
+  hasMainBar?: boolean;
   onChange: FormsUpdate;
   /** The id of a new form (`crypto.randomUUID` when absent). */
   newFormId?: () => string;
@@ -74,6 +78,8 @@ export function FormsTab(props: FormsTabProps): React.JSX.Element {
           base={forms.list[0]?.id === selected.id}
           canAdd={canAddForm(forms)}
           error={errors?.[selected.id]}
+          phasesError={errors?.[phasesErrorKeyOf(selected.id)]}
+          hasMainBar={props.hasMainBar ?? true}
           images={props.images}
           onChange={onChange}
           newId={newId}
@@ -97,7 +103,9 @@ function FormCards(props: FormCardsProps): React.JSX.Element {
             index={index}
             selected={form.id === forms.selectedId}
             onMap={form.id === props.activeFormId}
-            invalid={errors?.[form.id] !== undefined}
+            invalid={
+              errors?.[form.id] !== undefined || errors?.[phasesErrorKeyOf(form.id)] !== undefined
+            }
             onSelect={() => onChange((current) => selectForm(current, form.id))}
           />
         </li>
@@ -133,6 +141,8 @@ type FormEditorProps = Readonly<{
   base: boolean;
   canAdd: boolean;
   error: string | undefined;
+  phasesError: string | undefined;
+  hasMainBar: boolean;
   images: FormsTabProps['images'];
   onChange: FormsUpdate;
   newId: () => string;
@@ -171,6 +181,17 @@ function FormEditor(props: FormEditorProps): React.JSX.Element {
             onChange={(frame) => patch({ frame })}
           />
         </div>
+      </div>
+      <div className="border-t border-border p-4">
+        <BarPhasesEditor
+          title="Fases desta forma"
+          phases={form.phases}
+          savedCount={form.phases.length}
+          hasMainBar={props.hasMainBar}
+          error={props.phasesError}
+          images={props.images}
+          onChange={(phases) => onChange((current) => patchForm(current, form.id, { phases }))}
+        />
       </div>
       <FormActions {...props} />
     </section>

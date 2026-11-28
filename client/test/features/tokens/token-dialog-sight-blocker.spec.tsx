@@ -172,7 +172,8 @@ describe('TokenDialog, "Bloqueia a visão"', () => {
       height: 1,
       frame: 'square',
     } as const;
-    renderDialog(lyra({ blocksSight: true, forms: [baseForm], activeFormId: baseForm.id }));
+    const forms = [{ ...baseForm, phases: [] }];
+    renderDialog(lyra({ blocksSight: true, forms, activeFormId: baseForm.id }));
     await userEvent.click(screen.getByRole('tab', { name: /Formas/ }));
 
     await userEvent.click(screen.getByRole('radio', { name: 'Redonda' }));

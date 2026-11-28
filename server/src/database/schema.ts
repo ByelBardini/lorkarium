@@ -12,6 +12,7 @@ export {
   tokenAuraKind,
   tokenBars,
   tokenControllers,
+  tokenBarPhases,
   tokenForms,
   tokenFrame,
   tokenLayer,

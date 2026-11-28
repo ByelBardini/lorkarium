@@ -9,6 +9,7 @@ const COPIED = lyraForms().map(({ id, name, imageAssetId, width, height, frame }
   width,
   height,
   frame,
+  phases: [],
 }));
 
 describe('pastedFormsOf', () => {

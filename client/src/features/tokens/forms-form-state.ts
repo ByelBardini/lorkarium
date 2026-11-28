@@ -2,11 +2,13 @@ import {
   TOKEN_FORM_NAME_MAX_LENGTH,
   TOKEN_FORMS_MAX,
   tokenFormsDto,
+  type BarPhaseDto,
   type TokenDto,
   type TokenFormDto,
   type TokenFrameDto,
 } from '@lorkarium/contracts';
 import { cellsText } from '@/lib/cells-text';
+import { parseBarPhases } from './bar-phases-form-state';
 
 /** One form as the "Formas" tab edits it: the name as typed (validated only on save). */
 export type FormDraft = Readonly<{
@@ -16,10 +18,12 @@ export type FormDraft = Readonly<{
   width: number;
   height: number;
   frame: TokenFrameDto;
+  /** The phases of the main bar while the token shows this form (none = its image at any value). */
+  phases: BarPhaseDto[];
 }>;
 
 /** The look the token has now (the "Básico" tab): what the base form copies. */
-export type FormLook = Omit<FormDraft, 'id'>;
+export type FormLook = Omit<FormDraft, 'id' | 'phases'>;
 
 export type FormsFormValues = Readonly<{
   /** In order: the first is the base. */
@@ -37,6 +41,10 @@ export type FormsFormResult =
   Readonly<{ ok: true; forms: TokenFormDto[] }> | Readonly<{ ok: false; errors: FormsFormErrors }>;
 
 export const FORM_NAME_PROBLEM = 'Dê um nome à forma.';
+/** The key of a form's phase problem in `FormsFormErrors` (its name's is the bare id). */
+export function phasesErrorKeyOf(formId: string): string {
+  return `${formId}:phases`;
+}
 const COPY_SUFFIX = ' (cópia)';
 const BASE_FALLBACK_NAME = 'Base';
 
@@ -82,6 +90,7 @@ export function addForm(
     width,
     height,
     frame,
+    phases: [],
   };
   const fresh = {
     id: newId(),
@@ -90,6 +99,7 @@ export function addForm(
     width: base.width,
     height: base.height,
     frame: base.frame,
+    phases: [],
   };
   const list = forms.list.length === 0 ? [base, fresh] : [...forms.list, fresh];
   return { list, selectedId: fresh.id, edited: true };
@@ -137,13 +147,13 @@ export function removeForm(forms: FormsFormValues, id: string): FormsFormValues 
   return { list, selectedId: list[index - 1]?.id ?? null, edited: true };
 }
 
-/** A field of one form changed (name, image, size or frame).
+/** A field of one form changed (name, image, size, frame or its phases).
  *
  *  Example: `patchForm(forms, wolf.id, { width: 2, height: 2 })` */
 export function patchForm(
   forms: FormsFormValues,
   id: string,
-  patch: Partial<FormLook>,
+  patch: Partial<Omit<FormDraft, 'id'>>,
 ): FormsFormValues {
   const list = forms.list.map((form) => (form.id === id ? { ...form, ...patch } : form));
   return { ...forms, list, edited: true };
@@ -169,13 +179,25 @@ export function formSizeText({ width, height }: Pick<FormDraft, 'width' | 'heigh
  *
  *  Example: `const result = parseFormsForm(form.forms); if (result.ok) edit.forms = result.forms` */
 export function parseFormsForm(forms: FormsFormValues): FormsFormResult {
+  const phaseErrors = phaseErrorsOf(forms.list);
   const parsed = tokenFormsDto.safeParse(forms.list);
-  if (parsed.success) return { ok: true, forms: parsed.data };
-  const errors: Record<string, string> = {};
-  for (const { path } of parsed.error.issues) {
+  if (parsed.success && Object.keys(phaseErrors).length === 0) {
+    return { ok: true, forms: parsed.data };
+  }
+  const errors: Record<string, string> = { ...phaseErrors };
+  for (const { path } of parsed.error?.issues ?? []) {
     const [index, field] = path;
     const form = typeof index === 'number' ? forms.list[index] : undefined;
     if (form && field === 'name') errors[form.id] = FORM_NAME_PROBLEM;
   }
   return { ok: false, errors };
+}
+
+function phaseErrorsOf(list: readonly FormDraft[]): Record<string, string> {
+  const errors: Record<string, string> = {};
+  for (const form of list) {
+    const parsed = parseBarPhases(form.phases);
+    if (!parsed.ok) errors[phasesErrorKeyOf(form.id)] = parsed.error;
+  }
+  return errors;
 }

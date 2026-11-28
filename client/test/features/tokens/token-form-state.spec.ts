@@ -498,6 +498,7 @@ describe('token form state, the forms', () => {
     width: 1,
     height: 1,
     frame: 'square' as const,
+    phases: [],
   };
   const shapeshifter = () => tokenFormOf(lyra({ forms: [DWARF] }), METERS);
 
@@ -647,5 +648,39 @@ describe('token form state, magic sight', () => {
     const result = parseTokenForm({ ...kael, magicSight: typed('9') }, METERS, 'player');
 
     expect(result.ok && 'magicSight' in result.token).toBe(false);
+  });
+});
+
+describe('the bar phases of the token form', () => {
+  const HURT = '5b6c7d8e-9f0a-4b1c-8d2e-3f4a5b6c7d8e';
+
+  it('an edit that never touched the phases sends none: the server keeps them', () => {
+    const form = tokenFormOf(lyra({ barPhases: [{ upTo: 50, imageAssetId: HURT }] }), METERS);
+
+    const result = parseTokenForm(form, METERS);
+
+    expect(result.ok && 'barPhases' in result.token).toBe(false);
+  });
+
+  it('touched phases go highest first', () => {
+    const form = tokenFormOf(lyra(), METERS);
+    const barPhases = [
+      { upTo: 20, imageAssetId: HURT },
+      { upTo: 60, imageAssetId: HURT },
+    ];
+
+    const result = parseTokenForm({ ...form, barPhases, barPhasesEdited: true }, METERS);
+
+    expect(result.ok && result.token.barPhases?.map(({ upTo }) => upTo)).toEqual([60, 20]);
+  });
+
+  it('a phase without an image marks the Barras tab', () => {
+    const form = tokenFormOf(lyra(), METERS);
+    const barPhases = [{ upTo: 50, imageAssetId: null }];
+
+    const result = parseTokenForm({ ...form, barPhases, barPhasesEdited: true }, METERS);
+
+    expect(result.ok).toBe(false);
+    if (!result.ok) expect(firstErrorTab(result.errors)).toBe('bars');
   });
 });

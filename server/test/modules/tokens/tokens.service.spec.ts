@@ -52,6 +52,7 @@ const NEW_TOKEN: CreateToken = {
   row: 2,
   layer: 'tokens',
   controllerIds: [BIA_ID],
+  barPhases: [],
   imageAssetId: null,
   frame: 'square',
   flipX: false,

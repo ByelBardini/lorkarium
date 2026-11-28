@@ -4,8 +4,10 @@ import type { DatabaseExecutor } from '../../database/transaction';
 import { characterBars, characterControllers } from '../characters/characters.po';
 import { activeConditions } from '../conditions/conditions.po';
 import type { TokenIdentityPo } from './linked-token';
-import { savedFormsOf } from './token-forms.dao';
+import { TokenBarPhasesDao } from './token-bar-phases.dao';
+import { formPhasesOf, formRowOnly, savedFormsOf } from './token-forms.dao';
 import {
+  tokenBarPhases,
   tokenBars,
   tokenControllers,
   tokenForms,
@@ -69,6 +71,9 @@ export class TokenCharacterLinkDao {
     const activeFormId = await this.copyForms(tokenId, worn);
     const to = sql`${tokenId}::uuid`;
     await this.db.execute(
+      sql`INSERT INTO ${tokenBarPhases} ("token_id", "up_to", "image_asset_id") SELECT ${to}, "up_to", "image_asset_id" FROM ${tokenBarPhases} WHERE ${tokenBarPhases.characterId} = ${characterId}`,
+    );
+    await this.db.execute(
       sql`INSERT INTO ${tokenBars} ("id", "token_id", ${sharedBarColumns}) SELECT gen_random_uuid(), ${to}, ${sharedBarColumns} FROM ${characterBars} WHERE ${characterBars.characterId} = ${characterId}`,
     );
     await this.db.execute(
@@ -86,7 +91,8 @@ export class TokenCharacterLinkDao {
   private async copyForms(tokenId: string, worn: ReleasedForms): Promise<string | null> {
     const copies = savedFormsOf(tokenId, worn.forms);
     if (copies.length === 0) return null;
-    await this.db.insert(tokenForms).values(copies);
+    await this.db.insert(tokenForms).values(copies.map(formRowOnly));
+    await new TokenBarPhasesDao(this.db).replace(formPhasesOf(copies));
     const shown = worn.forms.findIndex(({ id }) => id === worn.activeFormId);
     return copies[shown]?.id ?? null;
   }
@@ -95,5 +101,6 @@ export class TokenCharacterLinkDao {
     await this.db.delete(tokenBars).where(eq(tokenBars.tokenId, tokenId));
     await this.db.delete(activeConditions).where(eq(activeConditions.tokenId, tokenId));
     await this.db.delete(tokenControllers).where(eq(tokenControllers.tokenId, tokenId));
+    await this.db.delete(tokenBarPhases).where(eq(tokenBarPhases.tokenId, tokenId));
   }
 }

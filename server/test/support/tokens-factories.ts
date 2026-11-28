@@ -144,6 +144,7 @@ export function lyraRow(overrides: Partial<TokenRow> = {}): TokenRow {
     bars: [pvBar(), inspirationBar()],
     controllerIds: [BIA_ID],
     forms: [],
+    barPhases: [],
     patrol: null,
     ...overrides,
   };
@@ -158,6 +159,7 @@ export function bramRow(overrides: Partial<TokenRow> = {}): TokenRow {
     bars: [],
     controllerIds: [CAIO_ID],
     forms: [],
+    barPhases: [],
     patrol: null,
     ...overrides,
   };
@@ -182,6 +184,7 @@ export function loboRow(overrides: Partial<TokenRow> = {}): TokenRow {
     bars: [],
     controllerIds: [BIA_ID],
     forms: [],
+    barPhases: [],
     patrol: null,
     ...overrides,
   };
@@ -204,6 +207,7 @@ export function sombraRow(overrides: Partial<TokenRow> = {}): TokenRow {
     bars: [],
     controllerIds: [],
     forms: [],
+    barPhases: [],
     patrol: null,
     ...overrides,
   };
@@ -220,6 +224,7 @@ export function statueRow(overrides: Partial<TokenPo> = {}): TokenRow {
     bars: [],
     controllerIds: [],
     forms: [],
+    barPhases: [],
     patrol: null,
   };
 }
@@ -235,6 +240,7 @@ export function elfForm(overrides: Partial<TokenFormPo> = {}): TokenFormPo {
     width: 1,
     height: 1,
     frame: 'square',
+    phases: [],
     ...overrides,
   };
 }

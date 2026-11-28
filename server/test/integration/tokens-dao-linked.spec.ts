@@ -77,7 +77,7 @@ describe('TokensDao: a token linked to a character, on Postgres', () => {
   it('copyScene: the copy wears the same forms and shows the very form its original shows', async () => {
     const characterId = await characterAt(vharnId, 'Lyra Vento');
     const lyraId = await lyraWearing(characterId);
-    const size = { imageAssetId: null, width: 1, height: 1, frame: 'square' as const };
+    const size = { imageAssetId: null, width: 1, height: 1, frame: 'square' as const, phases: [] };
     const sent = [
       { ...size, id: crypto.randomUUID(), name: 'Elfa' },
       { ...size, id: crypto.randomUUID(), name: 'Lobo' },

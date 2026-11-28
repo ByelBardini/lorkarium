@@ -36,6 +36,7 @@ export class TokenCharacterLinkDaoFake implements CharacterLinkWrites {
       ...row,
       token: { ...row.token, characterId, activeFormId: null },
       forms: [],
+      barPhases: [],
     }));
   }
 
@@ -62,6 +63,7 @@ export class TokenCharacterLinkDaoFake implements CharacterLinkWrites {
       ...row,
       token: { ...row.token, ...identity, characterId: null, activeFormId: shown },
       forms: formCopies,
+      barPhases: [...(worn?.barPhases ?? [])],
       bars,
       controllerIds,
     }));

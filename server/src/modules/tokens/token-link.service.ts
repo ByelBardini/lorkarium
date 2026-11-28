@@ -116,10 +116,13 @@ export class TokenLinkService {
     const merged = mergedFormsOf<TokenFormInputPo>(worn.forms, found.forms, TOKEN_FORMS_MAX);
     const tookForms = merged.length > worn.forms.length;
     if (tookForms) await daos.characters.replaceForms(characterId, merged);
+    // A character without phases takes the token's; one with its own keeps them.
+    const tookPhases = worn.barPhases.length === 0 && found.barPhases.length > 0;
+    if (tookPhases) await daos.characters.replaceBarPhases(characterId, found.barPhases);
     const seers = await seersBeforeOf(daos, scene.id, found.token.magicSight !== null);
     await daos.characterLinks.adopt(tokenId, characterId);
     const change = await relinked(daos, scene, found, { seers, at: this.now() });
-    if (!tookForms) return change;
+    if (!tookForms && !tookPhases) return change;
     const shared = [await characterIn(daos, scene.campaignId, characterId)];
     return { ...change, value: { ...change.value, shared }, characters: true };
   }

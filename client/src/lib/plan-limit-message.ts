@@ -58,6 +58,11 @@ export const PLAN_COUNT_LABEL: Readonly<Record<PlanCountResource, PlanCountLabel
   lights: countLabel('luz por cena', 'luzes por cena', 'Luz está'),
   tokenBars: countLabel('barra por token', 'barras por token', 'Barra de token está'),
   tokenForms: countLabel('forma por token', 'formas por token', 'Forma de token está'),
+  tokenBarPhases: countLabel(
+    'fase da barra principal',
+    'fases da barra principal',
+    'Fase da barra principal está',
+  ),
   patrols: countLabel('patrulha ligada por grid', 'patrulhas ligadas por grid', 'Patrulha está'),
   sightBlockers: countLabel(
     'token que bloqueia a visão por cena',

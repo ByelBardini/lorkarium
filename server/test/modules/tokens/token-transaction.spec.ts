@@ -65,6 +65,7 @@ describe('a token that blocks sight in a transaction', () => {
     row: 2,
     layer: 'objects',
     controllerIds: [],
+    barPhases: [],
     imageAssetId: null,
     frame: 'square',
     flipX: false,

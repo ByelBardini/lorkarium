@@ -40,6 +40,7 @@ import type {
   TokensRestyledDto,
   TokensResizedDto,
   TokenFormChangedDto,
+  TokenPhaseImagesChangedDto,
   TokenPatrolsChangedDto,
   TokenMovedDto,
 } from '@lorkarium/contracts';
@@ -74,6 +75,7 @@ export class BoardPublisherFake implements BoardPublisherPort {
   readonly tokensRestylings: TokensRestyledDto[] = [];
   readonly tokensResizes: TokensResizedDto[] = [];
   readonly tokenFormChanges: TokenFormChangedDto[] = [];
+  readonly phaseImageChanges: TokenPhaseImagesChangedDto[] = [];
   readonly tokenPatrolChanges: TokenPatrolsChangedDto[] = [];
   readonly tokensMoves: TokensMovedDto[] = [];
   readonly tokensCreations: TokensCreation[] = [];
@@ -225,6 +227,12 @@ export class BoardPublisherFake implements BoardPublisherPort {
     this.journal.push('publish');
     this.remember('tokenFormChanged', veil);
     this.tokenFormChanges.push(event);
+  }
+
+  tokenPhaseImagesChanged(event: TokenPhaseImagesChangedDto, veil: VeilCuts<unknown>): void {
+    this.journal.push('publish');
+    this.remember('tokenPhaseImagesChanged', veil);
+    this.phaseImageChanges.push(event);
   }
 
   drawingsCreated(event: DrawingsCreatedDto): void {

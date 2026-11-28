@@ -35,7 +35,8 @@ describe('tokenFormsDto', () => {
   it('three valid forms are accepted in the order sent', () => {
     const bear = { ...DWARF, id: formOf(3).id, name: 'Urso', width: 1.5, height: 1.5 };
 
-    expect(tokenFormsDto.parse([DWARF, WOLF, bear])).toEqual([DWARF, WOLF, bear]);
+    const parsed = tokenFormsDto.parse([DWARF, WOLF, bear]);
+    expect(parsed).toEqual([DWARF, WOLF, bear].map((form) => ({ ...form, phases: [] })));
   });
 
   it('a name with only spaces is refused', () => {

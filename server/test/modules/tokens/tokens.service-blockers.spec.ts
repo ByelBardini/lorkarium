@@ -36,6 +36,7 @@ const STATUE: CreateToken = {
   row: 6,
   layer: 'objects',
   controllerIds: [],
+  barPhases: [],
   imageAssetId: null,
   frame: 'square',
   flipX: false,

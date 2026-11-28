@@ -496,6 +496,7 @@ describe('tokens mapper, the forms', () => {
         width: 1,
         height: 1,
         frame: 'square',
+        phases: [],
       },
       {
         id: LYRA_WOLF_FORM_ID,
@@ -504,6 +505,7 @@ describe('tokens mapper, the forms', () => {
         width: 2,
         height: 2,
         frame: 'round',
+        phases: [],
       },
       {
         id: LYRA_RAVEN_FORM_ID,
@@ -512,6 +514,7 @@ describe('tokens mapper, the forms', () => {
         width: 0.5,
         height: 0.5,
         frame: 'square',
+        phases: [],
       },
     ]);
     expect(dto.activeFormId).toBe(LYRA_WOLF_FORM_ID);
@@ -535,6 +538,7 @@ describe('tokens mapper, the forms', () => {
         width: 2,
         height: 2,
         frame: 'round' as const,
+        phases: [],
       },
     ];
 

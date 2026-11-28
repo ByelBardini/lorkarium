@@ -127,6 +127,7 @@ import type {
 } from './token-appearance.dto';
 import type { ResizeTokensCommandDto, TokensResizedDto } from './token-resize.dto';
 import type { SetTokenFormCommandDto, TokenFormChangedDto } from './token-form.dto';
+import type { TokenPhaseImagesChangedDto } from './token-bar-phase.dto';
 import type {
   CreateTokensCommandDto,
   DeleteTokensCommandDto,
@@ -190,6 +191,7 @@ export const BOARD_EVENTS = {
   tokensRestyled: 'token:restyledMany',
   tokensResized: 'token:resizedMany',
   tokenFormChanged: 'token:formChanged',
+  tokenPhaseImagesChanged: 'token:phaseImagesChanged',
   tokenDeleted: 'token:deleted',
   tokensDeleted: 'token:deletedMany',
   setTokensHidden: 'token:setHiddenMany',
@@ -444,6 +446,7 @@ export type BoardServerEvents = {
   'token:restyledMany': (event: TokensRestyledDto) => void;
   'token:resizedMany': (event: TokensResizedDto) => void;
   'token:formChanged': (event: TokenFormChangedDto) => void;
+  'token:phaseImagesChanged': (event: TokenPhaseImagesChangedDto) => void;
   'token:deleted': (event: TokenDeletedDto) => void;
   'token:deletedMany': (event: TokensDeletedDto) => void;
   'token:hiddenChanged': (event: TokensHiddenChangedDto) => void;

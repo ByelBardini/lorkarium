@@ -68,13 +68,23 @@ export function lookAssetIdsOf(
   look: Readonly<{
     imageAssetId?: string | null;
     aura?: TokenAuraDto | null;
-    forms?: readonly Readonly<{ imageAssetId: string | null }>[];
+    forms?: readonly Readonly<{ imageAssetId: string | null; phases?: readonly PhaseImage[] }>[];
+    barPhases?: readonly PhaseImage[];
   }>,
 ): (string | null | undefined)[] {
   const auraImage = look.aura?.kind === 'image' ? look.aura.imageAssetId : null;
-  const formImages = (look.forms ?? []).map(({ imageAssetId }) => imageAssetId);
-  return [look.imageAssetId, auraImage, ...formImages];
+  const forms = look.forms ?? [];
+  const formImages = forms.map(({ imageAssetId }) => imageAssetId);
+  const phases = [...(look.barPhases ?? []), ...forms.flatMap(({ phases }) => phases ?? [])];
+  return [
+    look.imageAssetId,
+    auraImage,
+    ...formImages,
+    ...phases.map(({ imageAssetId }) => imageAssetId),
+  ];
 }
+
+type PhaseImage = Readonly<{ imageAssetId: string | null }>;
 
 function checkedShapeOf(
   tokenId: string,

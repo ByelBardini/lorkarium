@@ -1,4 +1,5 @@
 import type {
+  TokenPhaseImageDto,
   PatrolPauseDto,
   SetTokenFormCommandDto,
   TokenFormChangedDto,
@@ -28,6 +29,7 @@ import {
   type TokenWriteDaos,
 } from './token-transaction';
 import { cutsOf, tokenSeenBy } from './token-veil.mapper';
+import { phaseImageChangesOf, publishPhaseImages, showing } from './token-phase-images';
 import { pausedIfOf, withPatrolPauses } from './token-patrol-pause';
 import { publishVeiledLights, veiledWriteOf, type VeiledWrite } from './token-veil';
 import type { TokenRow } from './tokens.dao';
@@ -53,6 +55,7 @@ type Switched = Readonly<{
   veiled: VeiledWrite;
   /** A new box pauses a running patrol where the token is now. */
   patrolPauses: PatrolPauseDto[];
+  phaseImages: TokenPhaseImageDto[];
 }>;
 
 /** A token switching to one of its forms on the map: it takes the form's image, frame and size, and keeps
@@ -98,14 +101,15 @@ export class TokenFormService {
     const ids = character ? [character.character.id] : [];
     const look = { imageAssetId: form.imageAssetId, frame: form.frame };
     const shared = await restyleCharacters(daos, scene.campaignId, ids, look);
-    const value = { row, form, box, shared, veiled, patrolPauses };
+    const phaseImages = phaseImageChangesOf([row], [showing(row, form.id)]);
+    const value = { row, form, box, shared, veiled, patrolPauses, phaseImages };
     return { value, grid: true, characters: shared.length > 0 };
   }
 
   private publish(
     campaignId: string,
     saved: SavedInCharactersAndGrid<unknown>,
-    { row, form, box, shared, veiled, patrolPauses }: Switched,
+    { row, form, box, shared, veiled, patrolPauses, phaseImages }: Switched,
   ): void {
     const look = lookOf(form);
     const outlet = { publisher: this.deps.characterPublisher, clock: this.deps.clock };
@@ -115,6 +119,7 @@ export class TokenFormService {
     const switched = { ...base, ...look, tokenId: row.token.id, box };
     const event: GridEvent<TokenFormChangedDto> = withPatrolPauses(switched, patrolPauses);
     this.deps.publisher.tokenFormChanged(event, cutsOf(event, veiled.veil, tokenSeenBy));
+    publishPhaseImages(this.deps.publisher, base, phaseImages, veiled.veil);
     publishVeiledLights(this.deps.publisher, base, veiled.lights);
   }
 }

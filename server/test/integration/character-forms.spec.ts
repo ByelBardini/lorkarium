@@ -15,8 +15,9 @@ beforeEach(async () => {
 });
 
 function formOf(name: string, size: number): TokenFormDto {
-  const frame = size > 1 ? 'round' : 'square';
-  return { id: crypto.randomUUID(), name, imageAssetId: null, width: size, height: size, frame };
+  const frame = size > 1 ? ('round' as const) : ('square' as const);
+  const look = { imageAssetId: null, width: size, height: size, frame };
+  return { id: crypto.randomUUID(), name, ...look, phases: [] };
 }
 
 async function newToken(ana: RealtimeClient, sceneId?: string): Promise<string> {

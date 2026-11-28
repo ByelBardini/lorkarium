@@ -19,6 +19,7 @@ import { placeInScene, requireBox, requireFacing } from './token-rules.bo';
 import type { TokenBoxPo, TokenRow } from './tokens.dao';
 import { lookAssetIdsOf, toTokenStylePo } from './token-aura.mapper';
 import { splitStyle } from './linked-token';
+import { phaseImagesAfter, publishPhaseImages } from './token-phase-images';
 import type { CharacterPublisherPort } from '../characters/character-publisher.port';
 import type { CharacterRow } from '../characters/characters.dao';
 import {
@@ -107,16 +108,21 @@ export class TokenAppearanceService {
         await requireAssetsOf(locked.daos, campaignId, lookAssetIdsOf(command.style));
         const restyled = await restyleIn(locked, rows, command.style);
         const veiled = await litWriteOf(locked.daos, locked.scene.id, rows, command.style);
-        return { ...restyled, value: { ...restyled.value, veiled } };
+        const phaseImages = await phaseImagesAfter(rows, () =>
+          tokensIn(locked.daos, locked.scene, campaignId, command.tokenIds),
+        );
+        return { ...restyled, value: { ...restyled.value, veiled, phaseImages } };
       },
     );
     const at = this.deps.clock.now().toISOString();
-    const { grid, characters, veiled } = saved.value;
+    const { grid, characters, veiled, phaseImages } = saved.value;
     const outlet = { publisher: this.deps.characterPublisher, clock: this.deps.clock };
     publishCharactersChange(outlet, campaignId, saved.characters, characters);
     if (saved.grid && grid) {
       const event = { campaignId, ...saved.grid, at, ...grid };
       this.deps.publisher.tokensRestyled(event, cutsOf(event, veiled.veil, tokenIdsSeenBy));
+      const base = { campaignId, ...saved.grid, at };
+      publishPhaseImages(this.deps.publisher, base, phaseImages, veiled.veil);
       const address = { campaignId, sceneId: saved.grid.sceneId, at };
       publishVeiledLights(this.deps.publisher, address, veiled.lights);
     }
@@ -142,13 +148,18 @@ export class TokenAppearanceService {
       });
       await daos.tokens.resizeMany(scene.id, resizes);
       const resized = posed.rows.map((row, index) => withFields(row, resizes[index] ?? {}));
-      return pausedWriteOf(daos, scene.id, posed.steps, resized);
+      const phaseImages = await phaseImagesAfter(posed.rows, () =>
+        tokensIn(daos, scene, campaignId, ids),
+      );
+      return { ...(await pausedWriteOf(daos, scene.id, posed.steps, resized)), phaseImages };
     });
     const at = now.toISOString();
     const { version, sceneId } = saved;
     const resizedEvent = { campaignId, sceneId, version, at, resizes };
     const event = withPatrolPauses(resizedEvent, saved.value.pauses);
     this.deps.publisher.tokensResized(event, cutsOf(event, saved.value.veil, RESIZES_SEEN_BY));
+    const base = { campaignId, sceneId, version, at };
+    publishPhaseImages(this.deps.publisher, base, saved.value.phaseImages, saved.value.veil);
     publishVeiledLights(this.deps.publisher, { campaignId, sceneId, at }, saved.value.lights);
     return saved.version;
   }

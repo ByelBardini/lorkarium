@@ -11,6 +11,7 @@ import { AssetsDao } from '../assets/assets.dao';
 import type { MembershipReader } from '../campaigns/cached-memberships';
 import { CampaignsDao } from '../campaigns/campaigns.dao';
 import type { CharacterPublisherPort } from '../characters/character-publisher.port';
+import { UsersDao } from '../auth/users.dao';
 import { CharactersDao } from '../characters/characters.dao';
 import type { BoardPublisherPort } from '../scenes/board-publisher.port';
 import { CombatDao } from '../combat/combat.dao';
@@ -67,6 +68,7 @@ export function createTokensModule(options: TokensModuleOptions): TokensModule {
         walls: new WallsDao(tx),
         characterLinks: new TokenCharacterLinkDao(tx),
         characters: new CharactersDao(tx),
+        accountPlans: new UsersDao(tx),
       }),
     );
   const { members, publisher, characterPublisher, clock, sceneWalls } = options;

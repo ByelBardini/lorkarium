@@ -2,9 +2,11 @@ import { eq, sql, type SQL } from 'drizzle-orm';
 import { copyRowsSql } from '../../database/copy-rows';
 import type { DatabaseExecutor } from '../../database/transaction';
 import { activeConditions } from '../conditions/conditions.po';
-import { savedFormsOf, shownFormsSqlOf } from './token-forms.dao';
+import { phaseRowsOf } from './token-bar-phases.dao';
+import { formRowOnly, savedFormsOf, shownFormsSqlOf } from './token-forms.dao';
 import type { NewTokenRow, TokenRow } from './tokens.dao';
 import {
+  tokenBarPhases,
   tokenBars,
   tokenControllers,
   tokenForms,
@@ -35,7 +37,8 @@ export function savedRowOf(
   const forms = savedFormsOf(token.id, row.forms ?? []);
   const activeFormId = forms[row.activeFormIndex ?? -1]?.id ?? null;
   const controllerIds = [...row.controllerIds];
-  return { token: { ...token, activeFormId }, bars, controllerIds, forms, patrol: null };
+  const barPhases = [...(row.barPhases ?? [])];
+  return { token: { ...token, activeFormId }, bars, controllerIds, forms, barPhases, patrol: null };
 }
 
 /** What hangs on tokens (bars, controllers, forms, conditions), written for the `TokensDao`
@@ -52,6 +55,7 @@ export class TokenHangingDao {
         this.db.insert(tokenControllers).values(rows),
       ),
       sqlIfAny(saved.flatMap(formsOf), (rows) => this.db.insert(tokenForms).values(rows)),
+      sqlIfAny(saved.flatMap(phasesOfRow), (rows) => this.db.insert(tokenBarPhases).values(rows)),
       shownFormsSqlOf(saved),
     ].filter((statement): statement is SQL => statement !== null);
     const last = statements.pop();
@@ -100,8 +104,18 @@ function barsOf(row: TokenRow): TokenBarPo[] {
   return [...row.bars];
 }
 
-function formsOf(row: TokenRow): TokenRow['forms'][number][] {
-  return [...row.forms];
+function formsOf(row: TokenRow): Omit<TokenRow['forms'][number], 'phases'>[] {
+  return row.forms.map(formRowOnly);
+}
+
+// The token's own phases and those of each of its forms (ids made in `savedRowOf`).
+function phasesOfRow({
+  token,
+  forms,
+  barPhases,
+}: TokenRow): (typeof tokenBarPhases.$inferInsert)[] {
+  const ofForms = forms.map(({ id, phases }) => ({ holder: { formId: id }, phases }));
+  return phaseRowsOf([{ holder: { tokenId: token.id }, phases: barPhases }, ...ofForms]);
 }
 
 function controllerRowsOf({

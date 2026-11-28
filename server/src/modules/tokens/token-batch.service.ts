@@ -1,3 +1,4 @@
+import { tokenPhasePlanOf } from './token-phase-plan';
 import { cutsOf, veilOf, type TokenVeil } from './token-veil.mapper';
 import {
   combatVeilOf,
@@ -44,7 +45,6 @@ import {
   requireAssetsOf,
   leaveCombat,
   tokenConditionsOf,
-  tokenPlanOf,
   tokenPlanSentOf,
   tokensIn,
   type TokenRightsReader,
@@ -108,8 +108,9 @@ export class TokenBatchService {
     const saved = await inLockedGrid(this.deps.transaction, address, async ({ daos, scene }) => {
       const rules = this.rulesFor(scene, memberIds);
       const rows = copies.map((token) => newTokenRowOf(scene.id, rules, token, userId));
-      const plan = tokenPlanOf(scene);
-      for (const copy of copies) plan.requireNew(tokenPlanSentOf(copy));
+      const sent = copies.map(tokenPlanSentOf);
+      const plan = await tokenPhasePlanOf(daos, scene, userId, sent);
+      for (const each of sent) plan.requireNew(each);
       rules.admit(await daos.tokens.countOfScene(scene.id), rows.length);
       const blockers = copies.filter(({ blocksSight }) => blocksSight).length;
       await admitBlockersOf(daos, scene, rules, blockers);

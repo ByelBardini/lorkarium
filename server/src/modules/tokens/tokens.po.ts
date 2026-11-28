@@ -209,18 +209,55 @@ export const tokenForms = pgTable(
   ],
 );
 
+// The phases of the main bar ("up to N%" → an image), held by one of: a free token (its own art),
+// a character (its tokens' own art in every grid) or a form (while it is shown). Losing the asset
+// brings the usual art back.
+export const tokenBarPhases = pgTable(
+  'token_bar_phases',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    tokenId: uuid('token_id').references(() => tokens.id, { onDelete: 'cascade' }),
+    characterId: uuid('character_id').references((): AnyPgColumn => characters.id, {
+      onDelete: 'cascade',
+    }),
+    formId: uuid('form_id').references(() => tokenForms.id, { onDelete: 'cascade' }),
+    upTo: smallint('up_to').notNull(),
+    imageAssetId: uuid('image_asset_id').references(() => assets.id, { onDelete: 'set null' }),
+  },
+  (table) => [
+    unique('token_bar_phases_token_id_up_to_unique').on(table.tokenId, table.upTo),
+    unique('token_bar_phases_character_id_up_to_unique').on(table.characterId, table.upTo),
+    unique('token_bar_phases_form_id_up_to_unique').on(table.formId, table.upTo),
+    check(
+      'token_bar_phases_one_holder',
+      sql`num_nonnulls(${table.tokenId}, ${table.characterId}, ${table.formId}) = 1`,
+    ),
+    check('token_bar_phases_up_to_percent', sql`${table.upTo} BETWEEN 0 AND 100`),
+    // Deleting an asset sets the image to null: without an index the FK action scans every phase.
+    index('token_bar_phases_image_idx')
+      .on(table.imageAssetId)
+      .where(sql`${table.imageAssetId} IS NOT NULL`),
+  ],
+);
+
 export type TokenPo = typeof tokens.$inferSelect;
 export type NewTokenPo = typeof tokens.$inferInsert;
 export type TokenBarPo = typeof tokenBars.$inferSelect;
 export type TokenBarInputPo = Omit<typeof tokenBars.$inferInsert, 'id' | 'tokenId' | 'position'>;
-/** A form without its holder: as a character keeps it. */
-export type CharacterFormPo = Omit<typeof tokenForms.$inferSelect, 'tokenId' | 'characterId'>;
+/** One phase as read and written, without its holder (a list is ordered by `upTo`, highest first). */
+export type BarPhasePo = Pick<typeof tokenBarPhases.$inferSelect, 'upTo' | 'imageAssetId'>;
+/** The phases a form keeps (read with it, written with it). */
+export type FormPhasesPo = Readonly<{ phases: readonly BarPhasePo[] }>;
+/** A form row without its holder, as inserted. */
+export type FormRowPo = Omit<typeof tokenForms.$inferSelect, 'tokenId' | 'characterId'>;
+/** A form without its holder: as a character keeps it, with its phases. */
+export type CharacterFormPo = FormRowPo & FormPhasesPo;
 /** A form as a token reads it, its own or (linked) its character's. */
 export type TokenFormPo = CharacterFormPo & Readonly<{ tokenId: string }>;
 /** A form as a write sends it, in list order; `id` is kept only when the holder already has it. */
 export type TokenFormInputPo = Pick<
   CharacterFormPo,
-  'id' | 'name' | 'imageAssetId' | 'width' | 'height' | 'frame'
+  'id' | 'name' | 'imageAssetId' | 'width' | 'height' | 'frame' | 'phases'
 >;
 export type BarValuesPo = Pick<TokenBarPo, 'current' | 'max' | 'temp'>;
 /** The new values of one bar of a group write (a token's or a character's). */

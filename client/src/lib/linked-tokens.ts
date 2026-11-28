@@ -17,6 +17,7 @@ const SHARED_FIELDS = [
   'aura',
   'bars',
   'forms',
+  'barPhases',
   'conditions',
   'controllerIds',
   'canControl',
@@ -89,8 +90,23 @@ function withCharacterOf(token: TokenDto, characters: ReadonlyMap<string, Charac
   const character = token.characterId ? characters.get(token.characterId) : undefined;
   if (!character) return token;
   const activeFormId = shownFormOf(token, character);
-  if (sharesAll(token, character) && activeFormId === token.activeFormId) return token;
-  return { ...token, ...sharedOf(character), activeFormId };
+  const phaseImageAssetId = linkedPhaseImageOf(token, character, activeFormId);
+  const same = activeFormId === token.activeFormId && phaseImageAssetId === token.phaseImageAssetId;
+  if (sharesAll(token, character) && same) return token;
+  return { ...token, ...sharedOf(character), activeFormId, phaseImageAssetId };
+}
+
+// The character's answer holds only while the token shows the form it was worked out for: a grid
+// event may have switched the form since (its own phase event then tells the image).
+function linkedPhaseImageOf(
+  token: TokenDto,
+  character: CharacterDto,
+  activeFormId: string | null,
+): string | null {
+  const entry = character.tokenPhaseImages.find(
+    (each) => each.tokenId === token.id && each.activeFormId === activeFormId,
+  );
+  return entry ? entry.phaseImageAssetId : token.phaseImageAssetId;
 }
 
 // Dropping a form in one grid clears it in the others with no event of theirs. Who does not
@@ -107,7 +123,7 @@ function sharesAll(token: TokenDto, character: CharacterDto): boolean {
 
 function sharedOf(character: CharacterDto): Pick<TokenDto, SharedField> {
   const { name, initials, side, imageAssetId, frame, defeated, aura } = character;
-  const { bars, forms, conditions, controllerIds, canControl } = character;
+  const { bars, forms, barPhases, conditions, controllerIds, canControl } = character;
   return {
     name,
     initials,
@@ -118,6 +134,7 @@ function sharedOf(character: CharacterDto): Pick<TokenDto, SharedField> {
     aura,
     bars,
     forms,
+    barPhases,
     conditions,
     controllerIds,
     canControl,

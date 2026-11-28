@@ -30,7 +30,13 @@ import type { CampaignTokenRightsPo } from '../campaigns/campaigns.dao';
 import type { TokenAudience } from './token-access.bo';
 import { TokenAuthorshipBo, type AuthoredToken, type EditedToken } from './token-authorship.bo';
 import { toTokenAuraDto, toTokenAuraPo } from './token-aura.mapper';
-import { toTokenFormInputsPo, toTokenFormsDto } from './token-form.mapper';
+import {
+  toBarPhaseDto,
+  toBarPhasesPo,
+  toTokenFormInputsPo,
+  toTokenFormsDto,
+} from './token-form.mapper';
+import { tokenPhaseImageOf } from './token-phase-images';
 import { toTokenPatrolDto } from './token-patrol.mapper';
 import type { TokenRow, TokenUpdatePo } from './tokens.dao';
 import type {
@@ -86,6 +92,8 @@ export function toTokenDto(
     createdBy: row.token.createdBy,
     forms: toTokenFormsDto(row.forms, audience),
     activeFormId: row.token.activeFormId,
+    barPhases: audience === 'privileged' ? row.barPhases.map(toBarPhaseDto) : [],
+    phaseImageAssetId: tokenPhaseImageOf(row),
     patrol: row.patrol && toTokenPatrolDto(row.patrol),
   };
 }
@@ -157,6 +165,7 @@ type UpdatedFields = Pick<
   | 'blocksSight'
   | 'magicSight'
   | 'forms'
+  | 'barPhases'
   | keyof TokenLookPo
 >;
 
@@ -187,6 +196,7 @@ export function toTokenUpdatePo(
     bars: toBarInputsPo(command.bars),
     controllerIds,
     ...(command.forms === undefined ? {} : { forms: toTokenFormInputsPo(command.forms) }),
+    ...(command.barPhases === undefined ? {} : { barPhases: toBarPhasesPo(command.barPhases) }),
   };
 }
 

@@ -15,6 +15,7 @@ import type { SceneTransaction } from '../scenes/locked-scene';
 import type { AddressedSceneRow, ScenesDao } from '../scenes/scenes.dao';
 import type { ScenePo } from '../scenes/scenes.po';
 import type { CharactersDao } from '../characters/characters.dao';
+import type { UsersDao } from '../auth/users.dao';
 import { TokenAccessBo } from './token-access.bo';
 import {
   TokenPlanBo,
@@ -29,7 +30,7 @@ import type { NewTokenRow, TokenRow, TokensDao } from './tokens.dao';
 import type { NewTokenPo } from './tokens.po';
 import { TokenNotFoundError } from './tokens.error';
 import { toTokenAuraPo } from './token-aura.mapper';
-import { pastedFormsOf } from './token-form.mapper';
+import { pastedFormsOf, toBarPhasesPo } from './token-form.mapper';
 import type { TokenAuthorshipBo } from './token-authorship.bo';
 import {
   toBarInputsPo,
@@ -74,6 +75,8 @@ export type TokenWriteDaos = Readonly<{
   assets: Pick<AssetsDao, 'findManyInCampaign'>;
   walls: Pick<WallsDao, 'listOfScene'>;
   characterLinks: Pick<TokenCharacterLinkDao, 'placedOn' | 'adopt' | 'release'>;
+  /** The plan of the one who edits a token, read only when the bar phases need it. */
+  accountPlans: Pick<UsersDao, 'findPlan'>;
   characters: Pick<
     CharactersDao,
     | 'lockVersion'
@@ -87,6 +90,7 @@ export type TokenWriteDaos = Readonly<{
     | 'replaceBars'
     | 'replaceControllers'
     | 'replaceForms'
+    | 'replaceBarPhases'
   >;
 }>;
 
@@ -160,6 +164,7 @@ export function newTokenRowOf(
     bars: toBarInputsPo(token.bars),
     controllerIds: rules.controllers(token.controllerIds),
     ...pastedFormsOf(token),
+    barPhases: toBarPhasesPo(token.barPhases),
   };
 }
 
@@ -185,20 +190,27 @@ export function tokenPlanOf(scene: Pick<AddressedSceneRow, 'owner'>): TokenPlanB
 
 /** What a stored token holds that the plan counts (a linked one, its character's), with the
  *  settings of its bars and forms in position order (their rank past the plan). */
-export function tokenPlanHoldOf(row: Pick<TokenRow, 'token' | 'bars' | 'forms'>): TokenPlanHold {
+export function tokenPlanHoldOf(
+  row: Pick<TokenRow, 'token' | 'bars' | 'forms'> & Partial<Pick<TokenRow, 'barPhases'>>,
+): TokenPlanHold {
   const { auraKind, auraColor, lightColor } = row.token;
   const colors = [...row.bars.map(({ color }) => color), auraColor, lightColor];
   const settings = { barSettings: row.bars.map(barSettingOf), formSettings: row.forms };
   const magicSight = row.token.magicSight !== null;
   const counts = { bars: row.bars.length, forms: row.forms.length };
-  return { ...counts, auraKind, colors, ...settings, magicSight };
+  const phases = {
+    barPhases: row.barPhases?.length ?? 0,
+    formPhases: row.forms.map(({ id, phases }) => ({ id, phases: phases.length })),
+  };
+  return { ...counts, auraKind, colors, ...settings, magicSight, ...phases };
 }
 
 /** What a create, paste or edit sends that the plan counts; absent forms or aura keep them. */
 export function tokenPlanSentOf(
   command: Readonly<{
     bars: readonly TokenBarSetting[];
-    forms?: readonly TokenFormSetting[] | undefined;
+    forms?: readonly (TokenFormSetting & Readonly<{ phases?: readonly unknown[] }>)[] | undefined;
+    barPhases?: readonly unknown[] | undefined;
     aura?: TokenPlanSent['aura'];
     light?: Readonly<{ color: string | null }> | null | undefined;
     magicSight?: number | null | undefined;
@@ -208,7 +220,9 @@ export function tokenPlanSentOf(
   const settings = { barSettings: command.bars.map(barSettingOf), formSettings: command.forms };
   const { aura, magicSight } = command;
   const counts = { bars: command.bars.length, forms: command.forms?.length };
-  return { ...counts, aura, colors, ...settings, magicSight };
+  const formPhases = command.forms?.map(({ id, phases }) => ({ id, phases: phases?.length ?? 0 }));
+  const phases = { barPhases: command.barPhases?.length, formPhases };
+  return { ...counts, aura, colors, ...settings, magicSight, ...phases };
 }
 
 function barSettingOf({ label, max, color }: TokenBarSetting): TokenBarSetting {

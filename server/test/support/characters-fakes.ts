@@ -27,7 +27,11 @@ import type { SheetsDao } from '../../src/modules/sheets/sheets.dao';
 import { AssetsDaoFake } from './assets-fakes';
 import type { SheetRow } from '../../src/modules/sheets/sheets.dao';
 import { formRowsOf } from '../../src/modules/tokens/token-forms.dao';
-import type { BarValuesWritePo, TokenFormInputPo } from '../../src/modules/tokens/tokens.po';
+import type {
+  BarPhasePo,
+  BarValuesWritePo,
+  TokenFormInputPo,
+} from '../../src/modules/tokens/tokens.po';
 import { characterBarPo, characterPo } from './characters-factories';
 import { ConditionsDaoFake } from './conditions-fakes';
 import { planAccount, TableOwnerPlansFake } from './plan-account-fakes';
@@ -53,7 +57,8 @@ type FakeDaoMethods =
   | 'setMainSheet'
   | 'replaceBars'
   | 'replaceControllers'
-  | 'replaceForms';
+  | 'replaceForms'
+  | 'replaceBarPhases';
 
 /** In-memory characters and the characters' version of each table. Writes `lock characters`,
  *  `bump characters`, `update`, `set bar`, `insert`, `set user`, `bars`, `forms` and `controllers` to `journal`
@@ -141,7 +146,7 @@ export class CharactersDaoFake implements Pick<CharactersDao, FakeDaoMethods> {
     const bars = row.bars.map((bar, position) => barOf(character.id, bar, position));
     const holderRole = this.roles[character.userId ?? ''] ?? null;
     const controllerIds = [...row.controllerIds];
-    const saved = { character, bars, forms: [], controllerIds, holderRole };
+    const saved = { character, bars, forms: [], barPhases: [], controllerIds, holderRole };
     this.rows.push(saved);
     const [held] = this.held([saved]);
     if (!held) throw new Error(`CharactersDaoFake lost ${character.id} right after its insert`);
@@ -196,6 +201,11 @@ export class CharactersDaoFake implements Pick<CharactersDao, FakeDaoMethods> {
       const keptIds = new Set(row.forms.map(({ id }) => id));
       return { ...row, forms: formRowsOf(forms, keptIds) };
     });
+  }
+
+  async replaceBarPhases(characterId: string, phases: readonly BarPhasePo[]): Promise<void> {
+    this.journal.push('phases');
+    this.replace(characterId, (row) => ({ ...row, barPhases: [...phases] }));
   }
 
   async replaceControllers(characterId: string, userIds: readonly string[]): Promise<void> {

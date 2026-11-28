@@ -32,6 +32,7 @@ import type {
   WallsMovedDto,
   TokensResizedDto,
   TokenFormChangedDto,
+  TokenPhaseImagesChangedDto,
   TokenPatrolsChangedDto,
   SceneUpdatedDto,
   TokenDeletedDto,
@@ -203,6 +204,13 @@ export class SocketIoBoardPublisher implements BoardPublisherPort {
     veil: VeilCuts<GridEvent<TokenFormChangedDto>>,
   ): void {
     this.emitCuts('token:formChanged', event, veil);
+  }
+
+  tokenPhaseImagesChanged(
+    event: GridEvent<TokenPhaseImagesChangedDto>,
+    veil: VeilCuts<GridEvent<TokenPhaseImagesChangedDto>>,
+  ): void {
+    this.emitCuts('token:phaseImagesChanged', event, veil);
   }
 
   tokenPatrolsChanged(
@@ -411,6 +419,7 @@ type VeiledEventName =
   | 'token:restyledMany'
   | 'token:resizedMany'
   | 'token:formChanged'
+  | 'token:phaseImagesChanged'
   | 'token:patrolsChanged'
   | 'condition:applied'
   | 'condition:appliedMany'

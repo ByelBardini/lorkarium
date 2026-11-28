@@ -23,6 +23,7 @@ import type {
 } from '@/services/table-board-commands';
 import { AuraEditor } from './aura-editor';
 import type { AuraFormValues } from './aura-form-state';
+import { BarPhasesEditor } from './bar-phases-editor';
 import { BarsEditor } from './bars-editor';
 import { FormsTab, type FormsUpdate } from './forms-tab';
 import { TokenBasicsTab } from './token-basics-tab';
@@ -268,6 +269,17 @@ function TokenTabs({ props, dialog }: DialogPartProps): React.JSX.Element {
             errors={errors.bars}
             onChange={(bars) => setForm({ ...form, bars })}
           />
+          <div className="mt-6">
+            <BarPhasesEditor
+              title="Fases da barra principal"
+              phases={form.barPhases}
+              savedCount={props.token?.barPhases.length ?? 0}
+              hasMainBar={form.bars.length > 0}
+              error={errors.barPhases}
+              images={{ campaignId: props.scope.campaignId, assets: props.assets }}
+              onChange={(barPhases) => setForm({ ...form, barPhases, barPhasesEdited: true })}
+            />
+          </div>
         </TabsContent>
         <TabsContent value="forms">
           <FormsTab
@@ -276,6 +288,7 @@ function TokenTabs({ props, dialog }: DialogPartProps): React.JSX.Element {
             look={{ ...form, frame: props.token?.frame ?? 'square' }}
             activeFormId={props.token?.activeFormId ?? null}
             images={{ campaignId: props.scope.campaignId, assets: props.assets }}
+            hasMainBar={form.bars.length > 0}
             onChange={dialog.setForms}
           />
         </TabsContent>

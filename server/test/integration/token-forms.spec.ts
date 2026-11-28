@@ -26,7 +26,15 @@ beforeEach(async () => {
 
 function formOf(name: string, size: number, imageAssetId: string | null = null): TokenFormDto {
   const frame = size > 1 ? 'round' : 'square';
-  return { id: crypto.randomUUID(), name, imageAssetId, width: size, height: size, frame };
+  return {
+    id: crypto.randomUUID(),
+    name,
+    imageAssetId,
+    width: size,
+    height: size,
+    frame,
+    phases: [],
+  };
 }
 
 // Ana, Bia and Caio at Vharn; Lyra of Bia on the group grid with the elf, the wolf (Bia's image,

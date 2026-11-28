@@ -35,6 +35,9 @@ export const planLimitsDto = z.strictObject({
   maxLights: countCeiling,
   maxBarsPerToken: countCeiling,
   maxFormsPerToken: countCeiling,
+  /** Phases of the main bar in one list (the token's own, or one form's): the greater of the
+   *  table's and the person's who edits. */
+  maxBarPhasesPerList: countCeiling,
   maxPatrols: countCeiling,
   maxSightBlockers: countCeiling,
   maxSavedRolls: countCeiling,

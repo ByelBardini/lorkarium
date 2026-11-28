@@ -1,4 +1,4 @@
-import type { PlanLimits, TokenAuraKindDto } from '@lorkarium/contracts';
+import type { MemberPlanLimits, PlanLimits, TokenAuraKindDto } from '@lorkarium/contracts';
 import { CustomColorPlanBo, type SentColor } from '../plans/custom-color-plan.bo';
 import { PlanLimitsBo } from '../plans/plan-limits.bo';
 
@@ -20,7 +20,13 @@ export type TokenPlanHold = Readonly<{
   formSettings?: readonly TokenFormSetting[];
   /** Whether it already sees the invisible (kept past the plan). */
   magicSight?: boolean;
+  /** The phases of its main bar without a form, and of each of its forms. */
+  barPhases?: number;
+  formPhases?: readonly FormPhaseCount[];
 }>;
+
+/** How many phases one form keeps (or is sent with). */
+export type FormPhaseCount = Readonly<{ id: string; phases: number }>;
 
 /** What a command sends of those; an absent one keeps what the token holds. `colors` are the
  *  ones of its bars and light (the aura's rides in `aura`). */
@@ -32,6 +38,8 @@ export type TokenPlanSent = Readonly<{
   barSettings?: readonly TokenBarSetting[] | undefined;
   formSettings?: readonly TokenFormSetting[] | undefined;
   magicSight?: number | null | undefined;
+  barPhases?: number | undefined;
+  formPhases?: readonly FormPhaseCount[] | undefined;
 }>;
 
 const NOTHING_HELD: TokenPlanHold = { bars: 0, forms: 0, auraKind: null, colors: [] };
@@ -44,7 +52,16 @@ const NOTHING_HELD: TokenPlanHold = { bars: 0, forms: 0, auraKind: null, colors:
  *
  *  Example: `new TokenPlanBo(effectiveLimitsOf(scene.owner)).requireNew({ bars: 3 }) // PLAN_LIMIT` */
 export class TokenPlanBo {
-  constructor(readonly limits: PlanLimits) {}
+  private readonly phaseLimits: MemberPlanLimits;
+
+  /** `phaseLimits`: the bar phases are the greater of the table's and the editor's own plan
+   *  (`barPhaseLimitsOf`); without it, the table's. */
+  constructor(
+    readonly limits: PlanLimits,
+    phaseLimits?: MemberPlanLimits,
+  ) {
+    this.phaseLimits = phaseLimits ?? { limits, holder: 'table' };
+  }
 
   /** A token born now (created or pasted): everything it sends is new. */
   requireNew(sent: TokenPlanSent): void {
@@ -64,6 +81,22 @@ export class TokenPlanBo {
     this.requireAura(held.auraKind, sent.aura);
     this.requireColors(held.colors ?? [], [...(sent.colors ?? []), sent.aura?.color]);
     this.requireMagicSight(held.magicSight ?? false, sent.magicSight);
+    this.requirePhaseRoom(held, sent);
+  }
+
+  // Per list: the token's own and each form's (a form it does not hold yet holds none). Growth
+  // past the ceiling is refused; what a list already holds stays, and dropping always passes.
+  private requirePhaseRoom(held: TokenPlanHold, sent: TokenPlanSent): void {
+    if (sent.barPhases !== undefined) this.requirePhaseList(held.barPhases ?? 0, sent.barPhases);
+    const heldForms = new Map((held.formPhases ?? []).map(({ id, phases }) => [id, phases]));
+    for (const form of sent.formPhases ?? []) {
+      this.requirePhaseList(heldForms.get(form.id) ?? 0, form.phases);
+    }
+  }
+
+  private requirePhaseList(held: number, sent: number): void {
+    const { limits, holder } = this.phaseLimits;
+    PlanLimitsBo.requireRoom('tokenBarPhases', held, sent - held, limits, holder);
   }
 
   /** Each custom color sent that the token does not already wear needs `customColor` in the

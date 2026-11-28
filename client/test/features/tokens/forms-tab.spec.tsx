@@ -21,6 +21,7 @@ const DWARF: TokenFormDto = {
   width: 1,
   height: 1,
   frame: 'square',
+  phases: [],
 };
 const WOLF: TokenFormDto = {
   id: WOLF_ID,
@@ -29,6 +30,7 @@ const WOLF: TokenFormDto = {
   width: 2,
   height: 2,
   frame: 'round',
+  phases: [],
 };
 const SHAPESHIFTER = lyra({ forms: [DWARF, WOLF], activeFormId: DWARF_ID });
 

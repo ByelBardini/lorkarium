@@ -8,6 +8,7 @@ import { tokenLightDto } from './light.dto';
 import { REACH_MAX, reachSideDto } from './reach.dto';
 import { cellIndexDto, tokenSideLengthDto } from './half-cell.dto';
 import { tokenAuraDto } from './token-aura.dto';
+import { barPhasesDto } from './token-bar-phase.dto';
 import { tokenFormsDto } from './token-form.dto';
 import { tokenFrameDto } from './token-frame.dto';
 import { patrolPausesShape, tokenPatrolDto } from './token-patrol.dto';
@@ -178,6 +179,12 @@ export const tokenDto = z.strictObject({
   magicSight: magicSightDto,
   canControl: z.boolean(),
   bars: z.array(tokenBarDto).max(MAX_BARS_PER_TOKEN),
+  /** The phases of its main bar while it shows no form (a linked token wears its character's), only
+   *  for the masters and its controllers; the others get `[]`. */
+  barPhases: barPhasesDto,
+  /** The image of the phase it is in now (`null` = its usual art), resolved by the server for
+   *  everyone: the client draws it over `imageAssetId` and never needs the thresholds. */
+  phaseImageAssetId: z.uuid().nullable(),
   conditions: z.array(activeConditionDto),
   /** The character this token is an instance of (`null` = a free token). A linked token already
    *  comes with the character's identity, look, bars, controllers and conditions. */
@@ -218,6 +225,7 @@ export const createTokenCommandDto = z.strictObject({
   blocksSight: z.boolean().optional(),
   magicSight: magicSightDto.optional(),
   bars: z.array(barInputDto).max(MAX_BARS_PER_TOKEN),
+  barPhases: barPhasesDto.default([]),
 });
 export type CreateTokenCommandDto = z.infer<typeof createTokenCommandDto>;
 export type CreateTokenCommandInput = z.input<typeof createTokenCommandDto>;
@@ -241,6 +249,8 @@ export const updateTokenCommandDto = z.strictObject({
   bars: z.array(barInputDto).max(MAX_BARS_PER_TOKEN),
   /** The forms replaced as a list, like the bars; absent keeps them. */
   forms: tokenFormsDto.optional(),
+  /** The phases of the main bar replaced as a list; absent keeps them. */
+  barPhases: barPhasesDto.optional(),
 });
 export type UpdateTokenCommandDto = z.infer<typeof updateTokenCommandDto>;
 
