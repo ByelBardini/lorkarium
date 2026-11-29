@@ -201,11 +201,12 @@ export function firstErrorTab(errors: TokenFormErrors): TokenDialogTab | null {
  *  Example: `tabHasErrors(errors, 'vision')` */
 export function tabHasErrors(errors: TokenFormErrors, tab: TokenDialogTab): boolean {
   if (tab === 'basics') return BASICS_FIELDS.some((field) => errors[field] !== undefined);
-  if (tab === 'bars') {
-    return Object.keys(errors.bars ?? {}).length > 0 || errors.barPhases !== undefined;
-  }
+  if (tab === 'bars') return Object.keys(errors.bars ?? {}).length > 0;
   if (tab === 'aura') return Object.keys(errors.aura ?? {}).length > 0;
-  if (tab === 'forms') return Object.keys(errors.forms ?? {}).length > 0;
+  // The token's phases are edited in "Formas" (its normal look), with the forms.
+  if (tab === 'forms') {
+    return Object.keys(errors.forms ?? {}).length > 0 || errors.barPhases !== undefined;
+  }
   const vision = [errors.sight, errors.light, errors.sightAngle, errors.lightAngle];
   return [...vision, errors.magicSight].some((error) => error !== undefined);
 }

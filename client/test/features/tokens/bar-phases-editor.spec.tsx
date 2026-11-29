@@ -55,9 +55,9 @@ describe('BarPhasesEditor', () => {
     const file = new File(['png'], 'ferido.png', { type: 'image/png' });
     await userEvent.upload(screen.getByLabelText('Arquivo da imagem da fase'), file);
 
-    expect(screen.getByLabelText('Até (%)')).toHaveValue(50);
+    expect(screen.getByLabelText('Até (%)')).toHaveValue('50');
     expect(changes.at(-1)).toEqual([{ upTo: 50, imageAssetId: LYRA_PORTRAIT.id }]);
-    expect(screen.getByText('Imagem normal acima de 50%.')).toBeInTheDocument();
+    expect(screen.getByText('até 50%')).toBeInTheDocument();
   });
 
   it('each phase reads its band, highest first', () => {
@@ -104,5 +104,20 @@ describe('BarPhasesEditor', () => {
 
     expect(screen.getByText('0 de 2')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Nova fase' })).toBeEnabled();
+  });
+
+  it('the percent takes only digits and stops at 100', async () => {
+    const changes: BarPhaseDto[][] = [];
+    render(
+      <Harness initial={[{ upTo: 40, imageAssetId: HURT_ID }]} saved={(p) => changes.push(p)} />,
+    );
+    const field = screen.getByLabelText('Até (%)');
+
+    await userEvent.clear(field);
+    await userEvent.type(field, '1a5');
+
+    expect(changes.at(-1)?.[0]?.upTo).toBe(15);
+    await userEvent.type(field, '9');
+    expect(changes.at(-1)?.[0]?.upTo).toBe(100);
   });
 });

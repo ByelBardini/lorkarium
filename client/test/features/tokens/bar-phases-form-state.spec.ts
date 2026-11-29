@@ -8,6 +8,7 @@ import {
   parseBarPhases,
   patchPhase,
   phaseBandText,
+  phaseBandsOf,
   removePhase,
   usualArtText,
 } from '@/features/tokens/bar-phases-form-state';
@@ -72,5 +73,27 @@ describe('parseBarPhases', () => {
       ok: false,
       error: PHASE_PERCENT_PROBLEM,
     });
+  });
+});
+
+describe('phaseBandsOf', () => {
+  it('cuts the bar from 0% up, the usual art on top', () => {
+    expect(phaseBandsOf([...DRAGON])).toEqual([
+      { from: 0, to: 30, imageAssetId: RAGE, phaseIndex: 1 },
+      { from: 31, to: 75, imageAssetId: HURT, phaseIndex: 0 },
+      { from: 76, to: 100, imageAssetId: null, phaseIndex: null },
+    ]);
+  });
+
+  it('no phase is the usual art over the whole bar', () => {
+    expect(phaseBandsOf([])).toEqual([{ from: 0, to: 100, imageAssetId: null, phaseIndex: null }]);
+  });
+
+  it('a phase "up to 100%" leaves no usual band, and an empty percent is left out', () => {
+    const phases = [
+      { upTo: 100, imageAssetId: HURT },
+      { upTo: Number.NaN, imageAssetId: RAGE },
+    ];
+    expect(phaseBandsOf(phases)).toEqual([{ from: 0, to: 100, imageAssetId: HURT, phaseIndex: 0 }]);
   });
 });

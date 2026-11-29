@@ -79,3 +79,31 @@ export function parseBarPhases(phases: readonly BarPhaseDto[]): BarPhasesResult 
   const repeated = parsed.error.issues.some(({ code }) => code === 'custom');
   return { ok: false, error: repeated ? PHASE_REPEATED_PROBLEM : PHASE_PERCENT_PROBLEM };
 }
+
+/** One band of the ladder, lowest first: from `from`% to `to`% the token shows `imageAssetId`
+ *  (`phaseIndex` = the phase in the list; `null` = the usual art above every phase). */
+export type PhaseBand = Readonly<{
+  from: number;
+  to: number;
+  imageAssetId: string | null;
+  phaseIndex: number | null;
+}>;
+
+/** The bands the phases cut the bar into, from 0% up, the usual art on top (only valid percents;
+ *  a repeated one keeps its first phase).
+ *
+ *  Example: `phaseBandsOf([{ upTo: 60, imageAssetId: hurt }]) // [0–60 hurt, 61–100 usual]` */
+export function phaseBandsOf(phases: readonly BarPhaseDto[]): PhaseBand[] {
+  const valid = phases
+    .map((phase, phaseIndex) => ({ ...phase, phaseIndex }))
+    .filter(({ upTo }) => Number.isInteger(upTo) && upTo >= 0 && upTo <= 100)
+    .sort((a, b) => a.upTo - b.upTo)
+    .filter((phase, at, sorted) => at === 0 || sorted[at - 1]?.upTo !== phase.upTo);
+  const bands = valid.map(({ upTo, imageAssetId, phaseIndex }, at) => {
+    const from = at === 0 ? 0 : (valid[at - 1]?.upTo ?? 0) + 1;
+    return { from, to: upTo, imageAssetId, phaseIndex };
+  });
+  const top = valid.at(-1)?.upTo ?? -1;
+  if (top >= 100) return bands;
+  return [...bands, { from: top + 1, to: 100, imageAssetId: null, phaseIndex: null }];
+}

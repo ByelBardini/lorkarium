@@ -293,3 +293,31 @@ describe('FormsTab, who sees it', () => {
     expect(screen.getByRole('tab', { name: 'Básico' })).toHaveAttribute('aria-selected', 'true');
   });
 });
+
+describe('the bar phases in "Formas"', () => {
+  const HURT_ID = '5b6c7d8e-9f0a-4b1c-8d2e-3f4a5b6c7d8e';
+  const PHASED = { barPhases: [{ upTo: 50, imageAssetId: HURT_ID }] };
+
+  it('without forms, "Aparência normal" edits the token phases, and Salvar sends them', async () => {
+    renderDialog(lyra(PHASED));
+
+    const normal = screen.getByRole('region', { name: 'Aparência normal' });
+    await userEvent.click(within(normal).getByRole('button', { name: 'Remover fase até 50%' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Salvar' }));
+
+    expect(commands.sentAs('updateToken')[0]?.fields).toMatchObject({ barPhases: [] });
+  });
+
+  it('the base form shows the token phases; another form, its own (none)', async () => {
+    renderDialog(lyra({ ...PHASED, forms: [DWARF, WOLF], activeFormId: DWARF_ID }));
+    expect(screen.getByText('até 50%')).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: /^Lobo atroz/ }));
+    expect(screen.queryByText('até 50%')).toBeNull();
+  });
+
+  it('the Barras tab has no phases any more', async () => {
+    renderDialog(lyra(PHASED), { initialTab: 'bars' });
+
+    expect(screen.queryByText('até 50%')).toBeNull();
+  });
+});

@@ -674,13 +674,13 @@ describe('the bar phases of the token form', () => {
     expect(result.ok && result.token.barPhases?.map(({ upTo }) => upTo)).toEqual([60, 20]);
   });
 
-  it('a phase without an image marks the Barras tab', () => {
+  it('a phase without an image marks the Formas tab, where the phases live', () => {
     const form = tokenFormOf(lyra(), METERS);
     const barPhases = [{ upTo: 50, imageAssetId: null }];
 
     const result = parseTokenForm({ ...form, barPhases, barPhasesEdited: true }, METERS);
 
     expect(result.ok).toBe(false);
-    if (!result.ok) expect(firstErrorTab(result.errors)).toBe('bars');
+    if (!result.ok) expect(firstErrorTab(result.errors)).toBe('forms');
   });
 });
