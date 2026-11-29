@@ -13,9 +13,11 @@ import { achado } from '../refatorar/lib/achados.mjs';
 import { lerFases, lerStatus } from './lib/leitura-do-plano.mjs';
 import { TETO_PADRAO, planejarOndas } from './lib/ondas.mjs';
 import { montarBrief } from './lib/brief.mjs';
+import { SEM_FASES_NA_PASTA, lerPlanoEmPasta } from './lib/plano-em-pasta.mjs';
 
 export const USO = `uso: node .claude/skills/executar-plano/driver.mjs <plano> [opções]
-  <plano>           o arquivo do plano (ex.: docs/plans/2026-11-26-tokens-salvos.md)
+  <plano>           a pasta do plano (ex.: docs/plans/2026-12-01-diario-da-mesa/, com README.md)
+                    ou o arquivo único antigo (ex.: docs/plans/2026-11-26-tokens-salvos.md)
   --json            saída em JSON (fases, ondas, achados) em vez do resumo em texto
   --teto <n>        sessões por onda, no máximo (padrão ${TETO_PADRAO})
   --brief <n>       imprime o brief da sessão da fase n`;
@@ -25,24 +27,35 @@ export const USO = `uso: node .claude/skills/executar-plano/driver.mjs <plano> [
  * Example: analisar('docs/plans/2026-11-26-tokens-salvos.md', { teto: 4 }).ondas
  */
 export function analisar(caminhoDoPlano, opcoes) {
-  if (!fs.existsSync(caminhoDoPlano)) {
-    throw new Error(`${caminhoDoPlano} não existe; esperado docs/plans/<data>-<slug>.md`);
-  }
-  const texto = fs.readFileSync(caminhoDoPlano, 'utf8');
-  const plano = paraBarras(caminhoDoPlano);
-  const lidas = lerFases(texto);
-  const { fases, ondas, alertas } = planejarOndas(lidas, opcoes.teto ?? TETO_PADRAO);
-  const ficha = { relativoAoRepo: plano };
+  const lido = lerPlano(caminhoDoPlano);
+  const { fases, ondas, alertas } = planejarOndas(lido.fases, opcoes.teto ?? TETO_PADRAO);
+  const ficha = { relativoAoRepo: lido.plano };
   const doGrafo = alertas.map((item) =>
     achado('ondas', item.regra, item.severidade, ficha, 1, item.mensagem),
   );
+  const daLeitura = achadosDaLeitura(ficha, lido.fases, lido.semFases);
   return {
-    plano,
-    status: lerStatus(texto),
+    plano: lido.plano,
+    status: lido.status,
+    ...(lido.pasta ? { pasta: lido.pasta } : {}),
     fases,
     ondas,
-    achados: [...achadosDaLeitura(ficha, lidas), ...doGrafo],
+    achados: [...lido.achados, ...daLeitura, ...doGrafo],
   };
+}
+
+// Arquivo único (`<data>-<slug>.md`, os planos antigos) ou pasta com README.
+function lerPlano(caminhoDoPlano) {
+  if (!fs.existsSync(caminhoDoPlano)) {
+    throw new Error(`${caminhoDoPlano} não existe; esperado docs/plans/<data>-<slug>.md`);
+  }
+  const plano = paraBarras(caminhoDoPlano).replace(/\/+$/, '');
+  if (fs.statSync(caminhoDoPlano).isDirectory()) {
+    return { plano, semFases: SEM_FASES_NA_PASTA, ...lerPlanoEmPasta(caminhoDoPlano, plano) };
+  }
+  const texto = fs.readFileSync(caminhoDoPlano, 'utf8');
+  const semFases = 'nenhum "### Fase N — <título>"';
+  return { plano, semFases, status: lerStatus(texto), fases: lerFases(texto), achados: [] };
 }
 
 /**
@@ -53,9 +66,9 @@ export function briefDaFase(caminhoDoPlano, numero, opcoes) {
   return montarBrief(analisar(caminhoDoPlano, opcoes), numero);
 }
 
-function achadosDaLeitura(ficha, fases) {
+function achadosDaLeitura(ficha, fases, semFases) {
   if (fases.length === 0) {
-    const mensagem = `${ficha.relativoAoRepo} não tem nenhum "### Fase N — <título>"`;
+    const mensagem = `${ficha.relativoAoRepo} não tem ${semFases}`;
     return [achado('leitura', 'plano-sem-fases', 'erro', ficha, 1, mensagem)];
   }
   return fases.flatMap((fase) => achadosDaFase(ficha, fase));
