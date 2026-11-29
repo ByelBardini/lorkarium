@@ -1,6 +1,6 @@
 # Client · token invisível para os jogadores
 
-O mestre esconde tokens dos jogadores; o server nunca os manda a quem não pode vê-los (só o mestre e os controladores recebem o token com `hidden: true`). Contrato em [`../contracts/tabuleiro.md`](../contracts/tabuleiro.md) (último item); o resto dos tokens em [`tokens.md`](tokens.md).
+O mestre esconde tokens dos jogadores; o server nunca os manda a quem não pode vê-los (só o mestre e os controladores recebem o token com `hidden: true`). Contrato em [`../contracts/tabuleiro.md`](../contracts/tabuleiro.md) (Token invisível); o resto dos tokens em [`tokens.md`](tokens.md).
 
 ## Eventos e estado
 

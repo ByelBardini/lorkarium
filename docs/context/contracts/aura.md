@@ -16,7 +16,7 @@ Onde a aura entra:
 
 - `tokenDto.aura` — `tokenAuraDto | null`; igual para todo público (sem redação).
 - `createTokenCommandDto.aura` — `nullable().default(null)`; `updateTokenCommandDto.aura` — `nullable().optional()` (ausente mantém, `null` tira).
-- `tokenStyleDto.aura` (`token:restyleMany` / `token:restyledMany`) — `nullable().optional()`; o estilo vazio cita a aura na mensagem ("style is empty; expected at least one of imageAssetId, frame, flipX, flipY, defeated, lightLit, aura").
+- `tokenStyleDto.aura` (`token:restyleMany` / `token:restyledMany`) — `nullable().optional()`; o estilo vazio cita a aura na mensagem ("style is empty; expected at least one of imageAssetId, frame, framing, flipX, flipY, defeated, lightLit, aura").
 
 Assets (`src/assets/asset.dto.ts`): finalidade `aura` (`ASSET_MAX_SIDE.aura` = 512), `image/gif` no `ASSET_MIME_TYPES` (guardado só para a aura) e `AURA_ANIMATION_LIMITS` = `{ maxFrames: 120, maxDecodedPixels: 16_000_000 }`.
 

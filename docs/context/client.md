@@ -15,12 +15,14 @@ SPA React 19 + Vite 8 em `client/` (alias `@/*` → `src/*`). Tela em `src/featu
 | Tempo real: transporte Socket.IO, sessão da mesa, mesas abertas da aba, presença e versão              | [`realtime.md`](client/realtime.md)                             |
 | Card de perfil (Brasão): popover, modal, votos, ⋯, denúncia, onde abre                                 | [`profile-card.md`](client/profile-card.md)                     |
 | Amigos: tela `/friends`, conexão da conta, `FriendsApi`, stores, status e mensagens locais             | [`friends.md`](client/friends.md)                               |
-| Sala de jogo: tabuleiro, renderer, câmera, ferramentas, sync e comandos                                | [`board.md`](client/board.md)                                   |
+| Sala de jogo: componentes da sala, ferramentas, menu do token, testes                                  | [`board.md`](client/board.md)                                   |
+| Estado e serviços do tabuleiro: stores, comandos, `assets-api`                                         | [`board-estado.md`](client/board-estado.md)                     |
 | Renderer PixiJS: câmera, entrada, `BoardView`, hover, faixas, adaptador                                | [`board-renderer.md`](client/board-renderer.md)                 |
 | Atalhos da sala e do tabuleiro: F, Esc, ferramentas, câmera, edição                                    | [`board-atalhos.md`](client/board-atalhos.md)                   |
 | Tokens na sala: arraste, teclado, lista "Na cena", detalhe, diálogo e barras                           | [`tokens.md`](client/tokens.md)                                 |
 | Diálogo do token: prévia (lugar da imagem), abas Básico, Barras, Formas, Visão e luz                   | [`token-dialog.md`](client/token-dialog.md)                     |
 | Formas no mapa: `token:formChanged`, `setTokenForm`, desfazer, "Trocar forma", teclas 1–8              | [`token-forms.md`](client/token-forms.md)                       |
+| Enquadramento da borda redonda: a conta, o tabuleiro, as miniaturas, o diálogo e onde abre             | [`token-framing.md`](client/token-framing.md)                   |
 | Chaves de token da mesa: o jogador cria, edita e exclui os seus                                        | [`token-rights.md`](client/token-rights.md)                     |
 | Patrulha do token: relógio do server, poses por timer, traço, editor, menu "Patrulhando"               | [`token-patrols.md`](client/token-patrols.md)                   |
 | Auras dos tokens: estado e eventos, formulário (`AuraEditor`), onde se edita, desenho                  | [`auras.md`](client/auras.md)                                   |

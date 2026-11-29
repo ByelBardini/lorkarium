@@ -56,6 +56,15 @@ Workspace `e2e/` (`@lorkarium/e2e`, `@playwright/test`, só Chromium), fora do V
 - F5 da Bia no meio: ele aparece numa casa da rota e não na gravada (8, 9).
 - Prova de que morde: ignorar a pose da patrulha no `tokenViewOf` (`client/src/renderer/token-view.ts`) deixa o spec vermelho no "sai da partida em até 3 s".
 
+## Enquadramento da borda redonda
+
+`token-framing.spec.ts`, no grupo `tokens`, só a Ana (o admin), ~25 s com o boot: `--project=tokens --workers=1 token-framing`. O Kael nasce com o `fixtures/library-portrait.png` (180 × 320); a casa vem do cartão, porque o "Novo token" nasce no centro da vista. Ver [`../client/token-framing.md`](../client/token-framing.md).
+
+- Cancelar: "Borda redonda" abre "Enquadrar na borda redonda" em 1×; "Cancelar" deixa o item desmarcado e sem "Ajustar enquadramento…".
+- Aplicar: `+` duas vezes (1,2×) e o arrastar real do `react-easy-crop`; o `framing` é lido no `style` da miniatura do Kael em "Na cena" e comparado com a conta do `faceStyleOf` reescrita no spec. Depois do F5, o mesmo `style` com tolerância de 0,05 % (o `framing` sai arredondado a 4 casas, no evento e no banco; a tolerância cobre o arredondamento do `%` no DOM) e "Ajustar enquadramento…" reabre em 1,2×.
+- Troca de imagem pelo "Imagem…": "Ajustar enquadramento…" reabre em 1× (o server zerou o `framing`). Esperar o `src` da "Imagem escolhida" mudar antes do "Salvar", senão a imagem antiga vai.
+- Prova de que morde: zoom esperado 1,3, "Cancelar" esperando redonda, arrastar 0 px e o `top` depois do F5 deslocado em 0,1 % deixam o spec vermelho na linha de cada um.
+
 ## Cores personalizadas
 
 `e2e/test/custom-colors.spec.ts` (grupo `scene`, ~30 s: `--project=scene --workers=1 custom-colors`): dois contextos, a Bia mestra da própria mesa e o Caio jogador. A Bia salva `#336699` no ladrilho "Cor personalizada" do preenchimento e desenha um quadrado, que o Caio vê azul no canvas (`b − r` por `meanChannelsAt`); o Caio abre o mesmo popover e lê "Nenhuma cor salva ainda." (a lista é da conta). Depois do F5 da Bia, a cor salva é usada no painel de luzes e tinge de azul o chão visto pelo token sem visão no escuro do Caio. A Bia exclui a cor: a lista esvazia, a luz segue azul para o Caio depois do F5 dele e o desenho segue na lista dele e azul no canvas da Bia, porque cada item guarda a própria cópia do hex. Prova de que morde: forçar outro tom no ramo hex de `drawingColorValue` ou de `lightColorCss` deixa o spec vermelho na asserção de cor. Ver [`../client/color-picker.md`](../client/color-picker.md).
