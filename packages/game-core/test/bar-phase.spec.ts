@@ -81,9 +81,15 @@ describe('barPhaseImageOf', () => {
 describe('phaseListOf', () => {
   const wolfPhases: readonly BarPhase[] = [{ upTo: 30, imageAssetId: 'img-wolf-hurt' }];
   const forms = [
+    { id: 'form-base', phases: [] },
     { id: 'form-wolf', phases: wolfPhases },
     { id: 'form-raven', phases: [] },
   ];
+
+  it('the base form (the first) follows the token phases: base and "no form" never differ', () => {
+    const list = phaseListOf({ activeFormId: 'form-base', forms, tokenPhases: DRAGON_PHASES });
+    expect(list).toBe(DRAGON_PHASES);
+  });
 
   it('a token showing a form with phases uses the form phases', () => {
     const list = phaseListOf({ activeFormId: 'form-wolf', forms, tokenPhases: DRAGON_PHASES });

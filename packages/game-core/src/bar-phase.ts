@@ -44,11 +44,13 @@ export type PhaseHolder<Phase> = Readonly<{
   tokenPhases: readonly Phase[];
 }>;
 
-/** The phases a token follows now: those of the form it shows (a form without phases has none —
- *  it never borrows the token's), or its own when it shows no form of its list.
+/** The phases a token follows now: its own while it shows no form or its base (the first form),
+ *  else those of the form it shows (a form without phases has none — it never borrows the token's).
  *
- *  Example: `phaseListOf({ activeFormId: wolf.id, forms: [wolf], tokenPhases }) // wolf.phases` */
+ *  Example: `phaseListOf({ activeFormId: wolf.id, forms: [base, wolf], tokenPhases }) // wolf.phases` */
 export function phaseListOf<Phase>(holder: PhaseHolder<Phase>): readonly Phase[] {
-  const shown = holder.forms.find((form) => form.id === holder.activeFormId);
-  return shown === undefined ? holder.tokenPhases : shown.phases;
+  const index = holder.forms.findIndex((form) => form.id === holder.activeFormId);
+  // The base (the first form) is the token's own look: it follows the token's list.
+  if (index <= 0) return holder.tokenPhases;
+  return holder.forms[index]?.phases ?? holder.tokenPhases;
 }
