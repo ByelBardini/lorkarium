@@ -57,6 +57,8 @@ Registre duas listas explícitas, que entram no plano: **o que será reaproveita
 
 Divida o trabalho em **fases pequenas** — cada fase entrega algo verificável e cabe em uma sessão de trabalho. Prefira mais fases pequenas a poucas fases grandes. Ordem natural entre workspaces: game-core (VO e regra) → contracts (DTO) → server (fatia) → client (tela, store, renderer).
 
+Toda fase declara `**Depende de:**` (as fases cujo resultado ela usa, ou `nenhuma`) e `**Arquivos:**` (o que ela cria ou edita, specs inclusos). É o que o `/executar-plano` lê para abrir em paralelo as fases independentes, cada uma dona dos seus arquivos. Declare a dependência real, nunca a ordem do texto: duas fases que não usam nada uma da outra e não dividem arquivo rodam juntas. Docs de `docs/context/` não entram em `**Arquivos:**` (o passo 5 os cita, e a edição deles tem trava própria).
+
 Cada fase segue TDD à risca, nesta ordem:
 
 1. **Escrever o teste primeiro pelo `/testar`**: o passo cita a chamada exata (`/testar <alvo> "<comportamento a provar>"`), o arquivo de teste que ela vai criar e os **cenários do contrato** que precisam virar `it` — feliz, borda e erro, cada um com entrada e resultado observável. O `/testar` chama a skill `testar`, que roda o driver de auditoria, levanta os cenários antes de escrever e só dá o teste por pronto quando ele **falha pela razão certa** e prova que morde (uma inversão na regra deixa o `it` vermelho). Teste que existe para passar não entra no plano.
@@ -83,7 +85,7 @@ Escreva o plano em `docs/plans/<data>-<slug-do-pedido>.md` usando o template aba
 
 ### 7. Encerrar para aprovação
 
-Mostre ao usuário: o caminho do arquivo, a lista de fases em uma linha cada, e as decisões tomadas nas perguntas. Termine aí — **a aprovação é manual e a implementação só começa quando o usuário pedir.**
+Mostre ao usuário: o caminho do arquivo, a lista de fases em uma linha cada, e as decisões tomadas nas perguntas. Termine aí — **a aprovação é manual e a implementação só começa quando o usuário pedir.** Diga que o plano pode ser executado num chat novo com `/executar-plano <caminho do plano>`.
 
 ## Template do plano
 
@@ -117,6 +119,9 @@ Mostre ao usuário: o caminho do arquivo, a lista de fases em uma linha cada, e 
 
 ### Fase 1 — <nome curto do entregável>
 
+**Depende de:** nenhuma
+**Arquivos:** `<caminhos que a fase cria ou edita, specs inclusos; pasta com / no fim cobre tudo abaixo>`
+
 **Objetivo:** <o que fica funcionando ao final da fase>
 
 1. `/testar <alvo> "<comportamento>"` → `<caminho do teste>` com os cenários: <feliz: entrada → resultado>; <borda: …>; <erro: …> (camada: <game-core | contracts | unit do server | integração | sem DOM | componente>)
@@ -126,6 +131,9 @@ Mostre ao usuário: o caminho do arquivo, a lista de fases em uma linha cada, e 
 5. Atualizar `docs/context/<arquivo>`: <o que registrar>
 
 ### Fase 2 — ...
+
+**Depende de:** <1 | nenhuma>
+**Arquivos:** `<caminhos>`
 
 ## Fora do escopo
 

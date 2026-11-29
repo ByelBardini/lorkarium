@@ -48,10 +48,11 @@ SECURITY.md, CONTRIBUTING.md, CODE_OF_CONDUCT.md # Comunidade do GitHub: falha e
 docs/spec.md             # Planejamento e arquitetura do produto (escopo, modelo, API, eventos, segurança, fases)
 docs/context/            # Memória do projeto para agentes de IA: <area>.md é o índice, <area>/ o detalhe
 docs/plans/              # Planos do /planejamento, /construir-tela e /refatorar
-.claude/commands/        # /commit, /planejamento, /atualizar-contexto, /melhorar-skills, /construir-tela, /refatorar-server, /refatorar-client, /testar
+.claude/commands/        # /commit, /planejamento, /executar-plano, /atualizar-contexto, /melhorar-skills, /construir-tela, /refatorar-server, /refatorar-client, /testar
 .claude/skills/refatorar/          # /refatorar <alvo>: driver de diagnóstico estático do monorepo inteiro + refatoração em fases
 .claude/skills/testar/             # /testar <alvo>: driver de auditoria dos specs + cenários do contrato → vermelho → verde → prova de que morde
 .claude/skills/desenvolver-server/ # /desenvolver-server <pedido>: fatia nova do server camada por camada, com driver de conferência de camadas
+.claude/skills/executar-plano/     # /executar-plano <plano>: orquestrador — driver reparte as fases em ondas de sessões paralelas no mesmo checkout (dono por arquivo, trava em trava.mjs), portão por onda, /atualizar-contexto e /commit no fim; travas e notas em docs/plans/.execucao/
 ```
 
 O tabuleiro do client vive em `client/src/renderer/` (PixiJS, sem React); os dados 3D em `packages/dice-renderer/` (`@lorkarium/dice-renderer`, three.js, sem React; o client o carrega por `import()` em `client/src/features/dice/app-dice-renderer.ts`), e a física deles em `server/src/infrastructure/dice-physics/` (cannon-es). O Socket.IO do server vive em `server/src/realtime/` (ver `docs/context/server.md`, Tempo real).
