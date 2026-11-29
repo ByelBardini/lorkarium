@@ -8,13 +8,15 @@ import { cardOf, createTokenFor, openCard } from './support/token-cards';
 
 const HURT_IMAGE = fileURLToPath(new URL('./fixtures/token.png', import.meta.url));
 
-// "Editar token" → "Barras": the PV (10 / 10) and one phase "até 50%" with the image.
+// "Editar token": the PV (10 / 10) in "Barras", then in "Formas" (no form yet: "Aparência normal")
+// one phase "até 50%" with the image.
 async function addPvAndHurtPhase(admin: Page): Promise<void> {
   await openCard(admin, 'Thoren');
   await cardOf(admin, 'Thoren').getByRole('button', { name: 'Editar token' }).click();
   const dialog = admin.getByRole('dialog', { name: 'Editar token' });
   await dialog.getByRole('tab', { name: /^Barras/ }).click();
   await dialog.getByRole('button', { name: 'Nova barra' }).click();
+  await dialog.getByRole('tab', { name: /^Formas/ }).click();
   await dialog.getByRole('button', { name: 'Nova fase' }).click();
   await dialog.getByLabel('Arquivo da imagem da fase').setInputFiles(HURT_IMAGE);
   await expect(dialog.getByRole('button', { name: 'Trocar imagem da fase' })).toBeVisible();
