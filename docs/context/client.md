@@ -8,6 +8,7 @@ SPA React 19 + Vite 8 em `client/` (alias `@/*` → `src/*`). Tela em `src/featu
 | ------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------- |
 | Estrutura: `main.tsx`, `AppDependencies`, componentes, `lib/`, serviços e stores transversais          | [`estrutura.md`](client/estrutura.md)                           |
 | Tokens de cor, tipografia, forma, componentes base e regras anti-template                              | [`design-system.md`](client/design-system.md)                   |
+| Princípios de interface: anti-padrões, interação, texto, movimento, estados, regras da lente           | [`interface.md`](client/interface.md)                           |
 | Shell (trilho, menu, gaveta), home, diálogos de mesa e detalhe                                         | [`home.md`](client/home.md)                                     |
 | Peças da mesa: capa, status, avisos, tags, prévia, `update`/código/excluir, eventos ao vivo            | [`campaign-parts.md`](client/campaign-parts.md)                 |
 | Página "Configurações da mesa" na sala: rota, moldura, salvar no topo, seções, imagens, prévia         | [`campaign-settings.md`](client/campaign-settings.md)           |
