@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { boardCommandShape, boardEventShape } from './board-event.dto';
 import { tokenBoxShape, tokenSideLengthDto } from './half-cell.dto';
 import { tokenFrameDto } from './token-frame.dto';
+import { tokenFramingDto } from './token-framing.dto';
 import { firstRepeated } from './token-id-group.dto';
 import { patrolPausesShape } from './token-patrol.dto';
 import { barPhasesDto } from './token-bar-phase.dto';
@@ -21,6 +22,9 @@ export const tokenFormDto = z.strictObject({
   width: tokenSideLengthDto,
   height: tokenSideLengthDto,
   frame: tokenFrameDto,
+  /** The part of its image the round frame shows (`null` = centered); absent in a form saved
+   *  before it existed (the saved token's jsonb), it reads as `null`. */
+  framing: tokenFramingDto.nullable().default(null),
   /** The phases of the main bar while it shows this form (none = its own image at any value). */
   phases: barPhasesDto.default([]),
 });
@@ -54,7 +58,8 @@ export const setTokenFormCommandDto = z.strictObject({
 export type SetTokenFormCommandDto = z.infer<typeof setTokenFormCommandDto>;
 
 /** `token:formChanged`: the grid event carries the new `box`; the cast event (a linked token's
- *  anchor) carries only the image, the frame and the active form, since the size is per grid.
+ *  anchor) carries only the image, the frame, its framing and the active form, since the size is
+ *  per grid.
  *
  *  Example: `tokenFormChangedDto.parse(event).box?.width // 2 after turning into a dire wolf` */
 export const tokenFormChangedDto = z.strictObject({
@@ -63,6 +68,7 @@ export const tokenFormChangedDto = z.strictObject({
   activeFormId: z.uuid(),
   imageAssetId: z.uuid().nullable(),
   frame: tokenFrameDto,
+  framing: tokenFramingDto.nullable(),
   box: z.strictObject(tokenBoxShape).optional(),
   ...patrolPausesShape,
 });

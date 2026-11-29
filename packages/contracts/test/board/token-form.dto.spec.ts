@@ -36,7 +36,20 @@ describe('tokenFormsDto', () => {
     const bear = { ...DWARF, id: formOf(3).id, name: 'Urso', width: 1.5, height: 1.5 };
 
     const parsed = tokenFormsDto.parse([DWARF, WOLF, bear]);
-    expect(parsed).toEqual([DWARF, WOLF, bear].map((form) => ({ ...form, phases: [] })));
+    expect(parsed).toEqual(
+      [DWARF, WOLF, bear].map((form) => ({ ...form, framing: null, phases: [] })),
+    );
+  });
+
+  it('a round form keeps the framing it was sent with', () => {
+    const framing = { x: 0.5, y: 0.2, zoom: 2 };
+    const [wolf] = tokenFormsDto.parse([{ ...WOLF, frame: 'round', framing }]);
+
+    expect(wolf?.framing).toEqual(framing);
+  });
+
+  it('a form with a framing outside 0 to 1 is refused', () => {
+    expect(messagesOf([{ ...WOLF, framing: { x: 2, y: 0.5, zoom: 1 } }])).toHaveLength(1);
   });
 
   it('a name with only spaces is refused', () => {
@@ -98,8 +111,25 @@ describe('tokenFormChangedDto', () => {
       activeFormId: WOLF_ID,
       imageAssetId: null,
       frame: 'round',
+      framing: { x: 0.5, y: 0.2, zoom: 2 },
     };
 
     expect(tokenFormChangedDto.parse(event)).toEqual(event);
+  });
+
+  it('the event without framing is refused (null is the centered image)', () => {
+    const event = {
+      campaignId: BASE.campaignId,
+      sceneId: '9e8d7c6b-5a4f-4e3d-8c2b-1a0f9e8d7c6b',
+      version: 4,
+      at: '2026-10-27T12:00:00.000Z',
+      tokenId: THOREN_ID,
+      activeFormId: WOLF_ID,
+      imageAssetId: null,
+      frame: 'round',
+    };
+
+    expect(tokenFormChangedDto.safeParse(event).success).toBe(false);
+    expect(tokenFormChangedDto.parse({ ...event, framing: null }).framing).toBeNull();
   });
 });

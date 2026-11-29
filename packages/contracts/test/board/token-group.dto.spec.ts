@@ -184,6 +184,7 @@ const GOBLIN = { ...GOBLIN_WITHOUT_LAYER, layer: 'tokens' } as const;
 const PLAIN_LOOK = {
   imageAssetId: null,
   frame: 'square',
+  framing: null,
   flipX: false,
   flipY: false,
   facing: 0,
@@ -210,8 +211,15 @@ describe('createTokensCommandDto', () => {
     expect(parsed.tokens[0]).toMatchObject(PLAIN_LOOK);
   });
 
-  it('a copied token keeps its image, frame, flips and facing', () => {
-    const look = { imageAssetId: CHEST_ID, frame: 'round', flipX: true, flipY: true, facing: 135 };
+  it('a copied token keeps its image, frame, framing, flips and facing', () => {
+    const look = {
+      imageAssetId: CHEST_ID,
+      frame: 'round',
+      framing: { x: 0.5, y: 0.2, zoom: 2 },
+      flipX: true,
+      flipY: true,
+      facing: 135,
+    };
     const parsed = createTokensCommandDto.parse({ ...BASE, tokens: [{ ...GOBLIN, ...look }] });
 
     expect(parsed.tokens[0]).toMatchObject(look);

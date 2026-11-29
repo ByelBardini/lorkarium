@@ -72,6 +72,7 @@ describe('createTokenCommandDto', () => {
       imageAssetId: null,
       aura: null,
       frame: 'square',
+      framing: null,
       flipX: false,
       flipY: false,
       facing: 0,
@@ -162,6 +163,43 @@ describe('createTokenCommandDto', () => {
   it('canControl in a command is refused (the server decides it)', () => {
     expect(issuePathsOf({ ...CREATE, canControl: true })).toEqual(['canControl']);
   });
+
+  it('a round token sent with its framing keeps it', () => {
+    const framing = { x: 0.5, y: 0.23, zoom: 2.2 };
+    const parsed = createTokenCommandDto.parse({ ...CREATE, frame: 'round', framing });
+    expect(parsed.framing).toEqual(framing);
+  });
+
+  it('a framing with a zoom of 4 is refused on framing.zoom', () => {
+    const framing = { x: 0.5, y: 0.5, zoom: 4 };
+    expect(issuePathsOf({ ...CREATE, framing })).toEqual(['framing.zoom']);
+  });
+});
+
+describe('updateTokenCommandDto framing', () => {
+  const update = {
+    actionId: ACTION_ID,
+    campaignId: CAMPAIGN_ID,
+    tokenId: TOKEN_ID,
+    name: 'Lyra',
+    initials: 'LY',
+    side: 'ally',
+    width: 1,
+    height: 1,
+    controllerIds: [BIA_ID],
+    bars: [PV],
+  };
+
+  it('an update without framing leaves it out (the token keeps its own)', () => {
+    expect('framing' in updateTokenCommandDto.parse(update)).toBe(false);
+  });
+
+  it.each([[null], [{ x: 0.3, y: 0.2, zoom: 1.5 }]])(
+    'an update with framing %o carries it',
+    (framing) => {
+      expect(updateTokenCommandDto.parse({ ...update, framing }).framing).toEqual(framing);
+    },
+  );
 });
 
 describe('adjustBarCommandDto', () => {
@@ -214,6 +252,7 @@ describe('tokenDto', () => {
       controllerIds: [BIA_ID],
       imageAssetId: null,
       frame: 'square',
+      framing: null,
       flipX: false,
       flipY: false,
       facing: 0,
@@ -238,6 +277,58 @@ describe('tokenDto', () => {
       patrol: null,
     };
     expect(tokenDto.parse(token).bars.map((b) => b.position)).toEqual([1, 2]);
+  });
+});
+
+describe('tokenDto framing', () => {
+  const token = {
+    id: TOKEN_ID,
+    name: 'Lyra',
+    initials: 'LY',
+    side: 'ally',
+    width: 1,
+    height: 1,
+    col: 3,
+    row: 4,
+    layer: 'tokens',
+    controllerIds: [BIA_ID],
+    imageAssetId: null,
+    frame: 'round',
+    framing: { x: 0.5, y: 0.23, zoom: 2.2 },
+    flipX: false,
+    flipY: false,
+    facing: 0,
+    defeated: false,
+    sightAngle: 360,
+    sight: null,
+    light: null,
+    lightLit: true,
+    aura: null,
+    hidden: false,
+    blocksSight: false,
+    magicSight: null,
+    canControl: false,
+    bars: [],
+    conditions: [],
+    characterId: null,
+    createdBy: null,
+    forms: [],
+    activeFormId: null,
+    barPhases: [],
+    phaseImageAssetId: null,
+    patrol: null,
+  };
+
+  it('a token with its framing parses as sent', () => {
+    expect(tokenDto.parse(token)).toEqual(token);
+  });
+
+  it('a token with a null framing (centered) parses', () => {
+    expect(tokenDto.parse({ ...token, framing: null }).framing).toBeNull();
+  });
+
+  it('a token without framing is refused (the server always sends it)', () => {
+    expect(tokenDto.safeParse({ ...token, framing: undefined }).success).toBe(false);
   });
 });
 
@@ -352,6 +443,7 @@ describe('defeated', () => {
     controllerIds: [BIA_ID],
     imageAssetId: null,
     frame: 'square',
+    framing: null,
     flipX: false,
     flipY: false,
     facing: 0,
