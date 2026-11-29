@@ -25,6 +25,9 @@ import {
   lyraRow,
 } from '../../support/tokens-factories';
 
+const WOLF_FRAMING = { x: 0.4, y: 0.3, zoom: 1.5 };
+const WOLF_FRAMING_COLUMNS = { framingX: '0.4000', framingY: '0.3000', framingZoom: '1.50' };
+
 const PERCENT_PV = {
   label: 'PV',
   current: 1,
@@ -415,6 +418,54 @@ describe('tokens mapper', () => {
   });
 });
 
+describe('tokens mapper, the framing of the round frame', () => {
+  const lyraUpdate = {
+    name: 'Lyra',
+    initials: 'LY',
+    side: 'ally' as const,
+    width: 1,
+    height: 1,
+    controllerIds: [BIA_ID],
+    bars: [],
+  };
+  const faceColumns = { framingX: '0.5000', framingY: '0.2300', framingZoom: '2.20' };
+
+  it.each(['privileged', 'others'] as const)(
+    'a framing saved on the token reaches the %s audience the same (not a secret)',
+    (audience) => {
+      const row = lyraRow({ token: lyraPo({ frame: 'round', ...faceColumns }) });
+
+      expect(toTokenDto(row, audience).framing).toEqual({ x: 0.5, y: 0.23, zoom: 2.2 });
+    },
+  );
+
+  it('a token without a framing reaches the viewer with framing null', () => {
+    expect(toTokenDto(lyraRow(), 'others').framing).toBeNull();
+  });
+
+  it('an update with a framing writes the three columns', () => {
+    const framed = toTokenUpdatePo({ ...lyraUpdate, framing: { x: 0.5, y: 0.23, zoom: 2.2 } }, [
+      BIA_ID,
+    ]);
+
+    expect(framed.fields).toMatchObject(faceColumns);
+  });
+
+  it('an update with framing null clears the three columns', () => {
+    const cleared = toTokenUpdatePo({ ...lyraUpdate, framing: null }, [BIA_ID]);
+
+    expect(cleared.fields).toMatchObject({ framingX: null, framingY: null, framingZoom: null });
+  });
+
+  it('an update without framing writes none of the three columns', () => {
+    const kept = toTokenUpdatePo(lyraUpdate, [BIA_ID]);
+
+    expect(kept.fields).not.toHaveProperty('framingX');
+    expect(kept.fields).not.toHaveProperty('framingY');
+    expect(kept.fields).not.toHaveProperty('framingZoom');
+  });
+});
+
 describe('tokens mapper, the field of view and the lantern', () => {
   const lyraUpdate = {
     name: 'Lyra',
@@ -483,7 +534,12 @@ describe('tokens mapper, the field of view and the lantern', () => {
 
 describe('tokens mapper, the forms', () => {
   const inWolf = () =>
-    lyraRow({ token: lyraPo({ activeFormId: LYRA_WOLF_FORM_ID }), forms: lyraForms() });
+    lyraRow({
+      token: lyraPo({ activeFormId: LYRA_WOLF_FORM_ID }),
+      forms: lyraForms().map((form) =>
+        form.id === LYRA_WOLF_FORM_ID ? { ...form, ...WOLF_FRAMING_COLUMNS } : form,
+      ),
+    });
 
   it('the privileged audience gets the three forms in their order, and the shown one', () => {
     const dto = toTokenDto(inWolf(), 'privileged');
@@ -496,6 +552,7 @@ describe('tokens mapper, the forms', () => {
         width: 1,
         height: 1,
         frame: 'square',
+        framing: null,
         phases: [],
       },
       {
@@ -505,6 +562,7 @@ describe('tokens mapper, the forms', () => {
         width: 2,
         height: 2,
         frame: 'round',
+        framing: WOLF_FRAMING,
         phases: [],
       },
       {
@@ -514,6 +572,7 @@ describe('tokens mapper, the forms', () => {
         width: 0.5,
         height: 0.5,
         frame: 'square',
+        framing: null,
         phases: [],
       },
     ]);
@@ -527,24 +586,23 @@ describe('tokens mapper, the forms', () => {
     expect(dto.activeFormId).toBe(LYRA_WOLF_FORM_ID);
   });
 
-  it('the update carries the forms only when the command sends them', () => {
+  it('the update carries the forms only when the command sends them, the framing as columns', () => {
     const command = { name: 'Lyra', initials: 'LY', side: 'ally', width: 1, height: 1 } as const;
     const kept = toTokenUpdatePo({ ...command, controllerIds: [], bars: [] }, []);
-    const forms = [
-      {
-        id: LYRA_WOLF_FORM_ID,
-        name: 'Lobo',
-        imageAssetId: null,
-        width: 2,
-        height: 2,
-        frame: 'round' as const,
-        phases: [],
-      },
-    ];
+    const wolf = {
+      id: LYRA_WOLF_FORM_ID,
+      name: 'Lobo',
+      imageAssetId: null,
+      width: 2,
+      height: 2,
+      frame: 'round' as const,
+      phases: [],
+    };
+    const forms = [{ ...wolf, framing: WOLF_FRAMING }];
 
     const replaced = toTokenUpdatePo({ ...command, controllerIds: [], bars: [], forms }, []);
 
     expect(kept).not.toHaveProperty('forms');
-    expect(replaced.forms).toEqual(forms);
+    expect(replaced.forms).toEqual([{ ...wolf, ...WOLF_FRAMING_COLUMNS }]);
   });
 });

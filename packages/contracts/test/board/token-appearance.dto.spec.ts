@@ -111,6 +111,44 @@ describe('restyleTokensCommandDto', () => {
     expect(restyleTokensCommandDto.safeParse(command).success).toBe(false);
   });
 
+  it('a framing alone is a style of its own', () => {
+    const style = { framing: { x: 0.5, y: 0.23, zoom: 2.2 } };
+
+    expect(restyleTokensCommandDto.parse({ ...BASE, tokenIds: [LYRA_ID], style }).style).toEqual(
+      style,
+    );
+  });
+
+  it('a null framing recenters the image', () => {
+    const command = { ...BASE, tokenIds: [LYRA_ID], style: { framing: null } };
+
+    expect(restyleTokensCommandDto.parse(command).style).toEqual({ framing: null });
+  });
+
+  it('the round frame and its framing go in one style', () => {
+    const style = { frame: 'round', framing: { x: 0.4, y: 0.2, zoom: 1.8 } };
+
+    expect(restyleTokensCommandDto.parse({ ...BASE, tokenIds: [LYRA_ID], style }).style).toEqual(
+      style,
+    );
+  });
+
+  it('the empty style refusal names framing among the fields', () => {
+    const command = { ...BASE, tokenIds: [LYRA_ID], style: {} };
+
+    expect(messagesOf(restyleTokensCommandDto.safeParse(command))).toEqual([
+      expect.stringMatching(/framing/),
+    ]);
+  });
+
+  it('a framing with a zoom of 0.5 is refused', () => {
+    const style = { framing: { x: 0.5, y: 0.5, zoom: 0.5 } };
+
+    expect(restyleTokensCommandDto.safeParse({ ...BASE, tokenIds: [LYRA_ID], style }).success).toBe(
+      false,
+    );
+  });
+
   it('an image and a frame together are accepted', () => {
     const style = { imageAssetId: ASSET_ID, frame: 'round' };
 
@@ -157,7 +195,7 @@ describe('tokenStyleDto, aura', () => {
 
   it('the empty style refusal names aura among the fields', () => {
     expect(messagesOf(restyle({}))).toEqual([
-      'style is empty; expected at least one of imageAssetId, frame, flipX, flipY, defeated, lightLit, aura',
+      'style is empty; expected at least one of imageAssetId, frame, framing, flipX, flipY, defeated, lightLit, aura',
     ]);
   });
 

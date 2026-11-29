@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { boardCommandShape, boardEventShape } from './board-event.dto';
 import { facingDto } from './direction.dto';
 import { tokenFrameDto } from './token-frame.dto';
+import { tokenFramingDto } from './token-framing.dto';
 import { tokenAuraDto } from './token-aura.dto';
 import { tokenGroupOf, tokenIdGroupDto } from './token-id-group.dto';
 import { patrolPausesShape } from './token-patrol.dto';
@@ -33,7 +34,8 @@ export const tokensFacedDto = z.strictObject({
 });
 export type TokensFacedDto = z.infer<typeof tokensFacedDto>;
 
-/** The look fields to change; an absent field stays, `imageAssetId: null` takes the image away.
+/** The look fields to change; an absent field stays, `imageAssetId: null` takes the image away
+ *  and `framing: null` recenters it.
  *  `lightLit` lights or puts out the token's light (whoever controls it, like `defeated`), and
  *  `aura: null` takes the aura away.
  *
@@ -42,6 +44,7 @@ export const tokenStyleDto = z
   .strictObject({
     imageAssetId: z.uuid().nullable().optional(),
     frame: tokenFrameDto.optional(),
+    framing: tokenFramingDto.nullable().optional(),
     flipX: z.boolean().optional(),
     flipY: z.boolean().optional(),
     defeated: z.boolean().optional(),
@@ -53,7 +56,7 @@ export const tokenStyleDto = z
     context.addIssue({
       code: 'custom',
       message:
-        'style is empty; expected at least one of imageAssetId, frame, flipX, flipY, defeated, lightLit, aura',
+        'style is empty; expected at least one of imageAssetId, frame, framing, flipX, flipY, defeated, lightLit, aura',
     });
   });
 export type TokenStyleDto = z.infer<typeof tokenStyleDto>;

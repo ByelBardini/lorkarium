@@ -1,4 +1,5 @@
-import type { TokenFrameDto } from '@lorkarium/contracts';
+import type { TokenFrameDto, TokenFramingDto } from '@lorkarium/contracts';
+import { framedArtBox } from '@/lib/token-framing';
 
 export type ArtImageSize = Readonly<{ width: number; height: number }>;
 
@@ -12,33 +13,41 @@ export type ArtBox = Readonly<{ x: number; y: number; width: number; height: num
  *
  *  Example: `artBox('square', { width: 400, height: 600 }, { width: 64, height: 64 }) // { x: 10.67, y: 0, width: 42.67, height: 64 }` */
 export function artBox(frame: TokenFrameDto, image: ArtImageSize, token: ArtImageSize): ArtBox {
-  const fit = frame === 'square' ? Math.min : Math.max;
-  const scale = fit(1 / image.width, 1 / image.height);
-  const width = image.width * scale * token.width;
-  const height = image.height * scale * token.height;
-  return { x: (token.width - width) / 2, y: (token.height - height) / 2, width, height };
+  return framedArtBox(frame, image, token, null);
 }
 
 /** Where the image's center sits from the token's center, and the scale that takes the image's
- *  px to the token's (signed by the flips): what the sprite and the round fill both apply.
+ *  px to the token's (signed by the flips): what the sprite and the round fill both apply. The
+ *  round frame is placed by its framing; a flip mirrors the framed picture around the token
+ *  center, so the face chosen stays in the disc.
  *
- *  Example: `artPlacement({ frame: 'round', flipX: true, flipY: false }, { width: 400, height: 600 }, { width: 64, height: 64 }) // { x: 0, y: 0, scaleX: -0.16, scaleY: 0.16 }` */
+ *  Example: `artPlacement({ frame: 'round', framing: null, flipX: true, flipY: false }, { width: 400, height: 600 }, { width: 64, height: 64 }) // { x: 0, y: 0, scaleX: -0.16, scaleY: 0.16 }` */
 export function artPlacement(
-  art: Readonly<{ frame: TokenFrameDto; flipX: boolean; flipY: boolean }>,
+  art: Readonly<{
+    frame: TokenFrameDto;
+    framing: TokenFramingDto | null;
+    flipX: boolean;
+    flipY: boolean;
+  }>,
   image: ArtImageSize,
   token: ArtImageSize,
 ): ArtPlacement {
-  const box = artBox(art.frame, image, token);
+  const box = framedArtBox(art.frame, image, token, art.framing);
   const signs = flipSigns(art.flipX, art.flipY);
   return {
-    x: box.x + box.width / 2 - token.width / 2,
-    y: box.y + box.height / 2 - token.height / 2,
+    x: mirrored(box.x + box.width / 2 - token.width / 2, signs.x),
+    y: mirrored(box.y + box.height / 2 - token.height / 2, signs.y),
     scaleX: (signs.x * box.width) / image.width,
     scaleY: (signs.y * box.height) / image.height,
   };
 }
 
 export type ArtPlacement = Readonly<{ x: number; y: number; scaleX: number; scaleY: number }>;
+
+// `0 - offset`, never `-1 * offset`: a centered image stays at +0, not -0.
+function mirrored(offset: number, sign: number): number {
+  return sign < 0 ? 0 - offset : offset;
+}
 
 /** The scale signs that mirror the image (the flips of the right-click menu).
  *

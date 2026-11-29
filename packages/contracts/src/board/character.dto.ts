@@ -12,6 +12,7 @@ import {
 } from './character-fields.dto';
 import { tokenAuraDto } from './token-aura.dto';
 import { tokenFormsDto } from './token-form.dto';
+import { tokenFramingDto } from './token-framing.dto';
 import { barPhasesDto, linkedPhaseImageDto } from './token-bar-phase.dto';
 import {
   MAX_BARS_PER_TOKEN,
@@ -72,6 +73,7 @@ export const characterDto = z.strictObject({
   side: tokenSideDto,
   imageAssetId: z.uuid().nullable(),
   frame: tokenFrameDto,
+  framing: tokenFramingDto.nullable(),
   defeated: z.boolean(),
   aura: tokenAuraDto.nullable(),
   width: tokenSideLengthDto,

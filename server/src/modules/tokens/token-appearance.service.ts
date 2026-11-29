@@ -19,6 +19,7 @@ import { placeInScene, requireBox, requireFacing } from './token-rules.bo';
 import type { TokenBoxPo, TokenRow } from './tokens.dao';
 import { lookAssetIdsOf, toTokenStylePo } from './token-aura.mapper';
 import { splitStyle } from './linked-token';
+import { withFramingAfter } from './token-framing.bo';
 import { phaseImagesAfter, publishPhaseImages } from './token-phase-images';
 import type { CharacterPublisherPort } from '../characters/character-publisher.port';
 import type { CharacterRow } from '../characters/characters.dao';
@@ -106,8 +107,9 @@ export class TokenAppearanceService {
         for (const row of rows) tokenAccessOf(access, row).requireControl('restyle');
         tokenPlanOf(locked.scene).requireAuraOnEach(rows.map(tokenPlanHoldOf), command.style.aura);
         await requireAssetsOf(locked.daos, campaignId, lookAssetIdsOf(command.style));
-        const restyled = await restyleIn(locked, rows, command.style);
-        const veiled = await litWriteOf(locked.daos, locked.scene.id, rows, command.style);
+        const style = withFramingAfter(rows.map(imageOf), command.style);
+        const restyled = await restyleIn(locked, rows, style);
+        const veiled = await litWriteOf(locked.daos, locked.scene.id, rows, style);
         const phaseImages = await phaseImagesAfter(rows, () =>
           tokensIn(locked.daos, locked.scene, campaignId, command.tokenIds),
         );
@@ -205,6 +207,10 @@ async function restyleGrid(
 
 function characterIdOf({ token }: TokenRow): string[] {
   return token.characterId === null ? [] : [token.characterId];
+}
+
+function imageOf({ token }: TokenRow): string | null {
+  return token.imageAssetId;
 }
 
 function idOf({ token }: TokenRow): string {

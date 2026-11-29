@@ -72,6 +72,7 @@ const SPEC_GROUPS: Readonly<Record<string, readonly string[]>> = {
     'token-patrol',
     'free-movement',
     'saved-tokens',
+    'token-framing',
   ],
   scene: [
     'layers',

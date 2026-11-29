@@ -18,7 +18,7 @@ import {
 // Spelled out with the table names: a select from one table drops the qualifier of every column,
 // and an unqualified "id" in the subquery would be the form's, not the token's.
 export const FORMS_OF_TOKEN = sql<TokenFormPo[]>`coalesce((${sql.raw(
-  `select json_agg(json_build_object('id', f.id, 'tokenId', f.token_id, 'position', f.position, 'name', f.name, 'imageAssetId', f.image_asset_id, 'width', f.width, 'height', f.height, 'frame', f.frame, 'phases', ${phasesJsonSql('form_id', 'f.id')}) order by f.position) from token_forms AS f where f.token_id = "tokens"."id"`,
+  `select json_agg(json_build_object('id', f.id, 'tokenId', f.token_id, 'position', f.position, 'name', f.name, 'imageAssetId', f.image_asset_id, 'width', f.width, 'height', f.height, 'frame', f.frame, 'framingX', f.framing_x::text, 'framingY', f.framing_y::text, 'framingZoom', f.framing_zoom::text, 'phases', ${phasesJsonSql('form_id', 'f.id')}) order by f.position) from token_forms AS f where f.token_id = "tokens"."id"`,
 )}), '[]'::json)`;
 
 /** The `SET` of a batch resize: a size other than the batch row's leaves the token without its
@@ -71,16 +71,16 @@ export function formRowsOf(
   forms: readonly TokenFormInputPo[],
   keptIds: ReadonlySet<string> = new Set(),
 ): (FormRowPo & Pick<TokenFormInputPo, 'phases'>)[] {
-  return forms.map(({ id, name, imageAssetId, width, height, frame, phases }, position) => ({
-    id: keptIds.has(id) ? id : crypto.randomUUID(),
-    position,
-    name,
-    imageAssetId,
-    width,
-    height,
-    frame,
-    phases,
-  }));
+  // Column by column: a form read back carries its holder (`tokenId`) and old position, which must
+  // not reach the row of its new holder.
+  return forms.map(
+    ({ id, name, imageAssetId, width, height, frame, phases, ...rest }, position) => ({
+      id: keptIds.has(id) ? id : crypto.randomUUID(),
+      position,
+      ...{ name, imageAssetId, width, height, frame, phases },
+      ...{ framingX: rest.framingX, framingY: rest.framingY, framingZoom: rest.framingZoom },
+    }),
+  );
 }
 
 /** A saved form without its phases: the row of `token_forms` (the phases go to their own table).

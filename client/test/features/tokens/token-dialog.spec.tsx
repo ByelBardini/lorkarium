@@ -168,6 +168,27 @@ describe('TokenDialog, the image through the preview', () => {
     });
   });
 
+  it('a token framed on its image shows that framing on the preview', () => {
+    const framing = { x: 0.5, y: 0.3, zoom: 1.6 };
+    renderDialog(lyra({ imageAssetId: LYRA_PORTRAIT.id, frame: 'round', framing }));
+
+    const image = within(preview()).getByRole('img', { name: 'Imagem escolhida' });
+
+    expect(image).toHaveClass('absolute');
+  });
+
+  it('a new image in the draft shows centered: the framing was of the old one', async () => {
+    const framing = { x: 0.5, y: 0.3, zoom: 1.6 };
+    const OLD_IMAGE_ID = '9e8d7c6b-5a4f-4e3d-8c2b-1a0f9e8d7c6b';
+    renderDialog(lyra({ imageAssetId: OLD_IMAGE_ID, frame: 'round', framing }));
+
+    await userEvent.upload(within(preview()).getByLabelText('Arquivo de imagem'), png());
+
+    const image = within(preview()).getByRole('img', { name: 'Imagem escolhida' });
+    expect(image).toHaveAttribute('src', `/api/assets/${LYRA_PORTRAIT.id}`);
+    expect(image).not.toHaveClass('absolute');
+  });
+
   it('"Remover imagem" brings the initials back', async () => {
     renderDialog(lyra({ imageAssetId: LYRA_PORTRAIT.id }));
 

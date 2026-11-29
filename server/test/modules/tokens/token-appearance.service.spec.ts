@@ -283,6 +283,91 @@ describe('TokenAppearanceService', () => {
     });
   });
 
+  describe('restyleMany with a framing', () => {
+    const FACE = { x: 0.5, y: 0.23, zoom: 2.2 };
+    const FACE_COLUMNS = { framingX: '0.5000', framingY: '0.2300', framingZoom: '2.20' };
+    const NO_COLUMNS = { framingX: null, framingY: null, framingZoom: null };
+
+    it('Bia applying a round frame with a framing saves both in one write and publishes the framing', async () => {
+      await service.restyleMany(BIA_ID, VHARN_ID, {
+        tokenIds: [LYRA_ID],
+        style: { frame: 'round', framing: FACE },
+      });
+
+      expect(tokenOf(LYRA_ID)).toMatchObject({ frame: 'round', ...FACE_COLUMNS });
+      expect(scenes.journal).toEqual(['lock', 'save', 'bump', 'commit', 'publish']);
+      expect(publisher.tokensRestylings[0]?.style).toEqual({ frame: 'round', framing: FACE });
+    });
+
+    it('a new image without a framing recenters Lyra and the event says framing null', async () => {
+      tokens.rows[0] = lyraRow({ token: lyraPo({ frame: 'round', ...FACE_COLUMNS }) });
+
+      await service.restyleMany(BIA_ID, VHARN_ID, {
+        tokenIds: [LYRA_ID],
+        style: { imageAssetId: LYRA_PORTRAIT_ID },
+      });
+
+      expect(tokenOf(LYRA_ID)).toMatchObject({ imageAssetId: LYRA_PORTRAIT_ID, ...NO_COLUMNS });
+      expect(publisher.tokensRestylings[0]?.style).toEqual({
+        imageAssetId: LYRA_PORTRAIT_ID,
+        framing: null,
+      });
+    });
+
+    it('the same image again keeps the framing of Lyra and the event names no framing', async () => {
+      tokens.rows[0] = lyraRow({
+        token: lyraPo({ imageAssetId: LYRA_PORTRAIT_ID, ...FACE_COLUMNS }),
+      });
+
+      await service.restyleMany(BIA_ID, VHARN_ID, {
+        tokenIds: [LYRA_ID],
+        style: { imageAssetId: LYRA_PORTRAIT_ID },
+      });
+
+      expect(tokenOf(LYRA_ID)).toMatchObject(FACE_COLUMNS);
+      expect(publisher.tokensRestylings[0]?.style).toEqual({ imageAssetId: LYRA_PORTRAIT_ID });
+    });
+
+    it('framing null recenters Lyra without touching her frame', async () => {
+      tokens.rows[0] = lyraRow({ token: lyraPo({ frame: 'round', ...FACE_COLUMNS }) });
+
+      await service.restyleMany(BIA_ID, VHARN_ID, {
+        tokenIds: [LYRA_ID],
+        style: { framing: null },
+      });
+
+      expect(tokenOf(LYRA_ID)).toMatchObject({ frame: 'round', ...NO_COLUMNS });
+    });
+
+    // Regression: the event carried the framing as sent, not as saved (e2e of phase 8, 2026-11-29).
+    it('a framing past the columns is published as saved: x 0.40123 → 0.4012, zoom 1.234 → 1.23', async () => {
+      await service.restyleMany(BIA_ID, VHARN_ID, {
+        tokenIds: [LYRA_ID],
+        style: { framing: { x: 0.40123, y: 0.5, zoom: 1.234 } },
+      });
+
+      expect(tokenOf(LYRA_ID)).toMatchObject({
+        framingX: '0.4012',
+        framingY: '0.5000',
+        framingZoom: '1.23',
+      });
+      expect(publisher.tokensRestylings[0]?.style).toEqual({
+        framing: { x: 0.4012, y: 0.5, zoom: 1.23 },
+      });
+    });
+
+    it('Caio framing the Lyra of Bia is FORBIDDEN and nothing is saved', async () => {
+      const restyle = service.restyleMany(CAIO_ID, VHARN_ID, {
+        tokenIds: [LYRA_ID],
+        style: { frame: 'round', framing: FACE },
+      });
+
+      await expect(restyle).rejects.toMatchObject({ code: 'FORBIDDEN' });
+      expect(tokenOf(LYRA_ID)).toMatchObject(NO_COLUMNS);
+      expect(scenes.journal).toEqual(['lock']);
+    });
+  });
+
   describe('restyleMany with an aura', () => {
     const kindOf = (tokenId: string) => tokenOf(tokenId)?.auraKind;
 

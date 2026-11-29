@@ -33,6 +33,7 @@ const lyra = {
   side: 'ally',
   imageAssetId: null,
   frame: 'round',
+  framing: { x: 0.5, y: 0.23, zoom: 2.2 },
   defeated: false,
   aura: null,
   width: 1,
@@ -80,6 +81,9 @@ describe('the character', () => {
     ['a note of 81 characters', { noteOne: 'n'.repeat(81) }, false],
     ['a width of half a cell', { width: 0.5 }, true],
     ['a width of 0.3', { width: 0.3 }, false],
+    ['a null framing (centered)', { framing: null }, true],
+    ['no framing at all', { framing: undefined }, false],
+    ['a framing with zoom 3.5', { framing: { x: 0.5, y: 0.5, zoom: 3.5 } }, false],
   ])('%s → valid is %s', (_, change, valid) => {
     expect(characterDto.safeParse({ ...lyra, ...change }).success).toBe(valid);
   });

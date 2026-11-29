@@ -5,6 +5,7 @@ import {
   toCharacterSeat,
 } from '../../../src/modules/characters/characters.mapper';
 import { BIA_ID, VHARN_ID } from '../../support/campaigns-factories';
+import { wolfForm } from '../../support/tokens-factories';
 import {
   LYRA_CHARACTER_ID,
   LYRA_CHARACTER_MANA_ID,
@@ -28,6 +29,7 @@ describe('toCharacterDto', () => {
       side: 'ally',
       imageAssetId: null,
       frame: 'square',
+      framing: null,
       defeated: false,
       aura: null,
       width: 1,
@@ -84,6 +86,26 @@ describe('toCharacterDto', () => {
       color: 'gold',
       opacity: 50,
     });
+  });
+});
+
+describe('toCharacterDto with a framing', () => {
+  const face = { framingX: '0.5000', framingY: '0.2300', framingZoom: '2.20' };
+
+  it('the round frame of Lyra framed on her face reaches every audience as numbers', () => {
+    const lyra = characterRow({ character: characterPo({ frame: 'round', ...face }) });
+
+    expect(toCharacterDto(lyra, 'privileged').framing).toEqual({ x: 0.5, y: 0.23, zoom: 2.2 });
+    expect(toCharacterDto(lyra, 'others').framing).toEqual({ x: 0.5, y: 0.23, zoom: 2.2 });
+  });
+
+  it('her forms carry their own framing, and a centered one reads null', () => {
+    const forms = [wolfForm(face), wolfForm({ id: 'raven', position: 2 })];
+    const lyra = { ...characterRow(), forms };
+
+    const dto = toCharacterDto(lyra, 'privileged');
+
+    expect(dto.forms.map(({ framing }) => framing)).toEqual([{ x: 0.5, y: 0.23, zoom: 2.2 }, null]);
   });
 });
 

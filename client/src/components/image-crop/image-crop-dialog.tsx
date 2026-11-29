@@ -1,5 +1,5 @@
 import { ASSET_FRAME, type FramedAssetPurposeDto } from '@lorkarium/contracts';
-import { lazy, Suspense, useId, useState } from 'react';
+import { lazy, Suspense, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import {
   Dialog,
@@ -9,18 +9,13 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog';
-import { Slider } from '@/components/ui/slider';
 import type { ImageCropRect } from '@/services/assets-api';
 import type { CropAreaProps } from './crop-area';
-import {
-  CROP_ZOOM_MAX,
-  CROP_ZOOM_MIN,
-  CROP_ZOOM_STEP,
-  cropZoomText,
-  steppedCropZoom,
-} from './crop-zoom';
+import { CROP_CENTER, CROP_ZOOM_MIN, zoomCropByKey } from './crop-zoom';
+import { CropZoomField } from './crop-zoom-field';
 
-export type { CropAreaProps } from './crop-area';
+export type { CropAreaProps, CropImageSize } from './crop-area';
+export type { CropPosition } from './crop-zoom';
 export type CropAreaComponent = React.ComponentType<CropAreaProps>;
 
 const LazyCropArea = lazy(() => import('./crop-area'));
@@ -29,13 +24,6 @@ const CROP_TITLE: Readonly<Record<FramedAssetPurposeDto, string>> = {
   campaign_photo: 'Recortar a foto da mesa',
   cover: 'Recortar a capa da mesa',
   campaign_banner: 'Recortar o banner da mesa',
-};
-
-// `=` is the `+` key without Shift on most layouts.
-const ZOOM_KEYS: Readonly<Partial<Record<string, 'in' | 'out'>>> = {
-  '+': 'in',
-  '=': 'in',
-  '-': 'out',
 };
 
 export type ImageCropDialogProps = Readonly<{
@@ -57,11 +45,12 @@ export function ImageCropDialog(props: ImageCropDialogProps): React.JSX.Element 
   const { purpose, onConfirm, onCancel } = props;
   const Area = props.CropArea ?? LazyCropArea;
   const [zoom, setZoom] = useState(CROP_ZOOM_MIN);
+  const [position, setPosition] = useState(CROP_CENTER);
   const [area, setArea] = useState<ImageCropRect | null>(null);
   const frame = ASSET_FRAME[purpose];
   return (
     <Dialog open onOpenChange={(open) => !open && onCancel()}>
-      <DialogContent className="sm:max-w-xl" onKeyDown={(event) => zoomByKey(event, setZoom)}>
+      <DialogContent className="sm:max-w-xl" onKeyDown={(event) => zoomCropByKey(event, setZoom)}>
         <DialogHeader>
           <DialogTitle>{props.title ?? CROP_TITLE[purpose]}</DialogTitle>
           <DialogDescription>
@@ -74,6 +63,8 @@ export function ImageCropDialog(props: ImageCropDialogProps): React.JSX.Element 
             aspect={frame.width / frame.height}
             zoom={zoom}
             onZoomChange={setZoom}
+            position={position}
+            onPositionChange={setPosition}
             onAreaChange={setArea}
           />
         </Suspense>
@@ -91,45 +82,10 @@ export function ImageCropDialog(props: ImageCropDialogProps): React.JSX.Element 
   );
 }
 
-function zoomByKey(
-  event: React.KeyboardEvent,
-  setZoom: (change: (zoom: number) => number) => void,
-) {
-  const direction = ZOOM_KEYS[event.key];
-  if (!direction) return;
-  event.preventDefault();
-  setZoom((zoom) => steppedCropZoom(zoom, direction));
-}
-
 function CropAreaLoading(): React.JSX.Element {
   return (
     <p role="status" className="flex h-72 items-center justify-center text-muted-foreground">
       Carregando o recorte…
     </p>
-  );
-}
-
-type CropZoomFieldProps = Readonly<{ zoom: number; onZoomChange: (zoom: number) => void }>;
-
-function CropZoomField({ zoom, onZoomChange }: CropZoomFieldProps): React.JSX.Element {
-  const labelId = useId();
-  return (
-    <div className="flex items-center gap-3">
-      <span id={labelId} className="text-[13px] font-medium text-label">
-        Zoom
-      </span>
-      <Slider
-        aria-labelledby={labelId}
-        aria-valuetext={cropZoomText(zoom)}
-        min={CROP_ZOOM_MIN}
-        max={CROP_ZOOM_MAX}
-        step={CROP_ZOOM_STEP}
-        value={[zoom]}
-        onValueChange={([next]) => next !== undefined && onZoomChange(next)}
-      />
-      <span className="w-10 text-right text-[13px] text-muted-foreground">
-        {cropZoomText(zoom)}
-      </span>
-    </div>
   );
 }

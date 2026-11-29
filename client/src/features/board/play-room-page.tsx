@@ -22,6 +22,7 @@ import { useConditionToolFollow } from '@/features/combat/use-condition-tool-fol
 import { TurnLine } from '@/features/combat/turn-line';
 import {
   RoomTokenAuraDialog,
+  RoomTokenFramingDialog,
   RoomTokenDialog,
   RoomTokenImageDialog,
 } from '@/features/tokens/room-token-dialog';
@@ -190,6 +191,7 @@ export function PlayRoomPage(props: PlayRoomPageProps): React.JSX.Element {
   const [conditionTargets, setConditionTargets] = useState<readonly string[] | null>(null);
   const [imageTokenId, setImageTokenId] = useState<string | null>(null);
   const [auraTokenId, setAuraTokenId] = useState<string | null>(null);
+  const [framingTokenId, setFramingTokenId] = useState<string | null>(null);
   const [deletion, setDeletion] = useState<SelectionToDelete | null>(null);
   const [characterLink, setCharacterLink] = useState<CharacterLinkRequest | null>(null);
   const [conditionTool] = useState(createConditionToolStore);
@@ -411,6 +413,7 @@ export function PlayRoomPage(props: PlayRoomPageProps): React.JSX.Element {
                 onApplyCondition={setConditionTargets}
                 onChangeImage={setImageTokenId}
                 onChangeAura={setAuraTokenId}
+                onFrameRound={setFramingTokenId}
                 onEditForms={(tokenId) => setTokenDialog({ tokenId, initialTab: 'forms' })}
                 onEditToken={(tokenId) => setTokenDialog({ tokenId })}
                 onEditPatrol={patrol.open}
@@ -476,6 +479,15 @@ export function PlayRoomPage(props: PlayRoomPageProps): React.JSX.Element {
                 commands={props.boardCommands}
                 assets={props.assets}
                 onClose={() => setAuraTokenId(null)}
+              />
+            )}
+            {framingTokenId && table && (
+              <RoomTokenFramingDialog
+                board={table.board}
+                presence={table.presence}
+                interaction={interaction}
+                tokenId={framingTokenId}
+                onClose={() => setFramingTokenId(null)}
               />
             )}
             {deletion && (

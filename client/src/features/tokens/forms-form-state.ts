@@ -6,6 +6,7 @@ import {
   type TokenDto,
   type TokenFormDto,
   type TokenFrameDto,
+  type TokenFramingDto,
 } from '@lorkarium/contracts';
 import { cellsText } from '@/lib/cells-text';
 import { parseBarPhases } from './bar-phases-form-state';
@@ -18,6 +19,8 @@ export type FormDraft = Readonly<{
   width: number;
   height: number;
   frame: TokenFrameDto;
+  /** Which part of the image the round border shows; kept, unused, while square. */
+  framing: TokenFramingDto | null;
   /** The phases of the main bar while the token shows this form (none = its image at any value). */
   phases: BarPhaseDto[];
 }>;
@@ -32,6 +35,8 @@ export type FormsFormValues = Readonly<{
   selectedId: string | null;
   /** Only a list someone touched is sent: untouched, the token keeps its own. */
   edited: boolean;
+  /** The form whose round framing is being chosen, in the framing dialog; absent: none. */
+  framingFormId?: string | null;
 }>;
 
 /** The name problem of each form, by its id. */
@@ -64,6 +69,17 @@ export function formsFormOf(token: TokenDto): FormsFormValues {
   return { list, selectedId: active?.id ?? list[0]?.id ?? null, edited: false };
 }
 
+/** The framing the base form copies from the token: its own, unless "Básico" changed the image
+ *  (the framing was of the old one).
+ *
+ *  Example: `lookFramingOf(form.imageAssetId, token) // token.framing, same image` */
+export function lookFramingOf(
+  imageAssetId: string | null,
+  token: Pick<TokenDto, 'imageAssetId' | 'framing'> | null,
+): TokenFramingDto | null {
+  return token && token.imageAssetId === imageAssetId ? token.framing : null;
+}
+
 /** Whether "Nova forma" (and "Duplicar") still fit under the limit of 8.
  *
  *  Example: `canAddForm(forms) // false with 8` */
@@ -82,7 +98,7 @@ export function addForm(
 ): FormsFormValues {
   if (!canAddForm(forms)) return forms;
   // Field by field: the look may be the whole token form, and the DTO is strict.
-  const { imageAssetId, width, height, frame } = look;
+  const { imageAssetId, width, height, frame, framing } = look;
   const base = forms.list[0] ?? {
     id: newId(),
     name: baseNameOf(look.name),
@@ -90,6 +106,7 @@ export function addForm(
     width,
     height,
     frame,
+    framing,
     phases: [],
   };
   const fresh = {
@@ -99,6 +116,7 @@ export function addForm(
     width: base.width,
     height: base.height,
     frame: base.frame,
+    framing: null,
     phases: [],
   };
   const list = forms.list.length === 0 ? [base, fresh] : [...forms.list, fresh];
@@ -147,7 +165,8 @@ export function removeForm(forms: FormsFormValues, id: string): FormsFormValues 
   return { list, selectedId: list[index - 1]?.id ?? null, edited: true };
 }
 
-/** A field of one form changed (name, image, size, frame or its phases).
+/** A field of one form changed (name, image, size, frame, framing or its phases). A new image
+ *  without its own framing drops the old one, as the server does: it framed the old image.
  *
  *  Example: `patchForm(forms, wolf.id, { width: 2, height: 2 })` */
 export function patchForm(
@@ -155,8 +174,54 @@ export function patchForm(
   id: string,
   patch: Partial<Omit<FormDraft, 'id'>>,
 ): FormsFormValues {
-  const list = forms.list.map((form) => (form.id === id ? { ...form, ...patch } : form));
+  const list = forms.list.map((form) => (form.id === id ? patchedForm(form, patch) : form));
   return { ...forms, list, edited: true };
+}
+
+function patchedForm(form: FormDraft, patch: Partial<Omit<FormDraft, 'id'>>): FormDraft {
+  const newImage = patch.imageAssetId !== undefined && patch.imageAssetId !== form.imageAssetId;
+  if (!newImage || patch.framing !== undefined) return { ...form, ...patch };
+  return { ...form, ...patch, framing: null };
+}
+
+/** "Borda" of a form: "Redonda" on a form with an image asks for its framing first (the frame
+ *  waits for "Aplicar"); any other choice applies at once.
+ *
+ *  Example: `chooseFormFrame(forms, wolf.id, 'round').framingFormId // wolf.id, with an image` */
+export function chooseFormFrame(
+  forms: FormsFormValues,
+  id: string,
+  frame: TokenFrameDto,
+): FormsFormValues {
+  const form = forms.list.find((draft) => draft.id === id);
+  if (frame === 'round' && form?.imageAssetId) return askFormFraming(forms, id);
+  return patchForm(forms, id, { frame });
+}
+
+/** "Ajustar enquadramento…": the framing dialog opens on that form.
+ *
+ *  Example: `askFormFraming(forms, wolf.id).framingFormId // wolf.id` */
+export function askFormFraming(forms: FormsFormValues, id: string): FormsFormValues {
+  return { ...forms, framingFormId: id };
+}
+
+/** "Aplicar borda redonda": the asked form turns round with that framing.
+ *
+ *  Example: `applyFormFraming(forms, { x: 0.5, y: 0.3, zoom: 1.6 })` */
+export function applyFormFraming(
+  forms: FormsFormValues,
+  framing: TokenFramingDto,
+): FormsFormValues {
+  const id = forms.framingFormId;
+  if (!id) return forms;
+  return { ...patchForm(forms, id, { frame: 'round', framing }), framingFormId: null };
+}
+
+/** "Cancelar" of the framing dialog: the form stays as it was.
+ *
+ *  Example: `dropFormFraming(forms).framingFormId // null` */
+export function dropFormFraming(forms: FormsFormValues): FormsFormValues {
+  return { ...forms, framingFormId: null };
 }
 
 /** The card picked: its form opens in the editor (nothing to send).

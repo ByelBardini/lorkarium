@@ -50,6 +50,7 @@ describe('TokenFormItems ("Trocar forma" in the token menu)', () => {
         onApplyCondition={() => undefined}
         onChangeImage={() => undefined}
         onChangeAura={() => undefined}
+        onFrameRound={() => undefined}
         onEditForms={(tokenId) => editFormsOf.push(tokenId)}
         onClose={() => undefined}
       />,
@@ -131,6 +132,7 @@ describe('TokenFormItems ("Trocar forma" in the token menu)', () => {
           onApplyCondition={() => undefined}
           onChangeImage={() => undefined}
           onChangeAura={() => undefined}
+          onFrameRound={() => undefined}
           onEditForms={(tokenId) => editFormsOf.push(tokenId)}
           onClose={() => undefined}
         />

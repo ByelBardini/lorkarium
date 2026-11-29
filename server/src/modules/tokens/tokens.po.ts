@@ -29,6 +29,8 @@ import {
   barColorSql,
   barColumns,
   boxSizeColumns,
+  framingCheckSql,
+  framingColumns,
   halfCellSizeSql,
   tokenFrame,
   tokenLayer,
@@ -63,6 +65,7 @@ export const tokens = pgTable(
     // The look: not a secret, every audience gets it. Losing the asset brings the initials back.
     imageAssetId: uuid('image_asset_id').references(() => assets.id, { onDelete: 'set null' }),
     frame: tokenFrame('frame').notNull().default('square'),
+    ...framingColumns(),
     flipX: boolean('flip_x').notNull().default(false),
     flipY: boolean('flip_y').notNull().default(false),
     // The red cross of a fallen foe: only a restyle marks it, a new token is alive.
@@ -146,6 +149,7 @@ export const tokens = pgTable(
     check('tokens_aura_shape', auraShapeSql(table)),
     check('tokens_aura_fields', auraFieldsSql(table)),
     check('tokens_aura_color_value', auraColorSql(table)),
+    check('tokens_framing', framingCheckSql(table)),
     check(
       'tokens_box_steps',
       sql`${table.col} >= 0 AND ${table.row} >= 0 AND ${table.width} BETWEEN 0.5 AND 10 AND ${table.height} BETWEEN 0.5 AND 10 AND (${table.col} * 64) = floor(${table.col} * 64) AND (${table.row} * 64) = floor(${table.row} * 64) AND (${table.width} * 2) = floor(${table.width} * 2) AND (${table.height} * 2) = floor(${table.height} * 2)`,
@@ -200,12 +204,14 @@ export const tokenForms = pgTable(
     width: doublePrecision('width').notNull(),
     height: doublePrecision('height').notNull(),
     frame: tokenFrame('frame').notNull().default('square'),
+    ...framingColumns(),
   },
   (table) => [
     unique('token_forms_token_id_position_unique').on(table.tokenId, table.position),
     unique('token_forms_character_id_position_unique').on(table.characterId, table.position),
     check('token_forms_one_holder', sql`num_nonnulls(${table.tokenId}, ${table.characterId}) = 1`),
     check('token_forms_size_half_cells', halfCellSizeSql(table.width, table.height)),
+    check('token_forms_framing', framingCheckSql(table)),
   ],
 );
 
@@ -257,13 +263,16 @@ export type TokenFormPo = CharacterFormPo & Readonly<{ tokenId: string }>;
 /** A form as a write sends it, in list order; `id` is kept only when the holder already has it. */
 export type TokenFormInputPo = Pick<
   CharacterFormPo,
-  'id' | 'name' | 'imageAssetId' | 'width' | 'height' | 'frame' | 'phases'
+  'id' | 'name' | 'imageAssetId' | 'width' | 'height' | 'frame' | 'phases' | keyof TokenFramingPo
 >;
 export type BarValuesPo = Pick<TokenBarPo, 'current' | 'max' | 'temp'>;
 /** The new values of one bar of a group write (a token's or a character's). */
 export type BarValuesWritePo = Readonly<{ barId: string; values: BarValuesPo }>;
 export type TokenLayerPo = TokenPo['layer'];
-export type TokenLookPo = Pick<TokenPo, 'imageAssetId' | 'frame' | 'flipX' | 'flipY'>;
+/** The three framing columns, written always together (all null = centered at zoom 1). */
+export type TokenFramingPo = Pick<TokenPo, 'framingX' | 'framingY' | 'framingZoom'>;
+export type TokenLookPo = Pick<TokenPo, 'imageAssetId' | 'frame' | 'flipX' | 'flipY'> &
+  TokenFramingPo;
 /** The seven aura columns, written always together (all null = no aura). */
 export type TokenAuraPo = Pick<
   TokenPo,

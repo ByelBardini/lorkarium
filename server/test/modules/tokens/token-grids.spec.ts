@@ -44,6 +44,7 @@ const GOBLIN: CreateToken = {
   barPhases: [],
   imageAssetId: null,
   frame: 'square',
+  framing: null,
   flipX: false,
   flipY: false,
   facing: 0,

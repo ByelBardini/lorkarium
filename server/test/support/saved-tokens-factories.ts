@@ -58,5 +58,6 @@ export function savedTokenPo(
  *
  *  Example: `rottenFormPo(assetId)` */
 export function rottenFormPo(imageAssetId: string | null = null): SavedTokenFormInputPo {
-  return { name: 'Podre', imageAssetId, width: 2, height: 2, frame: 'round' };
+  const centered = { framingX: null, framingY: null, framingZoom: null };
+  return { name: 'Podre', imageAssetId, width: 2, height: 2, frame: 'round', ...centered };
 }

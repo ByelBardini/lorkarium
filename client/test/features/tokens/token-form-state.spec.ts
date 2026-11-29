@@ -498,6 +498,7 @@ describe('token form state, the forms', () => {
     width: 1,
     height: 1,
     frame: 'square' as const,
+    framing: null,
     phases: [],
   };
   const shapeshifter = () => tokenFormOf(lyra({ forms: [DWARF] }), METERS);

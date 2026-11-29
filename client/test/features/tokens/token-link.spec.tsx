@@ -70,6 +70,7 @@ describe('the character on a token', () => {
             onApplyCondition={() => undefined}
             onChangeImage={() => undefined}
             onChangeAura={() => undefined}
+            onFrameRound={() => undefined}
             characters={{ store: characters, onConfirmLink: setLink }}
             onClose={() => setMenu(false)}
           />

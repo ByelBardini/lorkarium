@@ -64,6 +64,7 @@ describe('TokenContextMenu, "Patrulha…" and "Patrulhando" (master)', () => {
           onApplyCondition={() => undefined}
           onChangeImage={() => undefined}
           onChangeAura={() => undefined}
+          onFrameRound={() => undefined}
           onEditPatrol={(id) => edited.push(id)}
           onClose={() => (closed += 1)}
         />,

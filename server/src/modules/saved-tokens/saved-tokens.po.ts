@@ -15,7 +15,12 @@ import {
 } from 'drizzle-orm/pg-core';
 import { assets } from '../assets/assets.po';
 import { campaignMembers } from '../campaigns/campaign-members.po';
-import { halfCellSizeSql, tokenFrame } from '../tokens/token-columns.po';
+import {
+  framingCheckSql,
+  framingColumns,
+  halfCellSizeSql,
+  tokenFrame,
+} from '../tokens/token-columns.po';
 
 /** The token a member saved, minus what has a column (the images and the forms), as json: the
  *  mapper writes it from the contract's body and reads it back through the same contract. */
@@ -103,6 +108,7 @@ export const savedTokenForms = pgTable(
     width: doublePrecision('width').notNull(),
     height: doublePrecision('height').notNull(),
     frame: tokenFrame('frame').notNull().default('square'),
+    ...framingColumns(),
   },
   (table) => [
     primaryKey({ name: 'saved_token_forms_pk', columns: [table.savedTokenId, table.position] }),
@@ -111,6 +117,7 @@ export const savedTokenForms = pgTable(
       .where(sql`${table.imageAssetId} IS NOT NULL`),
     check('saved_token_forms_position_range', sql`${table.position} BETWEEN 0 AND 7`),
     check('saved_token_forms_size_half_cells', halfCellSizeSql(table.width, table.height)),
+    check('saved_token_forms_framing', framingCheckSql(table)),
   ],
 );
 

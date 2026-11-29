@@ -2,10 +2,11 @@ import type { TokenDto } from '@lorkarium/contracts';
 import { useCallback, useRef, useSyncExternalStore } from 'react';
 import type { StoreApi } from 'zustand/vanilla';
 import type { ChatMessage } from '@/lib/chat-conversations';
+import { sameFraming } from '@/lib/token-framing';
 import type { SceneTabsStore } from '@/stores/scene-tabs-store';
 
 /** What a line spoken as a token shows of it: the face beside the name. */
-export type ChatTokenFace = Pick<TokenDto, 'initials' | 'imageAssetId' | 'frame'>;
+export type ChatTokenFace = Pick<TokenDto, 'initials' | 'imageAssetId' | 'frame' | 'framing'>;
 
 /** A token voice of the feed: the grid and the token spoken as. */
 export type ChatVoice = Readonly<{ sceneId: string; tokenId: string }>;
@@ -77,10 +78,13 @@ function facesOf(
 }
 
 function keptFace(before: ChatTokenFace | undefined, token: TokenDto): ChatTokenFace {
-  const { initials, imageAssetId, frame } = token;
+  const { initials, imageAssetId, frame, framing } = token;
   const same =
-    before?.initials === initials && before.imageAssetId === imageAssetId && before.frame === frame;
-  return same ? before : { initials, imageAssetId, frame };
+    before?.initials === initials &&
+    before.imageAssetId === imageAssetId &&
+    before.frame === frame &&
+    sameFraming(before.framing, framing);
+  return same ? before : { initials, imageAssetId, frame, framing };
 }
 
 function sameFaces(before: ChatTokenFaces, after: ChatTokenFaces): boolean {

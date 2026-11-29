@@ -2,6 +2,7 @@ import type { TokenFormDto } from '@lorkarium/contracts';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { TokensService, type UpdateToken } from '../../../src/modules/tokens/tokens.service';
 import { SceneWallsService } from '../../../src/modules/walls/scene-walls.service';
+import { LYRA_PORTRAIT_ID, lyraPortraitPo } from '../../support/assets-factories';
 import { ANA_ID } from '../../support/auth-factories';
 import { BIA_ID, VHARN_ID } from '../../support/campaigns-factories';
 import {
@@ -32,6 +33,7 @@ function sentForms(): TokenFormDto[] {
     name,
     imageAssetId: null,
     frame,
+    framing: null,
     width,
     height,
     phases: [],
@@ -64,6 +66,7 @@ describe('token:update with the forms of a token', () => {
       blockerLimit: 50,
       tokenRights: new TableTokenRightsFake(),
     });
+    table.assets.rows.push(lyraPortraitPo());
   });
 
   const lyra = () => table.tokens.rowOf(LYRA_ID);
@@ -140,6 +143,7 @@ describe('token:update with the forms of a token', () => {
       width: 1,
       height: 1,
       frame: 'square' as const,
+      framing: null,
       phases: [],
     };
     const fresh = { ...stolen, id: NEW_FORM_ID, name: 'Nova' };
@@ -150,6 +154,53 @@ describe('token:update with the forms of a token', () => {
     expect(ids).not.toContain(KAEL_FORM_ID);
     expect(ids).not.toContain(NEW_FORM_ID);
     expect(table.tokens.rowOf(KAEL_ID).forms).toEqual([kaelForm]);
+  });
+
+  it('a round form saved with a framing keeps the three columns and the controllers read it back', async () => {
+    const face = { x: 0.4, y: 0.25, zoom: 1.8 };
+    const forms = sentForms().map((form, index) =>
+      index === 1 ? { ...form, frame: 'round' as const, framing: face } : form,
+    );
+
+    await tokens.update(ANA_ID, VHARN_ID, lyraUpdate({ forms }));
+
+    expect(lyra().forms[1]).toMatchObject({
+      framingX: '0.4000',
+      framingY: '0.2500',
+      framingZoom: '1.80',
+    });
+    const [change] = table.publisher.tokenChanges;
+    expect(change?.privileged.token.forms[1]?.framing).toEqual(face);
+  });
+
+  it('a form whose image changed in the editor, sent without a framing, is recentered', async () => {
+    const framed = { framingX: '0.4000', framingY: '0.2500', framingZoom: '1.80' };
+    const stored = lyraForms().map((form) => ({ ...form, imageAssetId: null, ...framed }));
+    table.tokens.store(LYRA_ID, (row) => ({ ...row, forms: stored }));
+    const forms = sentForms().map((form) => ({ ...form, imageAssetId: LYRA_PORTRAIT_ID }));
+
+    await tokens.update(ANA_ID, VHARN_ID, lyraUpdate({ forms }));
+
+    expect(lyra().forms[1]).toMatchObject({ framingX: null, framingY: null, framingZoom: null });
+  });
+
+  it('a new image of the token by hand, without a framing, recenters it', async () => {
+    const framed = { framingX: '0.4000', framingY: '0.2500', framingZoom: '1.80' };
+    table.tokens.store(LYRA_ID, (row) => ({ ...row, token: { ...row.token, ...framed } }));
+
+    await tokens.update(ANA_ID, VHARN_ID, lyraUpdate({ imageAssetId: LYRA_PORTRAIT_ID }));
+
+    expect(lyra().token).toMatchObject({ framingX: null, framingY: null, framingZoom: null });
+    expect(table.publisher.tokenChanges[0]?.privileged.token.framing).toBeNull();
+  });
+
+  it('an edit that keeps the image keeps the framing of the token', async () => {
+    const framed = { framingX: '0.4000', framingY: '0.2500', framingZoom: '1.80' };
+    table.tokens.store(LYRA_ID, (row) => ({ ...row, token: { ...row.token, ...framed } }));
+
+    await tokens.update(ANA_ID, VHARN_ID, lyraUpdate({ name: 'Lyra Vento' }));
+
+    expect(lyra().token).toMatchObject(framed);
   });
 
   describe('a token linked to a character', () => {

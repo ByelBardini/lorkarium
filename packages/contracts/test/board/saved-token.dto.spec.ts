@@ -60,6 +60,24 @@ describe('savedTokenBodyDto', () => {
     ]);
   });
 
+  it('a body saved before the framing existed reads it as null, on the token and on its forms', () => {
+    const body = savedTokenBodyDto.parse(zombieBody());
+
+    expect(body.framing).toBeNull();
+    expect(body.forms[0]?.framing).toBeNull();
+  });
+
+  it('a body with framings keeps them, on the token and on its forms', () => {
+    const framing = { x: 0.5, y: 0.2, zoom: 2 };
+    const forms = [
+      { name: 'Podre', imageAssetId: null, width: 2, height: 2, frame: 'round', framing },
+    ];
+    const body = savedTokenBodyDto.parse(zombieBody({ frame: 'round', framing, forms }));
+
+    expect(body.framing).toEqual(framing);
+    expect(body.forms[0]?.framing).toEqual(framing);
+  });
+
   it('a token without forms has no active form', () => {
     const body = savedTokenBodyDto.parse(zombieBody({ forms: undefined, activeForm: undefined }));
 

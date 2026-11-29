@@ -105,3 +105,18 @@ export function characterLinkQuestion(characterName: string): string {
 export function sharedFieldsNote(characterName: string): string {
   return `No personagem ${characterName} · vale em todo grid`;
 }
+
+/** The texts of the dialog that frames the token image in the round border. */
+export const FRAMING_TEXT = {
+  title: 'Enquadrar na borda redonda',
+  hint: 'Arraste a imagem até o rosto ficar no círculo e ajuste o zoom (+ e −).',
+  loading: 'Carregando a imagem…',
+  failed: 'Não deu para abrir a imagem do token.',
+  retry: 'Tentar de novo',
+  offline: 'Sem conexão com a mesa. Reconectando…',
+  center: 'Centralizar',
+  cancel: 'Cancelar',
+  apply: 'Aplicar borda redonda',
+  /** The menu item and the button of the form that reopen the framing of a round border. */
+  adjust: 'Ajustar enquadramento…',
+} as const;

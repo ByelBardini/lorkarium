@@ -15,6 +15,7 @@ import {
 import { SAVE_TOKEN_ITEM } from '@/features/saved-tokens/saved-token-messages';
 import { TokenSheetItems } from '@/features/sheets/token-sheet-items';
 import { TokenLinkItems, type CharacterLinkRequest } from '@/features/tokens/token-link-items';
+import { FRAMING_TEXT } from '@/features/tokens/token-messages';
 import type { TokenStyle } from '@/services/table-board-commands';
 import { useBoardInteraction, type BoardInteractionStore } from '@/stores/board-interaction-store';
 import { useBoard, type BoardStore } from '@/stores/board-store';
@@ -38,6 +39,9 @@ export type TokenContextMenuProps = Readonly<{
   onChangeImage: (tokenId: string) => void;
   /** "Aura…" (whoever controls the token): the token whose aura dialog opens. */
   onChangeAura: (tokenId: string) => void;
+  /** "Borda redonda" on one square token with an image, and "Ajustar enquadramento…": the token
+   *  whose framing dialog opens (it sends the round frame itself). */
+  onFrameRound: (tokenId: string) => void;
   /** "Trocar forma ▸ Editar formas…": the token whose dialog opens on the Formas tab. */
   onEditForms?: (tokenId: string) => void;
   /** "Editar token…" (whoever may edit the token): the token whose dialog opens. Absent: no such item. */
@@ -65,13 +69,14 @@ export const NEEDS_IMAGE_HINT = 'Ponha uma imagem primeiro.';
  *  "Tirar aura" (the targets with an aura that the viewer controls, at once), "Trocar forma ▸"
  *  (that token alone, with forms, for whoever controls it), "Imagem…",
  *  "Borda redonda" and the flips (these act on the whole selection when the token is in it, or on that
- *  token alone); the master also gets "Ligar a personagem ▸" / "Desligar do personagem" (with
+ *  token alone; "Borda redonda" on one square token with an image asks `onFrameRound` for its
+ *  framing instead, and a round one gets "Ajustar enquadramento…"); the master also gets "Ligar a personagem ▸" / "Desligar do personagem" (with
  *  `characters`), "Tornar invisível" / "Tornar visível", "Patrulha…" / "Patrulhando" (with
  *  `onEditPatrol`) and "Mover para camada". Closing (a choice, Esc, a click away)
  *  tells `onClose`. Under a `SheetRoomProvider`, "Abrir ficha" (or "Fichas ▸") and the master's "Nova ficha ▸"
  *  (`TokenSheetItems`) come after the character items.
  *
- *  Example: `{menu && <TokenContextMenu request={menu} board={board} interaction={interaction} onApplyCondition={open} onChangeImage={openImage} onChangeAura={openAura} onClose={() => setMenu(null)} />}` */
+ *  Example: `{menu && <TokenContextMenu request={menu} board={board} interaction={interaction} onApplyCondition={open} onChangeImage={openImage} onChangeAura={openAura} onFrameRound={openFraming} onClose={() => setMenu(null)} />}` */
 export function TokenContextMenu(props: TokenContextMenuProps): React.JSX.Element | null {
   const { request, board, interaction, onClose } = props;
   const nameId = useId();
@@ -82,6 +87,7 @@ export function TokenContextMenu(props: TokenContextMenuProps): React.JSX.Elemen
   const layerMenu = useBoardInteraction(interaction, (state) => state.canChooseLayer);
   const hiding = useHidingTargets(board, interaction, request.tokenId);
   const unaura = useAuraTargets(board, interaction, request.tokenId);
+  const selected = useBoardInteraction(interaction, (state) => state.selectedTokenIds);
   if (!token) return null;
   const targets = (): readonly string[] =>
     targetIdsOf(interaction.getState().selectedTokenIds, request.tokenId);
@@ -173,7 +179,9 @@ export function TokenContextMenu(props: TokenContextMenuProps): React.JSX.Elemen
         />
         <LookItems
           token={token}
+          alone={targetIdsOf(selected, token.id).length === 1}
           onChangeImage={() => props.onChangeImage(token.id)}
+          onFrameRound={() => props.onFrameRound(token.id)}
           onRestyle={restyle}
         />
         {layerMenu && (
@@ -249,26 +257,23 @@ function useAuraTargets(
 
 type LookItemsProps = Readonly<{
   token: TokenDto;
+  /** Whether the menu acts on this token only (not on a selection of several). */
+  alone: boolean;
   onChangeImage: () => void;
+  onFrameRound: () => void;
   onRestyle: (style: TokenStyle) => void;
 }>;
 
 // The frame and the flips only mean something on an image: without one they wait for it.
-function LookItems({ token, onChangeImage, onRestyle }: LookItemsProps): React.JSX.Element {
+function LookItems(props: LookItemsProps): React.JSX.Element {
+  const { token, onRestyle } = props;
   const noImage = token.imageAssetId === null;
   const hintId = useId();
   const described = noImage ? hintId : undefined;
   return (
     <>
-      <DropdownMenuItem onSelect={onChangeImage}>Imagem…</DropdownMenuItem>
-      <DropdownMenuCheckboxItem
-        checked={token.frame === 'round'}
-        disabled={noImage}
-        aria-describedby={described}
-        onSelect={() => onRestyle({ frame: token.frame === 'round' ? 'square' : 'round' })}
-      >
-        Borda redonda
-      </DropdownMenuCheckboxItem>
+      <DropdownMenuItem onSelect={props.onChangeImage}>Imagem…</DropdownMenuItem>
+      <RoundFrameItems {...props} described={described} />
       <DropdownMenuCheckboxItem
         checked={token.flipX}
         disabled={noImage}
@@ -289,6 +294,36 @@ function LookItems({ token, onChangeImage, onRestyle }: LookItemsProps): React.J
         <p id={hintId} className="px-2 py-1 text-xs text-muted-foreground">
           {NEEDS_IMAGE_HINT}
         </p>
+      )}
+    </>
+  );
+}
+
+type RoundFrameItemsProps = LookItemsProps & Readonly<{ described: string | undefined }>;
+
+// Each image asks for its own framing: one token is framed in the dialog, a group goes round
+// centered, as before.
+function RoundFrameItems(props: RoundFrameItemsProps): React.JSX.Element {
+  const { token, alone, onRestyle } = props;
+  const round = token.frame === 'round';
+  const framable = alone && token.imageAssetId !== null;
+  const toggle = (): void => {
+    if (round) onRestyle({ frame: 'square' });
+    else if (framable) props.onFrameRound();
+    else onRestyle({ frame: 'round' });
+  };
+  return (
+    <>
+      <DropdownMenuCheckboxItem
+        checked={round}
+        disabled={token.imageAssetId === null}
+        aria-describedby={props.described}
+        onSelect={toggle}
+      >
+        Borda redonda
+      </DropdownMenuCheckboxItem>
+      {round && framable && (
+        <DropdownMenuItem onSelect={props.onFrameRound}>{FRAMING_TEXT.adjust}</DropdownMenuItem>
       )}
     </>
   );

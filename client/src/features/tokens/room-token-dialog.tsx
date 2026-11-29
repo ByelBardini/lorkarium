@@ -1,4 +1,4 @@
-import type { BoardViewerDto, TokenDto } from '@lorkarium/contracts';
+import type { BoardViewerDto, TokenDto, TokenFramingDto } from '@lorkarium/contracts';
 import { cell } from '@lorkarium/game-core';
 import { useState } from 'react';
 import type { StoreApi } from 'zustand/vanilla';
@@ -6,7 +6,7 @@ import { useViewerTokenRights } from '@/features/board/table-token-rights';
 import { linkedCharacterOf } from '@/lib/character-link';
 import type { ViewerTokenRights } from '@/lib/token-rights-of-viewer';
 import type { BoardRenderer } from '@/renderer/board-renderer';
-import type { AssetsApi } from '@/services/assets-api';
+import { assetUrlOf, type AssetsApi } from '@/services/assets-api';
 import type { TableBoardCommands, BoardScope } from '@/services/table-board-commands';
 import type { BoardInteractionStore } from '@/stores/board-interaction-store';
 import { useBoard, type BoardStore } from '@/stores/board-store';
@@ -14,6 +14,7 @@ import { useCharacters, type CharactersStore } from '@/stores/characters-store';
 import { useTablePresence, type TablePresenceStore } from '@/stores/table-presence-store';
 import { TokenAuraDialog } from './token-aura-dialog';
 import { TokenDialog, type TokenDialogViewer } from './token-dialog';
+import { TokenFramingDialog } from './token-framing-dialog';
 import { TokenImageDialog } from './token-image-dialog';
 import type { TokenDialogTab, TokenPlayer } from './token-form-state';
 
@@ -119,4 +120,43 @@ export function RoomTokenAuraDialog(props: RoomTokenImageDialogProps): React.JSX
   const cellUnit = useBoard(board, (state) => state.board?.scene.cellUnit ?? 'm');
   if (!token) return null;
   return <TokenAuraDialog token={token} distance={{ cellDistance, cellUnit }} {...rest} />;
+}
+
+export type RoomTokenFramingDialogProps = Readonly<{
+  board: StoreApi<BoardStore>;
+  presence: StoreApi<TablePresenceStore>;
+  interaction: StoreApi<BoardInteractionStore>;
+  tokenId: string;
+  onClose: () => void;
+}>;
+
+/** "Borda redonda" / "Ajustar enquadramento…" of the right-click menu, over the confirmed token
+ *  (gone or without an image, it closes itself): "Aplicar" sends the round frame and its framing
+ *  in one restyle; a refusal says why on the board's status line.
+ *
+ *  Example: `{framingTokenId && <RoomTokenFramingDialog board={board} presence={presence} interaction={interaction} tokenId={framingTokenId} onClose={close} />}` */
+export function RoomTokenFramingDialog(
+  props: RoomTokenFramingDialogProps,
+): React.JSX.Element | null {
+  const { board, interaction, tokenId, onClose } = props;
+  const token = useBoard(board, (state) => state.board?.tokens.find(({ id }) => id === tokenId));
+  const live = useTablePresence(props.presence, (state) => state.status === 'live');
+  if (!token?.imageAssetId) return null;
+  const apply = (framing: TokenFramingDto): void => {
+    onClose();
+    void interaction
+      .getState()
+      .command((commands, scope) =>
+        commands.restyleTokens(scope, [tokenId], { frame: 'round', framing }),
+      );
+  };
+  return (
+    <TokenFramingDialog
+      imageUrl={assetUrlOf(token.imageAssetId)}
+      framing={token.framing}
+      online={live}
+      onApply={apply}
+      onCancel={onClose}
+    />
+  );
 }

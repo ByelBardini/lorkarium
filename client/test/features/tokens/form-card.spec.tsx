@@ -11,6 +11,7 @@ const WOLF = {
   width: 2,
   height: 2,
   frame: 'round' as const,
+  framing: null,
   phases: [],
 };
 

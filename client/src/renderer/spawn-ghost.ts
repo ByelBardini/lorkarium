@@ -18,9 +18,9 @@ export const SPAWN_PREVIEW_ID = 'spawn-preview';
  *  Example: `spawnGhostOf(zombie.token).token.initials // 'ZB'` */
 export function spawnGhostOf(body: SavedTokenBodyDto): SpawnGhostView {
   const first = body.bars[0];
-  const { frame, flipX, flipY } = body;
-  const art =
-    body.imageAssetId === null ? null : { url: assetUrlOf(body.imageAssetId), frame, flipX, flipY };
+  const { frame, framing, flipX, flipY } = body;
+  const url = body.imageAssetId === null ? null : assetUrlOf(body.imageAssetId);
+  const art = url === null ? null : { url, frame, framing, flipX, flipY };
   const token: TokenView = {
     ...{ id: SPAWN_PREVIEW_ID, name: body.name, initials: body.initials, ring: body.side },
     ...{ col: 0, row: 0, width: body.width, height: body.height, layer: body.layer },

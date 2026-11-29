@@ -1,6 +1,7 @@
 import { fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { TokenPreview } from '@/features/tokens/token-preview';
+import { faceStyleOf } from '@/lib/token-framing';
 import { addBar } from '@/features/tokens/bar-form-state';
 import {
   emptyTokenForm,
@@ -10,7 +11,7 @@ import {
 } from '@/features/tokens/token-form-state';
 import { fireAura, goldAura, RUNE_ASSET_ID, runeAura } from '../../support/aura-fixtures';
 import { lyra } from '../../support/table-session-fixtures';
-import { AssetsApiFake } from '../../support/assets-api-fake';
+import { AssetsApiFake, LYRA_PORTRAIT } from '../../support/assets-api-fake';
 import { VHARN } from '../../support/campaigns-api-fake';
 
 const METERS = { cellDistance: 1.5, cellUnit: 'm' };
@@ -232,5 +233,43 @@ describe('TokenPreview, the aura', () => {
     const { container } = renderPreviewWith({ ...form, aura: { ...form.aura, radius: '31' } });
 
     expect(auraGlow(container)).toBeNull();
+  });
+});
+
+describe('TokenPreview, the framing of the round disc', () => {
+  const FACE = { x: 0.5, y: 0.3, zoom: 1.6 };
+  const PORTRAIT_SIZE = { width: 300, height: 420 };
+
+  function loadedImage(): HTMLElement {
+    const image = screen.getByRole('img', { name: 'Imagem escolhida' });
+    Object.defineProperty(image, 'naturalWidth', { configurable: true, value: 300 });
+    Object.defineProperty(image, 'naturalHeight', { configurable: true, value: 420 });
+    fireEvent.load(image);
+    return image;
+  }
+
+  it('with a framing, the image sits where the framing puts it, as on the board', () => {
+    const form = { ...emptyTokenForm(METERS), imageAssetId: LYRA_PORTRAIT.id };
+    render(
+      <TokenPreview
+        form={form}
+        framing={FACE}
+        image={{ campaignId: VHARN.id, assets: new AssetsApiFake() }}
+        onImage={() => undefined}
+        distance={METERS}
+      />,
+    );
+
+    const image = loadedImage();
+
+    const style = faceStyleOf(FACE, PORTRAIT_SIZE);
+    expect(parseFloat(image.style.top)).toBeCloseTo(parseFloat(style.top), 3);
+    expect(parseFloat(image.style.height)).toBeCloseTo(parseFloat(style.height), 3);
+  });
+
+  it('without a framing, the image covers the disc centered', () => {
+    renderPreview({ ...emptyTokenForm(METERS), imageAssetId: LYRA_PORTRAIT.id });
+
+    expect(loadedImage()).toHaveClass('object-cover');
   });
 });

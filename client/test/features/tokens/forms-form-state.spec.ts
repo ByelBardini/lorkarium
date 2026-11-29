@@ -1,12 +1,18 @@
+import type { TokenFramingDto } from '@lorkarium/contracts';
 import { describe, expect, it } from 'vitest';
 import {
   addForm,
+  applyFormFraming,
+  askFormFraming,
   canAddForm,
+  chooseFormFrame,
+  dropFormFraming,
   duplicateForm,
   emptyFormsForm,
   FORM_NAME_PROBLEM,
   formSizeText,
   formsFormOf,
+  lookFramingOf,
   makeBaseForm,
   parseFormsForm,
   patchForm,
@@ -28,6 +34,7 @@ const DWARF: FormDraft = {
   width: 1,
   height: 1,
   frame: 'square',
+  framing: null,
   phases: [],
 };
 const WOLF: FormDraft = {
@@ -37,6 +44,7 @@ const WOLF: FormDraft = {
   width: 2,
   height: 2,
   frame: 'round',
+  framing: null,
   phases: [],
 };
 const CROW: FormDraft = {
@@ -46,8 +54,11 @@ const CROW: FormDraft = {
   width: 0.5,
   height: 0.5,
   frame: 'square',
+  framing: null,
   phases: [],
 };
+
+const FACE: TokenFramingDto = { x: 0.5, y: 0.3, zoom: 1.6 };
 
 function idsFrom(...ids: string[]): () => string {
   let next = 0;
@@ -67,12 +78,29 @@ describe('formsFormOf', () => {
   it('opens the form on the map in the editor', () => {
     const token = lyra({ forms: [DWARF, WOLF], activeFormId: WOLF_ID });
 
-    expect(formsFormOf(token)).toEqual({ list: [DWARF, WOLF], selectedId: WOLF_ID, edited: false });
+    expect(formsFormOf(token)).toEqual({
+      list: [DWARF, WOLF],
+      selectedId: WOLF_ID,
+      edited: false,
+    });
   });
 
   it('without a form on the map, opens the base; without forms, nothing', () => {
     expect(formsFormOf(lyra({ forms: [DWARF, WOLF] })).selectedId).toBe(DWARF_ID);
     expect(formsFormOf(lyra()).selectedId).toBeNull();
+  });
+});
+
+describe('lookFramingOf', () => {
+  const framed = { imageAssetId: LYRA_PORTRAIT.id, framing: FACE };
+
+  it('the base copies the framing of the token while "Básico" keeps its image', () => {
+    expect(lookFramingOf(LYRA_PORTRAIT.id, framed)).toEqual(FACE);
+  });
+
+  it('another image in "Básico", or a new token, copies no framing', () => {
+    expect(lookFramingOf(null, framed)).toBeNull();
+    expect(lookFramingOf(LYRA_PORTRAIT.id, null)).toBeNull();
   });
 });
 
@@ -83,6 +111,7 @@ describe('addForm', () => {
     width: 2,
     height: 1,
     frame: 'round' as const,
+    framing: FACE,
   };
 
   it('on a token without forms creates the base (the current look) and the new one, selected', () => {
@@ -97,6 +126,7 @@ describe('addForm', () => {
           width: 2,
           height: 1,
           frame: 'round',
+          framing: FACE,
           phases: [],
         },
         {
@@ -106,6 +136,7 @@ describe('addForm', () => {
           width: 2,
           height: 1,
           frame: 'round',
+          framing: null,
           phases: [],
         },
       ],
@@ -126,6 +157,7 @@ describe('addForm', () => {
       width: 2,
       height: 1,
       frame: 'round',
+      framing: FACE,
       phases: [],
     });
   });
@@ -211,6 +243,90 @@ describe('patchForm', () => {
     expect(forms.list.map(({ name }) => name)).toEqual(['Anão', 'Lobo']);
     expect(forms.edited).toBe(true);
   });
+
+  it('a new image drops the framing of that form, as the server does', () => {
+    const framed = formsOf([DWARF, { ...WOLF, framing: FACE }]);
+
+    const forms = patchForm(framed, WOLF_ID, { imageAssetId: LYRA_PORTRAIT.id });
+
+    expect(forms.list[1]?.framing).toBeNull();
+  });
+
+  it('an image that comes with its framing keeps that framing', () => {
+    const framed = formsOf([DWARF, { ...WOLF, framing: FACE }]);
+    const fresh = { x: 0.2, y: 0.2, zoom: 1 };
+
+    const forms = patchForm(framed, WOLF_ID, { imageAssetId: LYRA_PORTRAIT.id, framing: fresh });
+
+    expect(forms.list[1]?.framing).toEqual(fresh);
+  });
+
+  it('the same image again keeps the framing, and another field never touches it', () => {
+    const framed = formsOf([{ ...WOLF, imageAssetId: LYRA_PORTRAIT.id, framing: FACE }]);
+
+    const same = patchForm(framed, WOLF_ID, { imageAssetId: LYRA_PORTRAIT.id });
+    const renamed = patchForm(framed, WOLF_ID, { name: 'Lobo' });
+
+    expect(same.list[0]?.framing).toEqual(FACE);
+    expect(renamed.list[0]?.framing).toEqual(FACE);
+  });
+});
+
+describe('the framing of a form', () => {
+  const PORTRAIT_DWARF: FormDraft = { ...DWARF, imageAssetId: LYRA_PORTRAIT.id };
+
+  it('"Redonda" on a form with an image asks for its framing and leaves the frame square', () => {
+    const forms = chooseFormFrame(formsOf([PORTRAIT_DWARF]), DWARF_ID, 'round');
+
+    expect(forms.framingFormId).toBe(DWARF_ID);
+    expect(forms.list[0]?.frame).toBe('square');
+  });
+
+  it('"Redonda" on a form without an image turns it round, with no framing asked', () => {
+    const forms = chooseFormFrame(formsOf([DWARF]), DWARF_ID, 'round');
+
+    expect(forms.list[0]?.frame).toBe('round');
+    expect(forms.framingFormId ?? null).toBeNull();
+    expect(forms.edited).toBe(true);
+  });
+
+  it('"Quadrada" turns the form square at once', () => {
+    const round = { ...PORTRAIT_DWARF, frame: 'round' as const };
+
+    const forms = chooseFormFrame(formsOf([round]), DWARF_ID, 'square');
+
+    expect(forms.list[0]?.frame).toBe('square');
+    expect(forms.framingFormId ?? null).toBeNull();
+  });
+
+  it('applying turns the asked form round with that framing, and the request ends', () => {
+    const asked = chooseFormFrame(formsOf([PORTRAIT_DWARF, WOLF]), DWARF_ID, 'round');
+
+    const forms = applyFormFraming(asked, FACE);
+
+    expect(forms.list[0]).toMatchObject({ frame: 'round', framing: FACE });
+    expect(forms.framingFormId).toBeNull();
+    expect(forms.edited).toBe(true);
+  });
+
+  it('dropping the request leaves the form as it was', () => {
+    const asked = chooseFormFrame(formsOf([PORTRAIT_DWARF]), DWARF_ID, 'round');
+
+    const forms = dropFormFraming(asked);
+
+    expect(forms.list).toEqual([PORTRAIT_DWARF]);
+    expect(forms.framingFormId).toBeNull();
+  });
+
+  it('"Ajustar enquadramento…" asks for the framing of that form', () => {
+    expect(askFormFraming(formsOf([PORTRAIT_DWARF]), DWARF_ID).framingFormId).toBe(DWARF_ID);
+  });
+
+  it('with no request, applying changes nothing', () => {
+    const forms = formsOf([PORTRAIT_DWARF]);
+
+    expect(applyFormFraming(forms, FACE)).toBe(forms);
+  });
 });
 
 describe('formSizeText', () => {
@@ -229,6 +345,12 @@ describe('parseFormsForm', () => {
     const result = parseFormsForm(formsOf([DWARF, { ...WOLF, name: ' Lobo atroz ' }]));
 
     expect(result).toEqual({ ok: true, forms: [DWARF, WOLF] });
+  });
+
+  it('each form goes with its framing', () => {
+    const result = parseFormsForm(formsOf([DWARF, { ...WOLF, framing: FACE }]));
+
+    expect(result.ok && result.forms.map(({ framing }) => framing)).toEqual([null, FACE]);
   });
 
   it('an empty name is marked on its form', () => {

@@ -11,7 +11,13 @@ const GOLD_AURA = {
   tokenCorner: 0,
   alpha: 0.5,
 } as const;
-const ART = { url: '/api/assets/a', frame: 'round', flipX: false, flipY: false } as const;
+const ART = {
+  url: '/api/assets/a',
+  frame: 'round',
+  framing: null,
+  flipX: false,
+  flipY: false,
+} as const;
 
 describe('tokenRedrawOf', () => {
   it('a new view with the same fields redraws nothing', () => {
@@ -68,6 +74,16 @@ describe('tokenRedrawOf', () => {
       nameTag: true,
       aura: false,
     });
+  });
+
+  it('a new framing of the same art redraws the body; the same framing in a new object does not', () => {
+    const framed = { ...ART, framing: { x: 0.5, y: 0.2, zoom: 2 } };
+    const before = goblinView({ art: framed });
+
+    expect(tokenRedrawOf(before, goblinView({ art: ART })).body).toBe(true);
+    expect(
+      tokenRedrawOf(before, goblinView({ art: { ...framed, framing: { ...framed.framing } } })),
+    ).toEqual(NOTHING);
   });
 
   it('the texture of its art arriving redraws the body', () => {

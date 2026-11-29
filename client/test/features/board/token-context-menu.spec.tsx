@@ -31,6 +31,7 @@ describe('TokenContextMenu', () => {
   let conditionTargets: Array<readonly string[]>;
   let imageOf: string[];
   let auraOf: string[];
+  let framingOf: string[];
 
   beforeEach(() => {
     board = createBoardStore(VHARN.id, () => undefined);
@@ -49,6 +50,7 @@ describe('TokenContextMenu', () => {
     conditionTargets = [];
     imageOf = [];
     auraOf = [];
+    framingOf = [];
   });
 
   function openOn(tokenId: string): void {
@@ -61,6 +63,7 @@ describe('TokenContextMenu', () => {
         onApplyCondition={(tokenIds) => conditionTargets.push(tokenIds)}
         onChangeImage={(tokenId) => imageOf.push(tokenId)}
         onChangeAura={(tokenId) => auraOf.push(tokenId)}
+        onFrameRound={(tokenId) => framingOf.push(tokenId)}
         onClose={() => (closed += 1)}
       />,
     );
@@ -241,13 +244,71 @@ describe('TokenContextMenu', () => {
       expect(screen.queryByRole('group', { name: 'Mover para camada' })).toBeNull();
     });
 
-    it('"Borda redonda" restyles the token to a round frame', async () => {
+    it('"Borda redonda" on a square token with an image asks for its framing, and sends nothing', async () => {
       withPortrait();
       openOn(LYRA_ID);
 
       await userEvent.click(screen.getByRole('menuitemcheckbox', { name: 'Borda redonda' }));
 
-      expect(restyled()).toEqual([{ tokenIds: [LYRA_ID], style: { frame: 'round' } }]);
+      expect(framingOf).toEqual([LYRA_ID]);
+      expect(restyled()).toEqual([]);
+      expect(closed).toBe(1);
+    });
+
+    it('"Borda redonda" on a round token unchecks it straight to square, with no framing', async () => {
+      withPortrait({ frame: 'round' });
+      openOn(LYRA_ID);
+
+      await userEvent.click(screen.getByRole('menuitemcheckbox', { name: 'Borda redonda' }));
+
+      expect(restyled()).toEqual([{ tokenIds: [LYRA_ID], style: { frame: 'square' } }]);
+      expect(framingOf).toEqual([]);
+    });
+
+    it('"Ajustar enquadramento…" only shows on a round token with an image, and asks for its framing', async () => {
+      withPortrait({ frame: 'round' });
+      openOn(LYRA_ID);
+
+      await userEvent.click(screen.getByRole('menuitem', { name: 'Ajustar enquadramento…' }));
+
+      expect(framingOf).toEqual([LYRA_ID]);
+      expect(restyled()).toEqual([]);
+    });
+
+    it('a square token with an image has no "Ajustar enquadramento…"', () => {
+      withPortrait();
+      openOn(LYRA_ID);
+
+      expect(screen.queryByRole('menuitem', { name: 'Ajustar enquadramento…' })).toBeNull();
+    });
+
+    it('a round token without an image has no "Ajustar enquadramento…"', () => {
+      board.getState().apply({
+        kind: 'board',
+        state: vharnBoard({ tokens: [lyra({ frame: 'round' }), kael()] }),
+      });
+      openOn(LYRA_ID);
+
+      expect(screen.queryByRole('menuitem', { name: 'Ajustar enquadramento…' })).toBeNull();
+    });
+
+    it('with Lyra and Kael selected, "Borda redonda" rounds both straight away, centered', async () => {
+      withPortrait();
+      interaction.getState().selectMany([LYRA_ID, KAEL_ID], { additive: false });
+      openOn(LYRA_ID);
+
+      await userEvent.click(screen.getByRole('menuitemcheckbox', { name: 'Borda redonda' }));
+
+      expect(restyled()).toEqual([{ tokenIds: [LYRA_ID, KAEL_ID], style: { frame: 'round' } }]);
+      expect(framingOf).toEqual([]);
+    });
+
+    it('with Lyra and Kael selected, a round Lyra has no "Ajustar enquadramento…"', () => {
+      withPortrait({ frame: 'round' });
+      interaction.getState().selectMany([LYRA_ID, KAEL_ID], { additive: false });
+      openOn(LYRA_ID);
+
+      expect(screen.queryByRole('menuitem', { name: 'Ajustar enquadramento…' })).toBeNull();
     });
 
     it('with Lyra and Kael selected, "Inverter na horizontal" restyles both', async () => {
@@ -283,7 +344,7 @@ describe('TokenContextMenu', () => {
       withPortrait();
       openOn(LYRA_ID);
 
-      await userEvent.click(screen.getByRole('menuitemcheckbox', { name: 'Borda redonda' }));
+      await userEvent.click(screen.getByRole('menuitemcheckbox', { name: 'Inverter na vertical' }));
       await act(() => Promise.resolve());
 
       expect(interaction.getState().notice).toBe('recusado: forbidden');
@@ -461,6 +522,7 @@ describe('TokenContextMenu, "Salvar na minha lista…"', () => {
         onApplyCondition={() => undefined}
         onChangeImage={() => undefined}
         onChangeAura={() => undefined}
+        onFrameRound={() => undefined}
         onSaveToken={(tokenId) => saved.push(tokenId)}
         onClose={() => undefined}
       />,

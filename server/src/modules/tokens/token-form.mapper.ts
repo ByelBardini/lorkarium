@@ -1,6 +1,7 @@
 import type { BarPhaseDto, TokenFormDto } from '@lorkarium/contracts';
 import type { TokenAudience } from './token-access.bo';
 import { activeFormAfterEdit, type ShownForm } from './token-forms.bo';
+import { framingColumnsOf, framingDtoOf } from './token-framing.mapper';
 import type { TokenUpdatePo } from './tokens.dao';
 import type { BarPhasePo, CharacterFormPo, TokenFormInputPo } from './tokens.po';
 
@@ -13,15 +14,11 @@ export function toTokenFormsDto(
   audience: TokenAudience,
 ): TokenFormDto[] {
   if (audience !== 'privileged') return [];
-  return forms.map(({ id, name, imageAssetId, width, height, frame, phases }) => ({
-    id,
-    name,
-    imageAssetId,
-    width,
-    height,
-    frame,
-    phases: phases.map(toBarPhaseDto),
-  }));
+  return forms.map((form) => {
+    const { id, name, imageAssetId, width, height, frame, phases } = form;
+    const look = { frame, framing: framingDtoOf(form) };
+    return { id, name, imageAssetId, width, height, ...look, phases: phases.map(toBarPhaseDto) };
+  });
 }
 
 /** A saved phase → the wire (the same two fields, a fresh object).
@@ -44,13 +41,14 @@ export function toBarPhasesPo(phases: readonly BarPhaseDto[]): BarPhasePo[] {
  *
  *  Example: `await tokens.update(tokenId, { …, forms: toTokenFormInputsPo(command.forms) })` */
 export function toTokenFormInputsPo(forms: readonly TokenFormDto[]): TokenFormInputPo[] {
-  return forms.map(({ id, name, imageAssetId, width, height, frame, phases }) => ({
+  return forms.map(({ id, name, imageAssetId, width, height, frame, framing, phases }) => ({
     id,
     name,
     imageAssetId,
     width,
     height,
     frame,
+    ...framingColumnsOf(framing),
     phases: toBarPhasesPo(phases),
   }));
 }

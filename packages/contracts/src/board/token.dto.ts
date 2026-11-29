@@ -11,6 +11,7 @@ import { tokenAuraDto } from './token-aura.dto';
 import { barPhasesDto } from './token-bar-phase.dto';
 import { tokenFormsDto } from './token-form.dto';
 import { tokenFrameDto } from './token-frame.dto';
+import { tokenFramingDto } from './token-framing.dto';
 import { patrolPausesShape, tokenPatrolDto } from './token-patrol.dto';
 
 export {
@@ -74,6 +75,8 @@ export type BarDisplayDto = z.infer<typeof barDisplayDto>;
 const tokenAppearanceShape = {
   imageAssetId: z.uuid().nullable(),
   frame: tokenFrameDto,
+  /** The part of the image the round frame shows (`null` = centered); the square ignores it. */
+  framing: tokenFramingDto.nullable(),
   flipX: z.boolean(),
   flipY: z.boolean(),
   defeated: z.boolean(),
@@ -215,6 +218,7 @@ export const createTokenCommandDto = z.strictObject({
   layer: tokenLayerDto.default('tokens'),
   imageAssetId: tokenAppearanceShape.imageAssetId.default(null),
   frame: tokenFrameDto.default('square'),
+  framing: tokenAppearanceShape.framing.default(null),
   flipX: z.boolean().default(false),
   flipY: z.boolean().default(false),
   facing: facingDto.default(0),
@@ -238,6 +242,7 @@ export const updateTokenCommandDto = z.strictObject({
   ...tokenFieldsShape,
   imageAssetId: tokenAppearanceShape.imageAssetId.optional(),
   frame: tokenFrameDto.optional(),
+  framing: tokenAppearanceShape.framing.optional(),
   flipX: z.boolean().optional(),
   flipY: z.boolean().optional(),
   sightAngle: coneAngleDto('sight').optional(),

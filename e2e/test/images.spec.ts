@@ -97,6 +97,12 @@ test('background, token image and facing reach three browsers, survive an F5 and
   const biaMenu = bia.getByRole('menu', { name: 'Ações de Lyra' });
   await biaMenu.getByRole('menuitemcheckbox', { name: 'Borda redonda' }).click();
   await expect(biaMenu).toBeHidden();
+  // One token with an image asks for the framing first; applying it untouched keeps it centered.
+  const framing = bia.getByRole('dialog', { name: 'Enquadrar na borda redonda' });
+  const applyRound = framing.getByRole('button', { name: 'Aplicar borda redonda' });
+  await expect(applyRound).toBeEnabled();
+  await applyRound.click();
+  await expect(framing).toBeHidden();
   await rightClickLyra(caio, scene);
   await caio.waitForTimeout(500);
   await expect(caio.getByRole('menu', { name: 'Ações de Lyra' })).toHaveCount(0);

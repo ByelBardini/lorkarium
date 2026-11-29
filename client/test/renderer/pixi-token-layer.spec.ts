@@ -9,7 +9,13 @@ import { PerfProbeFake } from '../support/perf-probe-fake';
 import { TokenTexturesFake } from '../support/token-textures-fake';
 import { goblinView } from '../support/token-view-fixtures';
 
-const ART_X = { url: '/api/assets/x', frame: 'square', flipX: false, flipY: false } as const;
+const ART_X = {
+  url: '/api/assets/x',
+  frame: 'square',
+  framing: null,
+  flipX: false,
+  flipY: false,
+} as const;
 const BLINDED_X = {
   icon: 'eye-off',
   tone: 'harm',

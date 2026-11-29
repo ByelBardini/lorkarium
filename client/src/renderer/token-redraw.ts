@@ -1,3 +1,4 @@
+import { sameFraming } from '@/lib/token-framing';
 import { auraKeyOf } from './aura-view';
 import type { TokenArtView, TokenBarView, TokenView } from './token-view';
 
@@ -58,6 +59,7 @@ function sameArt(before: TokenArtView | null, after: TokenArtView | null): boole
   return (
     before.url === after.url &&
     before.frame === after.frame &&
+    sameFraming(before.framing, after.framing) &&
     before.flipX === after.flipX &&
     before.flipY === after.flipY
   );

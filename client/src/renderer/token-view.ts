@@ -7,6 +7,7 @@ import type {
   ConditionToneDto,
   TokenDto,
   TokenFrameDto,
+  TokenFramingDto,
   TokenLayerDto,
   TokenSideDto,
 } from '@lorkarium/contracts';
@@ -16,6 +17,7 @@ import { levelOf, type BoardSight } from '@/lib/board-sight';
 import type { PatrolPoses } from '@/lib/patrol-poses';
 import { tokenLooksOf } from '@/lib/condition-order';
 import { shownStacksOf } from '@/lib/condition-stacks';
+import { shownFramingOf } from '@/lib/token-framing';
 import { assetUrlOf } from '@/services/assets-api';
 import { auraViewOf, type AuraView } from './aura-view';
 
@@ -23,6 +25,8 @@ import { auraViewOf, type AuraView } from './aura-view';
 export type TokenArtView = Readonly<{
   url: string;
   frame: TokenFrameDto;
+  /** Used by the round frame only; `null` while a bar phase image shows (another image). */
+  framing: TokenFramingDto | null;
   flipX: boolean;
   flipY: boolean;
 }>;
@@ -195,7 +199,7 @@ function artOf(token: TokenDto): TokenArtView | null {
   const image = shownTokenImageOf(token);
   if (image === null) return null;
   const { frame, flipX, flipY } = token;
-  return { url: assetUrlOf(image), frame, flipX, flipY };
+  return { url: assetUrlOf(image), frame, framing: shownFramingOf(token), flipX, flipY };
 }
 
 // Bottom first: what is drawn later covers it. `toSorted` keeps the list order inside a layer.

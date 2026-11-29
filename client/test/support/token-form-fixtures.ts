@@ -21,6 +21,7 @@ export const LYRA_FORMS: readonly TokenFormDto[] = [
     width: 1,
     height: 1,
     frame: 'square',
+    framing: null,
     phases: [],
   },
   {
@@ -30,6 +31,7 @@ export const LYRA_FORMS: readonly TokenFormDto[] = [
     width: 2,
     height: 2,
     frame: 'round',
+    framing: null,
     phases: [],
   },
   {
@@ -39,6 +41,7 @@ export const LYRA_FORMS: readonly TokenFormDto[] = [
     width: 0.5,
     height: 0.5,
     frame: 'square',
+    framing: null,
     phases: [],
   },
 ];
@@ -63,6 +66,7 @@ export function formChangedAt(
     activeFormId: WOLF_FORM_ID,
     imageAssetId: WOLF_IMAGE_ID,
     frame: 'round',
+    framing: null,
     box: { col: 3, row: 4, width: 2, height: 2 },
     ...overrides,
   };
@@ -79,6 +83,7 @@ export function formSwitchedAt(version: number, tokenId: string): BoardEvent {
     activeFormId: WOLF_FORM_ID,
     imageAssetId: WOLF_IMAGE_ID,
     frame: 'round',
+    framing: null,
   };
   return { type: 'tokenFormChanged', payload };
 }

@@ -23,6 +23,7 @@ function zombie(overrides: Partial<TokenDto> = {}): TokenDto {
         width: 2,
         height: 2,
         frame: 'round',
+        framing: null,
         phases: [],
       },
       {
@@ -32,6 +33,7 @@ function zombie(overrides: Partial<TokenDto> = {}): TokenDto {
         width: 3,
         height: 3,
         frame: 'square',
+        framing: null,
         phases: [],
       },
     ],

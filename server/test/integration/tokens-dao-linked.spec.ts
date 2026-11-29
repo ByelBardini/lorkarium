@@ -78,9 +78,10 @@ describe('TokensDao: a token linked to a character, on Postgres', () => {
     const characterId = await characterAt(vharnId, 'Lyra Vento');
     const lyraId = await lyraWearing(characterId);
     const size = { imageAssetId: null, width: 1, height: 1, frame: 'square' as const, phases: [] };
+    const centered = { framingX: null, framingY: null, framingZoom: null };
     const sent = [
-      { ...size, id: crypto.randomUUID(), name: 'Elfa' },
-      { ...size, id: crypto.randomUUID(), name: 'Lobo' },
+      { ...size, ...centered, id: crypto.randomUUID(), name: 'Elfa' },
+      { ...size, ...centered, id: crypto.randomUUID(), name: 'Lobo' },
     ];
     await runInTransaction(connection.db, (tx) =>
       new CharactersDao(tx).replaceForms(characterId, sent),

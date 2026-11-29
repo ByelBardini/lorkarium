@@ -31,6 +31,7 @@ import type { NewTokenPo } from './tokens.po';
 import { TokenNotFoundError } from './tokens.error';
 import { toTokenAuraPo } from './token-aura.mapper';
 import { pastedFormsOf, toBarPhasesPo } from './token-form.mapper';
+import { framingColumnsOf } from './token-framing.mapper';
 import type { TokenAuthorshipBo } from './token-authorship.bo';
 import {
   toBarInputsPo,
@@ -177,6 +178,7 @@ function newTokenLookOf(token: NewTokenInput): Partial<NewTokenPo> {
     ...toTokenSightPo(token.sight),
     ...toTokenLightPo(token.light),
     ...toTokenAuraPo(token.aura),
+    ...framingColumnsOf(token.framing),
   };
 }
 

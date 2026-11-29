@@ -14,7 +14,14 @@ import { describe, expect, it } from 'vitest';
 import { PixiTokenArt } from '@/renderer/pixi-token-art';
 
 const TOKEN_64 = { width: 64, height: 64 };
-const ROUND = { url: '/api/assets/a', frame: 'round', flipX: false, flipY: false } as const;
+const ROUND = {
+  url: '/api/assets/a',
+  frame: 'round',
+  framing: null,
+  flipX: false,
+  flipY: false,
+} as const;
+const FRAMED = { ...ROUND, framing: { x: 0.3, y: 0.25, zoom: 2 } };
 const SQUARE = { ...ROUND, frame: 'square' } as const;
 
 function portrait(): Texture {
@@ -152,5 +159,45 @@ describe('PixiTokenArt crops the round frame without a mask', () => {
     art.draw(ROUND, null, TOKEN_64, 0);
 
     expect(art.container.visible).toBe(false);
+  });
+});
+
+describe('PixiTokenArt draws the round frame by its framing', () => {
+  it.each([
+    ['upright', FRAMED],
+    ['flipped on x', { ...FRAMED, flipX: true }],
+  ])(
+    'framed on (0.3, 0.25) and %s, that point of the image is at the ellipse center',
+    (_, view) => {
+      const art = new PixiTokenArt();
+      const texture = portrait();
+
+      art.draw(view, texture, TOKEN_64, 0);
+
+      const uvs = roundFillUvs(art, texture);
+      expect(uvs.center.x).toBeCloseTo(0.3, 5);
+      expect(uvs.center.y).toBeCloseTo(0.25, 5);
+    },
+  );
+
+  it('a framed round image scales by its zoom and still leaves no mask in its graph', () => {
+    const art = new PixiTokenArt();
+    const texture = portrait();
+
+    art.draw(FRAMED, texture, TOKEN_64, 0);
+
+    const [fill] = textureFillsOf(art.container).filter((f) => f.style.texture === texture);
+    expect(fill?.style.matrix?.a).toBeCloseTo(0.32, 5);
+    expect(masksUnder(art.container)).toBe(0);
+  });
+
+  it('a square image ignores the framing: the sprite fits whole, centered', () => {
+    const art = new PixiTokenArt();
+
+    art.draw({ ...FRAMED, frame: 'square' }, portrait(), TOKEN_64, 0);
+
+    const sprite = art.container.children.find((child) => child instanceof Sprite);
+    expect(sprite?.position).toMatchObject({ x: 0, y: 0 });
+    expect(sprite?.scale.x).toBeCloseTo(42.6667 / 400, 4);
   });
 });

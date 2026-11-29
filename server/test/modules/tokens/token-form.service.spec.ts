@@ -62,9 +62,36 @@ describe('TokenFormService.setForm', () => {
         activeFormId: LYRA_WOLF_FORM_ID,
         imageAssetId: WOLF_IMAGE_ID,
         frame: 'round',
+        framing: null,
         box: { col: 3, row: 4, width: 2, height: 2 },
       },
     ]);
+  });
+
+  it('a wolf framed on its muzzle hands the framing to Lyra and token:formChanged carries it', async () => {
+    const muzzle = { framingX: '0.6000', framingY: '0.3500', framingZoom: '2.50' };
+    const forms = lyraForms().map((form) =>
+      form.id === LYRA_WOLF_FORM_ID ? { ...form, ...muzzle } : form,
+    );
+    withLyra((row) => ({ ...row, forms }));
+
+    await service.setForm(BIA_ID, VHARN_ID, TO_WOLF);
+
+    expect(lyra()).toMatchObject(muzzle);
+    expect(table.publisher.tokenFormChanges[0]?.framing).toEqual({ x: 0.6, y: 0.35, zoom: 2.5 });
+  });
+
+  it('back to a form without a framing, Lyra is recentered', async () => {
+    const framed = { framingX: '0.6000', framingY: '0.3500', framingZoom: '2.50' };
+    withLyra((row) => ({
+      ...row,
+      token: { ...row.token, activeFormId: LYRA_WOLF_FORM_ID, ...framed },
+    }));
+
+    await service.setForm(BIA_ID, VHARN_ID, { tokenId: LYRA_ID, formId: lyraForms()[0]?.id ?? '' });
+
+    expect(lyra()).toMatchObject({ framingX: null, framingY: null, framingZoom: null });
+    expect(table.publisher.tokenFormChanges[0]?.framing).toBeNull();
   });
 
   it('near the corner of the 20×12 scene the wolf steps back to fit', async () => {

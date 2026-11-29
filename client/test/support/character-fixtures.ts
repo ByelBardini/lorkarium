@@ -40,6 +40,7 @@ export function lyraCharacter(overrides: Partial<CharacterDto> = {}): CharacterD
     side: 'ally',
     imageAssetId: null,
     frame: 'square',
+    framing: null,
     defeated: false,
     aura: null,
     width: 1,

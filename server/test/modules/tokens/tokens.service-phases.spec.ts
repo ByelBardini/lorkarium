@@ -133,7 +133,7 @@ describe('token:create and token:update with the bar phases', () => {
   it('a new token is born with its phases and its phase image', async () => {
     const kael: CreateToken = {
       ...{ name: 'Kael', initials: 'KA', side: 'enemy', width: 1, height: 1, col: 4, row: 4 },
-      ...{ layer: 'tokens', controllerIds: [], imageAssetId: null, frame: 'square' },
+      ...{ layer: 'tokens', controllerIds: [], imageAssetId: null, frame: 'square', framing: null },
       ...{ flipX: false, flipY: false, facing: 0, sightAngle: 360, aura: null },
       bars: [{ ...BAR, current: 10 }],
       barPhases: phases([50, HURT_ID], [20, RAGE_ID]),
