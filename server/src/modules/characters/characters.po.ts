@@ -25,6 +25,8 @@ import {
   barColorSql,
   barColumns,
   boxSizeColumns,
+  framingCheckSql,
+  framingColumns,
   halfCellSizeSql,
   tokenFrame,
   tokenSide,
@@ -47,6 +49,7 @@ export const characters = pgTable(
     side: tokenSide('side').notNull(),
     imageAssetId: uuid('image_asset_id').references(() => assets.id, { onDelete: 'set null' }),
     frame: tokenFrame('frame').notNull().default('square'),
+    ...framingColumns(),
     defeated: boolean('defeated').notNull().default(false),
     ...auraColumns(),
     // The size a new linked token takes ("Adicionar jogadores"); each token keeps its own.
@@ -83,6 +86,7 @@ export const characters = pgTable(
     check('characters_aura_fields', auraFieldsSql(table)),
     check('characters_aura_color_value', auraColorSql(table)),
     check('characters_size_half_cells', halfCellSizeSql(table.width, table.height)),
+    check('characters_framing', framingCheckSql(table)),
   ],
 );
 
@@ -145,6 +149,9 @@ export type CharacterLookChangesPo = Partial<
     | 'side'
     | 'imageAssetId'
     | 'frame'
+    | 'framingX'
+    | 'framingY'
+    | 'framingZoom'
     | 'defeated'
     | 'auraKind'
     | 'auraRadius'

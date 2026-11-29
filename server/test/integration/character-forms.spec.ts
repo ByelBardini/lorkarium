@@ -16,7 +16,7 @@ beforeEach(async () => {
 
 function formOf(name: string, size: number): TokenFormDto {
   const frame = size > 1 ? ('round' as const) : ('square' as const);
-  const look = { imageAssetId: null, width: size, height: size, frame };
+  const look = { imageAssetId: null, width: size, height: size, frame, framing: null };
   return { id: crypto.randomUUID(), name, ...look, phases: [] };
 }
 

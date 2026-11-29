@@ -54,6 +54,57 @@ describe('toSavedTokenWrite', () => {
   });
 });
 
+describe('a saved token with a framing', () => {
+  const face = { x: 0.5, y: 0.23, zoom: 2.2 };
+  const snout = { x: 0.4, y: 0.6, zoom: 1.5 };
+  const framedBody = () =>
+    zombieBody({
+      frame: 'round',
+      framing: face,
+      forms: [
+        {
+          name: 'Podre',
+          imageAssetId: FORM_IMAGE,
+          width: 2,
+          height: 2,
+          frame: 'round',
+          framing: snout,
+        },
+      ],
+    });
+
+  function readBack(body: ReturnType<typeof zombieBody>) {
+    const { columns, forms } = toSavedTokenWrite(body);
+    const row = savedTokenRowPo(columns);
+    const saved = forms.map((form, position) => ({ ...form, savedTokenId: ZOMBIE_ID, position }));
+    return toSavedTokenDto({ ...row, forms: saved }, false).token;
+  }
+
+  it('the token framing stays in the json and each form framing goes to its three columns', () => {
+    const { columns, forms } = toSavedTokenWrite(framedBody());
+
+    expect(columns.body['framing']).toEqual(face);
+    expect(forms[0]).toMatchObject({ framingX: '0.4000', framingY: '0.6000', framingZoom: '1.50' });
+  });
+
+  it('saved and read back, the token and its form keep the same framing', () => {
+    const token = readBack(framedBody());
+
+    expect(token.framing).toEqual(face);
+    expect(token.forms.map(({ framing }) => framing)).toEqual([snout]);
+  });
+
+  it('a json saved before the framing existed reads as centered', () => {
+    const { columns } = toSavedTokenWrite(zombieBody({ forms: [], activeForm: null }));
+    const older = Object.fromEntries(
+      Object.entries(columns.body).filter(([key]) => key !== 'framing'),
+    );
+    const row = savedTokenRowPo({ ...columns, body: older });
+
+    expect(toSavedTokenDto(row, false).token.framing).toBeNull();
+  });
+});
+
 describe('toNewSavedTokenRows', () => {
   it('the row carries the owner, the entry name and no folder when none came', () => {
     const owner = { campaignId: VHARN_ID, userId: BIA_ID };

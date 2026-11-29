@@ -30,6 +30,7 @@ import type { CampaignTokenRightsPo } from '../campaigns/campaigns.dao';
 import type { TokenAudience } from './token-access.bo';
 import { TokenAuthorshipBo, type AuthoredToken, type EditedToken } from './token-authorship.bo';
 import { toTokenAuraDto, toTokenAuraPo } from './token-aura.mapper';
+import { framingColumnsOf, framingDtoOf } from './token-framing.mapper';
 import {
   toBarPhaseDto,
   toBarPhasesPo,
@@ -42,6 +43,7 @@ import type { TokenRow, TokenUpdatePo } from './tokens.dao';
 import type {
   TokenBarInputPo,
   TokenBarPo,
+  TokenFramingPo,
   TokenLightPo,
   TokenLookPo,
   TokenPo,
@@ -73,6 +75,7 @@ export function toTokenDto(
     controllerIds: [...row.controllerIds],
     imageAssetId,
     frame,
+    framing: framingDtoOf(row.token),
     flipX,
     flipY,
     facing,
@@ -166,7 +169,8 @@ type UpdatedFields = Pick<
   | 'magicSight'
   | 'forms'
   | 'barPhases'
-  | keyof TokenLookPo
+  | 'framing'
+  | Exclude<keyof TokenLookPo, keyof TokenFramingPo>
 >;
 
 /** `token:update` fields → what to save, with the controllers already checked by the rule; a look
@@ -186,6 +190,7 @@ export function toTokenUpdatePo(
       width,
       height,
       ...definedLookOf(command),
+      ...(command.framing === undefined ? {} : framingColumnsOf(command.framing)),
       ...(command.sight === undefined ? {} : toTokenSightPo(command.sight)),
       ...(command.sightAngle === undefined ? {} : { sightAngle: command.sightAngle }),
       ...(command.light === undefined ? {} : toTokenLightPo(command.light)),

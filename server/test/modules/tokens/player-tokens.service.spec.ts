@@ -33,6 +33,7 @@ const KAEL: CreateToken = {
   controllerIds: [CAIO_ID],
   imageAssetId: null,
   frame: 'square',
+  framing: null,
   flipX: false,
   flipY: false,
   facing: 0,

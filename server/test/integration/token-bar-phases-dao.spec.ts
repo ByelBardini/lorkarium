@@ -59,7 +59,8 @@ describe('the bar phases on Postgres', () => {
 
   function wolfForm(phases: TokenFormInputPo['phases'] = []): TokenFormInputPo {
     const look = { imageAssetId: null, width: 1, height: 1, frame: 'round' as const };
-    return { id: crypto.randomUUID(), name: 'Lobo', ...look, phases };
+    const framing = { framingX: null, framingY: null, framingZoom: null };
+    return { id: crypto.randomUUID(), name: 'Lobo', ...look, ...framing, phases };
   }
 
   function phasesOf(...pairs: (readonly [number, string | null])[]): TokenFormInputPo['phases'] {

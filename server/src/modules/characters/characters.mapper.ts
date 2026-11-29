@@ -9,6 +9,7 @@ import type { CampaignAccessBo } from '../campaigns/campaign-access.bo';
 import { toActiveConditionDto } from '../conditions/conditions.mapper';
 import { toTokenAuraDto } from '../tokens/token-aura.mapper';
 import { toBarPhaseDto, toTokenFormsDto } from '../tokens/token-form.mapper';
+import { framingDtoOf } from '../tokens/token-framing.mapper';
 import { tokenPhaseImageOf } from '../tokens/token-phase-images';
 import { toTokenBarDto } from '../tokens/tokens.mapper';
 import {
@@ -49,6 +50,7 @@ export function toCharacterDto(row: CharacterRow, audience: CharacterAudience): 
   );
   return {
     ...identityOf(row),
+    framing: framingDtoOf(character),
     aura: toTokenAuraDto(character),
     width: character.width,
     height: character.height,

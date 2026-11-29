@@ -68,6 +68,7 @@ describe('a token that blocks sight in a transaction', () => {
     barPhases: [],
     imageAssetId: null,
     frame: 'square',
+    framing: null,
     flipX: false,
     flipY: false,
     facing: 0,
@@ -81,6 +82,24 @@ describe('a token that blocks sight in a transaction', () => {
     const row = newTokenRowOf(VHARN_SCENE_ID, rules, { ...STATUE, blocksSight: true }, 'ana');
 
     expect(row.token.blocksSight).toBe(true);
+  });
+
+  it('a pasted round token keeps its framing in the three columns', () => {
+    const framed = { ...STATUE, frame: 'round', framing: { x: 0.5, y: 0.23, zoom: 2.2 } } as const;
+
+    const row = newTokenRowOf(VHARN_SCENE_ID, rules, framed, 'ana');
+
+    expect(row.token).toMatchObject({
+      framingX: '0.5000',
+      framingY: '0.2300',
+      framingZoom: '2.20',
+    });
+  });
+
+  it('a new token without a framing is saved centered (the three columns null)', () => {
+    const row = newTokenRowOf(VHARN_SCENE_ID, rules, STATUE, 'ana');
+
+    expect(row.token).toMatchObject({ framingX: null, framingY: null, framingZoom: null });
   });
 
   it('a new row without the field does not block', () => {

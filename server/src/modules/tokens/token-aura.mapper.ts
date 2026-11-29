@@ -1,6 +1,7 @@
 import type { TokenAuraDto, TokenStyleDto } from '@lorkarium/contracts';
 import { auraOpacity, auraRadius } from '@lorkarium/game-core';
 import { cellsNumeric } from '../../database/cells-numeric';
+import { framingColumnsOf } from './token-framing.mapper';
 import type { TokenAuraPo, TokenPo, TokenStylePo } from './tokens.po';
 
 /** The seven aura columns of a token without an aura: written whole to take one away. */
@@ -50,13 +51,15 @@ export function toTokenAuraDto(token: Pick<TokenPo, 'id'> & TokenAuraPo): TokenA
   };
 }
 
-/** A restyle as sent → what the DAO writes: the look as it is and the aura as its seven columns
- *  (left out when the style does not touch it).
+/** A restyle as sent → what the DAO writes: the look as it is, the aura as its seven columns
+ *  and the framing as its three (each left out when the style does not touch it).
  *
  *  Example: `toTokenStylePo({ aura: null, flipX: true }) // { flipX: true, auraKind: null, … }` */
 export function toTokenStylePo(style: TokenStyleDto): Partial<TokenStylePo> {
-  const { aura, ...look } = style;
-  return aura === undefined ? look : { ...look, ...toTokenAuraPo(aura) };
+  const { aura, framing, ...look } = style;
+  const auraColumns = aura === undefined ? {} : toTokenAuraPo(aura);
+  const framingColumns = framing === undefined ? {} : framingColumnsOf(framing);
+  return { ...look, ...auraColumns, ...framingColumns };
 }
 
 /** The assets a look puts on a token: its image, the image of its aura and those of its forms,

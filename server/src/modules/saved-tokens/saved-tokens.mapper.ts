@@ -5,6 +5,7 @@ import {
   type SavedTokenDto,
   type TokenAuraDto,
 } from '@lorkarium/contracts';
+import { framingColumnsOf, framingDtoOf } from '../tokens/token-framing.mapper';
 import type { SavedTokenOwner } from './saved-tokens.dao';
 import type {
   NewSavedTokenPo,
@@ -24,7 +25,8 @@ export type SavedTokenWrite = Readonly<{
   forms: SavedTokenFormInputPo[];
 }>;
 
-/** Splits a body into its columns: the images and the forms leave the json.
+/** Splits a body into its columns: the images and the forms leave the json (each form's framing
+ *  as its three columns; the token's own framing stays in the json, as it was sent).
  *
  *  Example: `toSavedTokenWrite(body).columns.imageAssetId // the portrait` */
 export function toSavedTokenWrite(token: SavedTokenBodyDto): SavedTokenWrite {
@@ -35,7 +37,7 @@ export function toSavedTokenWrite(token: SavedTokenBodyDto): SavedTokenWrite {
     activeForm,
     body: { ...rest, aura: aura === null ? null : savedAuraOf(aura) },
   };
-  return { columns, forms: forms.map((form) => ({ ...form })) };
+  return { columns, forms: forms.map(savedFormOf) };
 }
 
 /** The new row and forms of a save by `owner`.
@@ -79,15 +81,19 @@ function toSavedTokenBody(savedToken: SavedTokenPo, forms: SavedTokenFormPo[]): 
     ...savedToken.body,
     imageAssetId: savedToken.imageAssetId,
     aura: auraOf(savedToken.body['aura'], savedToken.auraImageAssetId),
-    forms: forms.map(({ name, imageAssetId, width, height, frame }) => ({
-      name,
-      imageAssetId,
-      width,
-      height,
-      frame,
+    forms: forms.map(({ name, imageAssetId, width, height, frame, ...framing }) => ({
+      ...{ name, imageAssetId, width, height, frame },
+      framing: framingDtoOf(framing),
     })),
     activeForm: savedToken.activeForm,
   });
+}
+
+function savedFormOf({
+  framing,
+  ...form
+}: SavedTokenBodyDto['forms'][number]): SavedTokenFormInputPo {
+  return { ...form, ...framingColumnsOf(framing) };
 }
 
 function savedAuraOf(aura: TokenAuraDto): SavedTokenBodyPo {

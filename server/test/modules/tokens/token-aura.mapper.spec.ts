@@ -163,6 +163,23 @@ describe('toTokenStylePo', () => {
   it('a style without aura writes no aura column', () => {
     expect(toTokenStylePo({ defeated: true })).toEqual({ defeated: true });
   });
+
+  it('a style with a framing becomes its three columns, without the framing key', () => {
+    expect(toTokenStylePo({ frame: 'round', framing: { x: 0.5, y: 0.23, zoom: 2.2 } })).toEqual({
+      frame: 'round',
+      framingX: '0.5000',
+      framingY: '0.2300',
+      framingZoom: '2.20',
+    });
+  });
+
+  it('a style with framing null clears the three columns', () => {
+    expect(toTokenStylePo({ framing: null })).toEqual({
+      framingX: null,
+      framingY: null,
+      framingZoom: null,
+    });
+  });
 });
 
 describe('lookAssetIdsOf', () => {

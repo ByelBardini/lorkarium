@@ -61,8 +61,8 @@ async function accepted(client: RealtimeClient, event: string, payload: object):
 // The forms as the server saved them (their ids are the server's), in position order.
 async function storedFormsOf(ana: RealtimeClient, tokenId: string): Promise<TokenFormDto[]> {
   const token = (await synced(ana, live.vharn)).tokens.find(({ id }) => id === tokenId);
-  return (token?.forms ?? []).map(({ id, name, imageAssetId, width, height, frame }) => ({
-    ...{ id, name, imageAssetId, width, height, frame, phases: [] },
+  return (token?.forms ?? []).map(({ id, name, imageAssetId, width, height, frame, framing }) => ({
+    ...{ id, name, imageAssetId, width, height, frame, framing, phases: [] },
   }));
 }
 

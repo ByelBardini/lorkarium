@@ -105,7 +105,7 @@ function stressTokenOf(index: number, playerId: string): NewTokenDto {
     side: sideOf(index),
     ...{ width: side, height: side, col: origin.x + slot.col, row: origin.y + slot.row },
     layer: layerOf(index),
-    ...{ imageAssetId: null, frame: 'square', flipX: false, flipY: false },
+    ...{ imageAssetId: null, frame: 'square', framing: null, flipX: false, flipY: false },
     ...{ facing: (index * 30) % 360, sightAngle: 360 },
     hidden: false,
     barPhases: [],

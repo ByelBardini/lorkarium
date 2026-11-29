@@ -33,6 +33,7 @@ function formOf(name: string, size: number, imageAssetId: string | null = null):
     width: size,
     height: size,
     frame,
+    framing: null,
     phases: [],
   };
 }

@@ -13,6 +13,7 @@ import type { BoardPublisherPort, GridEvent } from '../scenes/board-publisher.po
 import { gridEventBase } from '../scenes/locked-scene';
 import type { CharacterPublisherPort } from '../characters/character-publisher.port';
 import type { CharacterRow } from '../characters/characters.dao';
+import type { CharacterLookChangesPo } from '../characters/characters.po';
 import {
   inLockedGridWithCharacters,
   type CharactersAndGridChange,
@@ -33,7 +34,8 @@ import { phaseImageChangesOf, publishPhaseImages, showing } from './token-phase-
 import { pausedIfOf, withPatrolPauses } from './token-patrol-pause';
 import { publishVeiledLights, veiledWriteOf, type VeiledWrite } from './token-veil';
 import type { TokenRow } from './tokens.dao';
-import type { TokenFormPo } from './tokens.po';
+import { framingDtoOf } from './token-framing.mapper';
+import type { TokenFormPo, TokenStylePo } from './tokens.po';
 
 export type SetTokenForm = Omit<SetTokenFormCommandDto, 'actionId' | 'campaignId'>;
 
@@ -99,8 +101,7 @@ export class TokenFormService {
     const character = await linkedCharacterIn(locked, row);
     const veiled = await writeForm(daos, { row, form, box });
     const ids = character ? [character.character.id] : [];
-    const look = { imageAssetId: form.imageAssetId, frame: form.frame };
-    const shared = await restyleCharacters(daos, scene.campaignId, ids, look);
+    const shared = await restyleCharacters(daos, scene.campaignId, ids, imageColumnsOf(form));
     const phaseImages = phaseImageChangesOf([row], [showing(row, form.id)]);
     const value = { row, form, box, shared, veiled, patrolPauses, phaseImages };
     return { value, grid: true, characters: shared.length > 0 };
@@ -124,13 +125,24 @@ export class TokenFormService {
   }
 }
 
-// What the holder takes from the form: its image, its frame and the form itself.
-function lookOf({
-  id,
-  imageAssetId,
-  frame,
-}: TokenFormPo): Pick<TokenFormChangedDto, 'activeFormId' | 'imageAssetId' | 'frame'> {
-  return { activeFormId: id, imageAssetId, frame };
+type FormLook = Pick<TokenFormChangedDto, 'activeFormId' | 'imageAssetId' | 'frame' | 'framing'>;
+
+// What the holder takes from the form: its image, its frame, its framing and the form itself.
+function lookOf(form: TokenFormPo): FormLook {
+  const { id, imageAssetId, frame } = form;
+  return { activeFormId: id, imageAssetId, frame, framing: framingDtoOf(form) };
+}
+
+// The same look as the token's columns: the framing as its three, copied from the form.
+function lookColumnsOf(form: TokenFormPo): Partial<TokenStylePo> {
+  return { activeFormId: form.id, ...imageColumnsOf(form) };
+}
+
+// What a linked token's character takes of the form: the image and how its round frame frames
+// it (the form shown stays the token's, per grid).
+function imageColumnsOf(form: TokenFormPo): CharacterLookChangesPo {
+  const { imageAssetId, frame, framingX, framingY, framingZoom } = form;
+  return { imageAssetId, frame, framingX, framingY, framingZoom };
 }
 
 // The box, the image and the form on the token of the grid. The resize goes first: it clears the
@@ -140,7 +152,7 @@ async function writeForm(
   { row, form, box }: Pick<Switched, 'row' | 'form' | 'box'>,
 ): Promise<VeiledWrite> {
   await daos.tokens.resizeMany(row.token.sceneId, [{ tokenId: row.token.id, ...box }]);
-  const look = lookOf(form);
+  const look = lookColumnsOf(form);
   await daos.tokens.restyle([row.token.id], look);
   const switchedRow = { ...row, token: { ...row.token, ...box, ...look } };
   return veiledWriteOf(daos, row.token.sceneId, [switchedRow]);

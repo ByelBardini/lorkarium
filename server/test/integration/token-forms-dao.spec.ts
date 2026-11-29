@@ -26,6 +26,9 @@ function form(name: string, size = 1, imageAssetId: string | null = null): Token
     width: size,
     height: size,
     frame,
+    framingX: null,
+    framingY: null,
+    framingZoom: null,
     phases: [],
   };
 }

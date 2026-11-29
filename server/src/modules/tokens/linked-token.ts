@@ -15,16 +15,19 @@ import type {
   TokenBarPo,
   TokenFieldsPo,
   TokenFormInputPo,
+  TokenFramingPo,
   TokenPo,
 } from './tokens.po';
 
 /** What a token linked to a character shows of it, besides the bars, the controllers and the
  *  forms: the place, size, layer, facing, flips, sight, light and the form shown stay its own. The
- *  aura is the character's too (the paladin's aura goes with him to every grid). */
+ *  aura is the character's too (the paladin's aura goes with him to every grid), and so is the
+ *  framing of the round frame (it frames the character's image). */
 export type TokenIdentityPo = Pick<
   TokenPo,
   'name' | 'initials' | 'side' | 'imageAssetId' | 'frame' | 'defeated'
 > &
+  TokenFramingPo &
   TokenAuraPo;
 
 /** The identity of a token or a character, as a character lends it (and an unlinked token keeps
@@ -33,7 +36,8 @@ export type TokenIdentityPo = Pick<
  *  Example: `identityOf(lyra.character) // { name: 'Lyra', initials: 'LY', … }` */
 export function identityOf(token: TokenIdentityPo): TokenIdentityPo {
   const { name, initials, side, imageAssetId, frame, defeated } = token;
-  return { name, initials, side, imageAssetId, frame, defeated, ...auraColumnsOf(token) };
+  const look = { name, initials, side, imageAssetId, frame, defeated };
+  return { ...look, ...framingColumnsOfRow(token), ...auraColumnsOf(token) };
 }
 
 /** A token as every reader sees it: linked, it wears its character's identity, bars, controllers
@@ -106,20 +110,21 @@ export async function charactersIn(
 type SharedStyle = Readonly<{
   imageAssetId?: unknown;
   frame?: unknown;
+  framing?: unknown;
   defeated?: unknown;
   aura?: unknown;
 }>;
 
-/** The part of a style a linked token takes from its character (image, frame, defeat mark,
- *  aura) and the part that stays its own in the grid (flips, light switch). Works on the style as
+/** The part of a style a linked token takes from its character (image, frame, framing, defeat
+ *  mark, aura) and the part that stays its own in the grid (flips, light switch). Works on the style as
  *  sent, so each part is also the style its event carries.
  *
  *  Example: `splitStyle({ defeated: true, flipX: true }) // { shared: { defeated: true }, own: { flipX: true } }` */
 export function splitStyle<S extends SharedStyle>(
   style: S,
 ): Readonly<{ shared: Partial<S>; own: Partial<S> }> {
-  const { imageAssetId, frame, defeated, aura, ...own } = style;
-  const shared = definedOf({ imageAssetId, frame, defeated, aura }) as Partial<S>;
+  const { imageAssetId, frame, framing, defeated, aura, ...own } = style;
+  const shared = definedOf({ imageAssetId, frame, framing, defeated, aura }) as Partial<S>;
   return { shared, own: definedOf(own) as Partial<S> };
 }
 
@@ -146,9 +151,11 @@ export function splitUpdate(
   const { name, initials, side, imageAssetId, frame, ...rest } = update.fields;
   const { auraKind, auraRadius, auraColor, auraEffect, auraImageAssetId, auraOpacity, ...more } =
     rest;
-  const { auraImageShape, ...own } = more;
+  const { auraImageShape, framingX, framingY, framingZoom, ...own } = more;
   const aura = { auraKind, auraRadius, auraColor, auraEffect, auraImageAssetId, auraOpacity };
-  const look = definedOf({ name, initials, side, imageAssetId, frame, ...aura, auraImageShape });
+  const framing = { framingX, framingY, framingZoom };
+  const identity = { name, initials, side, imageAssetId, frame, ...framing };
+  const look = definedOf({ ...identity, ...aura, auraImageShape });
   const { bars, controllerIds } = update;
   const forms = update.forms === undefined ? {} : { forms: update.forms };
   const phases = update.barPhases === undefined ? {} : { barPhases: update.barPhases };
@@ -159,6 +166,10 @@ export function splitUpdate(
 function tokenBarOf(bar: CharacterBarPo, tokenId: string): TokenBarPo {
   const { id, position, label, current, max, temp, color, visibility, display } = bar;
   return { id, tokenId, position, label, current, max, temp, color, visibility, display };
+}
+
+function framingColumnsOfRow({ framingX, framingY, framingZoom }: TokenFramingPo): TokenFramingPo {
+  return { framingX, framingY, framingZoom };
 }
 
 function auraColumnsOf(token: TokenAuraPo): TokenAuraPo {

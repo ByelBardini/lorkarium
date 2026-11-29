@@ -85,6 +85,7 @@ import {
   type TokenWriteDaos,
 } from './token-transaction';
 import { withShownForm } from './token-form.mapper';
+import { withFramingAfter } from './token-framing.bo';
 import { lookAssetIdsOf } from './token-aura.mapper';
 import {
   pausePatrolsOf,
@@ -205,8 +206,9 @@ export class TokensService {
       const plan = await tokenPhasePlanOf(locked.daos, locked.scene, userId, [sent]);
       plan.requireChange(tokenPlanHoldOf(found), sent);
       await admitBlockersOf(locked.daos, locked.scene, rules, blockersTurnedOn(found, command));
-      const update = toTokenUpdatePo(command, rules.controllers(command.controllerIds));
-      return this.updateIn(locked, found, withShownForm(found.token, update), command);
+      const edit = withFramingAfter([found.token.imageAssetId], command);
+      const update = toTokenUpdatePo(edit, rules.controllers(command.controllerIds));
+      return this.updateIn(locked, found, withShownForm(found.token, update), edit);
     });
     const { token, shared, veiled, seers } = saved.value;
     publishSeers(this.deps.publisher, seers);

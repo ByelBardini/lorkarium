@@ -12,6 +12,7 @@ import { SavedTokensDao } from '../../src/modules/saved-tokens/saved-tokens.dao'
 import { setAccountPlan } from '../support/account-plans';
 import { newAssetPo } from '../support/assets-factories';
 import { savedTokenPo } from '../support/saved-tokens-factories';
+import { envelope, send, synced } from '../support/live-table';
 import type { SignedInUser } from '../support/sign-in';
 import type { Table } from '../support/tables';
 import { useTokenTable } from '../support/token-table';
@@ -88,7 +89,7 @@ describe('the saved tokens over HTTP', () => {
     const body = savedTokenDto.parse(response.json());
     expect(body).toMatchObject({ name: 'Zumbi', folderId: null, planLocked: false });
     expect(body.token).toMatchObject({ imageAssetId: portrait, activeForm: 0, layer: 'tokens' });
-    expect(body.token.forms).toEqual(forms);
+    expect(body.token.forms).toEqual(forms.map((form) => ({ ...form, framing: null })));
     expect(body.token.aura).toEqual(ZOMBIE.aura);
   });
 
@@ -228,6 +229,37 @@ describe('the saved tokens over HTTP', () => {
       code: 'RATE_LIMITED',
       retryAfterSeconds: expect.any(Number),
     });
+  });
+
+  it('Ana saves the Zumbi framed on its face and puts it on the map: the token and its form keep the framing', async () => {
+    const face = { x: 0.5, y: 0.23, zoom: 2.2 };
+    const snout = { x: 0.4, y: 0.6, zoom: 1.5 };
+    const portrait = await imageOf(live.vharn);
+    const form = { name: 'Podre', imageAssetId: portrait, width: 1, height: 1, frame: 'round' };
+    const framed = { ...ZOMBIE, imageAssetId: portrait, frame: 'round', framing: face };
+    const token = { ...framed, forms: [{ ...form, framing: snout }], activeForm: null };
+    await saved(live.ana, 'Zumbi', token);
+
+    const [kept] = await listOf(live.ana);
+    expect(kept?.token).toMatchObject({ frame: 'round', framing: face });
+    expect(kept?.token.forms.map(({ framing }) => framing)).toEqual([snout]);
+    const { forms, ...body } = kept?.token ?? token;
+    const cell = { col: 3, row: 3, controllerIds: [], activeForm: undefined, activeFormId: null };
+    const spawned = { ...body, ...cell };
+    const withForms = {
+      ...spawned,
+      forms: forms.map((each) => ({ ...each, id: crypto.randomUUID() })),
+    };
+    const ana = await live.atTable(live.ana, live.vharn);
+    const ack = await send(ana, 'token:createMany', {
+      ...envelope(live.vharn.id),
+      tokens: [withForms],
+    });
+
+    expect(ack).toMatchObject({ ok: true });
+    const [onMap] = (await synced(ana, live.vharn)).tokens;
+    expect(onMap).toMatchObject({ frame: 'round', framing: face });
+    expect(onMap?.forms.map(({ framing }) => framing)).toEqual([snout]);
   });
 });
 

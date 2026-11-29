@@ -39,6 +39,7 @@ const GOBLIN: NewTokenDto = {
   barPhases: [],
   imageAssetId: null,
   frame: 'square',
+  framing: null,
   flipX: false,
   flipY: false,
   facing: 0,

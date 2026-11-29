@@ -78,7 +78,7 @@ const CONTROLLER_IDS = sql<string[]>`coalesce((${sql.raw(
 
 // The same way: one json column, so the forms cost no statement of their own.
 const FORMS_OF_CHARACTER = sql<CharacterFormPo[]>`coalesce((${sql.raw(
-  `select json_agg(json_build_object('id', f.id, 'position', f.position, 'name', f.name, 'imageAssetId', f.image_asset_id, 'width', f.width, 'height', f.height, 'frame', f.frame, 'phases', ${phasesJsonSql('form_id', 'f.id')}) order by f.position) from token_forms AS f where f.character_id = "characters"."id"`,
+  `select json_agg(json_build_object('id', f.id, 'position', f.position, 'name', f.name, 'imageAssetId', f.image_asset_id, 'width', f.width, 'height', f.height, 'frame', f.frame, 'framingX', f.framing_x::text, 'framingY', f.framing_y::text, 'framingZoom', f.framing_zoom::text, 'phases', ${phasesJsonSql('form_id', 'f.id')}) order by f.position) from token_forms AS f where f.character_id = "characters"."id"`,
 )}), '[]'::json)`;
 
 // Past every position a list can hold: the kept forms step aside before taking their new places.
@@ -91,6 +91,9 @@ const FORM_COLUMNS_FROM_INSERT = {
   width: sql`excluded.width`,
   height: sql`excluded.height`,
   frame: sql`excluded.frame`,
+  framingX: sql`excluded.framing_x`,
+  framingY: sql`excluded.framing_y`,
+  framingZoom: sql`excluded.framing_zoom`,
 };
 
 /** The characters of a table. Every read filters by the campaign (§2.6); writes spanning tables

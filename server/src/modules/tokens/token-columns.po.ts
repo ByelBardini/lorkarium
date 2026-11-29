@@ -88,6 +88,31 @@ export function auraColorSql(table: AuraColumnsOf): SQL {
   return paletteOrHexSql(table.auraColor, DRAWING_PALETTE);
 }
 
+/** The three framing columns of a round frame (a token, a form, a character, a saved form): all
+ *  null = centered at zoom 1.
+ *
+ *  Example: `pgTable('token_forms', { id: uuid('id'), ...framingColumns() })` */
+export function framingColumns() {
+  return {
+    // The point of the image (fractions of its width and height) at the center of the disc, and
+    // the zoom over the cover fit (`tokenFramingDto`). The image stays intact.
+    framingX: numeric('framing_x', { precision: 5, scale: 4 }),
+    framingY: numeric('framing_y', { precision: 5, scale: 4 }),
+    framingZoom: numeric('framing_zoom', { precision: 3, scale: 2 }),
+  };
+}
+
+type FramingColumnsOf = Record<keyof ReturnType<typeof framingColumns>, AnyPgColumn>;
+
+/** All three null, or all three present with the center from 0 to 1 and the zoom from 0.84 to 3
+ *  (the contract's `TOKEN_FRAMING_ZOOM_*`). A CHECK passes on NULL, so the second branch names
+ *  each as not null.
+ *
+ *  Example: `check('tokens_framing', framingCheckSql(table))` */
+export function framingCheckSql(table: FramingColumnsOf): SQL {
+  return sql`(${table.framingX} IS NULL AND ${table.framingY} IS NULL AND ${table.framingZoom} IS NULL) OR (${table.framingX} IS NOT NULL AND ${table.framingY} IS NOT NULL AND ${table.framingZoom} IS NOT NULL AND ${table.framingX} BETWEEN 0 AND 1 AND ${table.framingY} BETWEEN 0 AND 1 AND ${table.framingZoom} BETWEEN 0.84 AND 3)`;
+}
+
 /** The columns of one bar (a token's, a character's) apart from its owner: position 0 is drawn on
  *  the token.
  *
