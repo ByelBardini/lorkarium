@@ -1,10 +1,12 @@
 import type { TokenDto } from '@lorkarium/contracts';
+import { shownTokenImageOf } from '@/lib/shown-token-image';
 import { sideRingVar } from '@/lib/token-side';
 import { cn } from '@/lib/utils';
 import { TokenFace } from './token-face';
 
 export type TokenAvatarProps = Readonly<{
-  token: Pick<TokenDto, 'initials' | 'imageAssetId' | 'frame' | 'side'>;
+  token: Pick<TokenDto, 'initials' | 'imageAssetId' | 'frame' | 'side'> &
+    Partial<Pick<TokenDto, 'phaseImageAssetId'>>;
   /** `sm` for a member under its group; `lg` for a list of portraits (the saved tokens). */
   size?: 'sm' | 'md' | 'lg';
   className?: string;
@@ -28,7 +30,7 @@ export function TokenAvatar({ token, size = 'md', className }: TokenAvatarProps)
     >
       <TokenFace
         initials={token.initials}
-        imageAssetId={token.imageAssetId}
+        imageAssetId={shownTokenImageOf(token)}
         round={token.frame === 'round'}
         className={cn('bg-muted text-foreground', AVATAR_SIZE[size])}
       />

@@ -1,3 +1,4 @@
+import type { UserPlanPo } from '../../src/modules/auth/users.po';
 import { WallsDaoFake } from './walls-fakes';
 import { TokenPatrolsDaoFake } from './token-patrols-fakes';
 import type {
@@ -90,6 +91,7 @@ export class TokensDaoFake implements Pick<
       bars,
       controllerIds: [...row.controllerIds],
       forms,
+      barPhases: [...(row.barPhases ?? [])],
       patrol: null,
     };
     this.rows.push(saved);
@@ -273,6 +275,7 @@ export class TokensDaoFake implements Pick<
       forms: update.forms
         ? savedFormsOf(tokenId, update.forms, new Set(found.forms.map(({ id }) => id)))
         : found.forms,
+      barPhases: update.barPhases ? [...update.barPhases] : found.barPhases,
       patrol: found.patrol,
     }));
   }
@@ -369,6 +372,9 @@ export class TokenTransactionRunnerFake {
     tokens.wearFrom(characters);
   }
 
+  /** The plans of the accounts that edit tokens (`free` for anyone not set). */
+  readonly accountPlans = new AccountPlansFake();
+
   readonly run: TokenTransactionRunner = async (work) => {
     this.tokens.cascadeDeletesTo(this.combat);
     const result = await work({
@@ -380,6 +386,7 @@ export class TokenTransactionRunnerFake {
       walls: this.walls,
       characters: this.characters,
       characterLinks: this.characterLinks,
+      accountPlans: this.accountPlans,
     });
     this.scenes.journal.push('commit');
     return result;
@@ -416,5 +423,20 @@ export class DragGroupsFake implements Pick<TokensDao, 'findDragGroup' | 'magicS
   async magicSeersOfScene(sceneId: string): Promise<string[]> {
     this.asked.push(`seers:${sceneId}`);
     return this.tokens.magicSeersOfScene(sceneId);
+  }
+}
+
+/** The plan of each account, as `UsersDao.findPlan` reads it; `reads` counts the calls (a
+ *  command that needs no editor plan must not read one).
+ *
+ *  Example: `runner.accountPlans.plans.set(BIA_ID, 'apoiador')` */
+export class AccountPlansFake {
+  readonly plans = new Map<string, UserPlanPo['plan']>();
+  reads = 0;
+
+  async findPlan(userId: string): Promise<UserPlanPo | undefined> {
+    this.reads += 1;
+    const plan = this.plans.get(userId) ?? 'free';
+    return { role: 'user', plan, activePaidPlan: null, lorkariumOwner: false };
   }
 }

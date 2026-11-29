@@ -42,7 +42,9 @@ import {
   tokensResizedDto,
   tokensRestyledDto,
   tokenFormChangedDto,
+  tokenPhaseImagesChangedDto,
   type TokenFormChangedDto,
+  type TokenPhaseImagesChangedDto,
   wallKindsChangedDto,
   wallsCreatedDto,
   wallsDeletedDto,
@@ -106,6 +108,9 @@ export type BoardEvent =
   | Readonly<{ type: 'tokensRestyled'; payload: TokensRestyledDto }>
   /** With `box`, the size of the form too; without, only the image, the frame and the form. */
   | Readonly<{ type: 'tokenFormChanged'; payload: TokenFormChangedDto }>
+  /** The image of the phase of the main bar, at the version of the write that moved it (it
+   *  follows that write's event, so it applies at the board's own version). */
+  | Readonly<{ type: 'tokenPhaseImagesChanged'; payload: TokenPhaseImagesChangedDto }>
   | Readonly<{ type: 'tokensCreated'; payload: TokensCreatedDto }>
   | Readonly<{ type: 'tokensDeleted'; payload: TokensDeletedDto }>
   /** The grid moved a version and nothing of it is for this viewer (it touched hidden tokens). */
@@ -169,6 +174,10 @@ export const BOARD_EVENT_SPECS: Readonly<Record<string, BoardEventSpec>> = {
   [BOARD_EVENTS.tokensResized]: specOf('tokensResized', tokensResizedDto),
   [BOARD_EVENTS.tokensRestyled]: specOf('tokensRestyled', tokensRestyledDto),
   [BOARD_EVENTS.tokenFormChanged]: specOf('tokenFormChanged', tokenFormChangedDto),
+  [BOARD_EVENTS.tokenPhaseImagesChanged]: specOf(
+    'tokenPhaseImagesChanged',
+    tokenPhaseImagesChangedDto,
+  ),
   [BOARD_EVENTS.tokensCreated]: specOf('tokensCreated', tokensCreatedDto),
   [BOARD_EVENTS.tokensDeleted]: specOf('tokensDeleted', tokensDeletedDto),
   [BOARD_EVENTS.boardAdvanced]: specOf('boardAdvanced', boardAdvancedDto),

@@ -19,6 +19,8 @@ import {
   planLimitsDto,
   savedRollLimitsOf,
   savedTokenLimitsOf,
+  barPhaseLimitsOf,
+  PERSONAL_BAR_PHASE_LIMITS,
   type PlanLimits,
 } from '../../src/plans/plan-limits';
 import {
@@ -172,6 +174,7 @@ describe('PLAN_LIMITS', () => {
       maxLights: LIGHTS_PER_SCENE_MAX,
       maxBarsPerToken: MAX_BARS_PER_TOKEN,
       maxFormsPerToken: TOKEN_FORMS_MAX,
+      maxBarPhasesPerList: 8,
       maxPatrols: TOKEN_PATROLS_RUNNING_MAX,
       maxSightBlockers: TOKEN_SIGHT_BLOCKERS_PER_SCENE_MAX,
       maxSavedRolls: SAVED_ROLLS_MAX,
@@ -443,5 +446,44 @@ describe('savedRollLimitsOf', () => {
     expect(limits).toMatchObject({ maxSavedRolls: 50, maxSavedRollFolders: 50, plan: 'lenda' });
     expect(limits.maxScenes).toBe(3);
     expect(holder).toBe('account');
+  });
+});
+
+describe('bar phases in the grid', () => {
+  it('phases per list: none on Grátis and on an Apoiador table, 4 on Narrador, 8 on Lenda and technical', () => {
+    expect(USER_PLANS.map((plan) => PLAN_LIMITS[plan].maxBarPhasesPerList)).toEqual([
+      0, 0, 4, 8, 8,
+    ]);
+  });
+
+  it('the Apoiador carries 2 phases of its own to any table', () => {
+    expect(PERSONAL_BAR_PHASE_LIMITS.apoiador.maxBarPhasesPerList).toBe(2);
+  });
+
+  it('a refusal may name the bar phases', () => {
+    expect(planLimitResourceDto.parse('tokenBarPhases')).toBe('tokenBarPhases');
+    expect(PLAN_COUNT_LIMIT_KEY.tokenBarPhases).toBe('maxBarPhasesPerList');
+  });
+});
+
+describe('barPhaseLimitsOf', () => {
+  it('an Apoiador at a Grátis table gets 2 phases from its own plan', () => {
+    const { limits, holder } = barPhaseLimitsOf(PLAN_LIMITS.free, 'apoiador');
+    expect(limits).toMatchObject({ maxBarPhasesPerList: 2, plan: 'apoiador', maxScenes: 3 });
+    expect(holder).toBe('account');
+  });
+
+  it('an Apoiador at a Lenda table keeps the 8 of the table', () => {
+    const { limits, holder } = barPhaseLimitsOf(PLAN_LIMITS.lenda, 'apoiador');
+    expect(limits).toMatchObject({ maxBarPhasesPerList: 8, plan: 'lenda' });
+    expect(holder).toBe('table');
+  });
+
+  it('a Narrador at a Narrador table ties, and the tie stays with the table', () => {
+    expect(barPhaseLimitsOf(PLAN_LIMITS.narrador, 'narrador').holder).toBe('table');
+  });
+
+  it('a Grátis member at a Grátis table gets none', () => {
+    expect(barPhaseLimitsOf(PLAN_LIMITS.free, 'free').limits.maxBarPhasesPerList).toBe(0);
   });
 });

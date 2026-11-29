@@ -280,6 +280,7 @@ function eventState(
   event: BoardEvent,
   resyncOnce: () => Partial<BoardStoreState>,
 ): Partial<BoardStoreState> {
+  if (isPhaseImagesOfThisVersion(board, event)) return { board: applyBoardEvent(board, event) };
   if (event.payload.version <= board.version) return {};
   if (event.payload.version > board.version + 1) {
     return { ...resyncOnce(), held: [...state.held, event] };
@@ -291,4 +292,10 @@ function eventState(
 function failedState(state: BoardStoreState, failure: BoardSyncFailure): Partial<BoardStoreState> {
   if (state.board) return { resyncAsked: false };
   return { status: 'failed', failure };
+}
+
+// The phase images go out after the write that moved them, in its version (or the grid's, when
+// a character's bar moved them): at the board's own version they still apply.
+function isPhaseImagesOfThisVersion(board: BoardStateDto, event: BoardEvent): boolean {
+  return event.type === 'tokenPhaseImagesChanged' && event.payload.version === board.version;
 }

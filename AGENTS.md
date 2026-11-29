@@ -48,10 +48,11 @@ SECURITY.md, CONTRIBUTING.md, CODE_OF_CONDUCT.md # Comunidade do GitHub: falha e
 docs/spec.md             # Planejamento e arquitetura do produto (escopo, modelo, API, eventos, segurança, fases)
 docs/context/            # Memória do projeto para agentes de IA: <area>.md é o índice, <area>/ o detalhe
 docs/plans/              # Planos do /planejamento, /construir-tela e /refatorar
-.claude/commands/        # /commit, /planejamento, /atualizar-contexto, /melhorar-skills, /construir-tela, /refatorar-server, /refatorar-client, /testar
+.claude/commands/        # /commit, /planejamento, /executar-plano, /atualizar-contexto, /melhorar-skills, /construir-tela, /refatorar-server, /refatorar-client, /testar
 .claude/skills/refatorar/          # /refatorar <alvo>: driver de diagnóstico estático do monorepo inteiro + refatoração em fases
 .claude/skills/testar/             # /testar <alvo>: driver de auditoria dos specs + cenários do contrato → vermelho → verde → prova de que morde
 .claude/skills/desenvolver-server/ # /desenvolver-server <pedido>: fatia nova do server camada por camada, com driver de conferência de camadas
+.claude/skills/executar-plano/     # /executar-plano <plano>: orquestrador — driver reparte as fases em ondas de sessões paralelas no mesmo checkout (dono por arquivo, trava em trava.mjs), portão por onda, /atualizar-contexto e /commit no fim; travas e notas em docs/plans/.execucao/
 ```
 
 O tabuleiro do client vive em `client/src/renderer/` (PixiJS, sem React); os dados 3D em `packages/dice-renderer/` (`@lorkarium/dice-renderer`, three.js, sem React; o client o carrega por `import()` em `client/src/features/dice/app-dice-renderer.ts`), e a física deles em `server/src/infrastructure/dice-physics/` (cannon-es). O Socket.IO do server vive em `server/src/realtime/` (ver `docs/context/server.md`, Tempo real).
@@ -102,7 +103,7 @@ Uma linha por **hub**; o detalhe mora no arquivo, não nesta tabela. O hub de um
 | library          | Biblioteca: grids, imagens, pastas, visibilidade, apresentação e ativação               | [`docs/context/library.md`](docs/context/library.md)                   |
 | library-maps     | Mapas da biblioteca: tabelas, regiões, link sobrevivente, Principal, DAOs               | [`docs/context/library-maps.md`](docs/context/library-maps.md)         |
 | documents        | Documentos ricos: abas, conteúdo, prévia, posse, versão, imagens protegidas             | [`docs/context/documents.md`](docs/context/documents.md)               |
-| tokens           | Barras, controle, cone, luz, aura, formas, invisível, bloqueio, elenco, patrulha        | [`docs/context/tokens.md`](docs/context/tokens.md)                     |
+| tokens           | Barras e fases, controle, cone, luz, aura, formas, invisível, bloqueio, patrulha        | [`docs/context/tokens.md`](docs/context/tokens.md)                     |
 | characters       | Personagem da mesa: tabelas, regra, `character:*`, ciclo de vida, token ligado          | [`docs/context/characters.md`](docs/context/characters.md)             |
 | profiles         | Perfil: apelido, cor, bio, foto, banner, preferências, card de outra conta              | [`docs/context/profiles.md`](docs/context/profiles.md)                 |
 | badges           | Insígnias: catálogo do admin, imagem 128, ordem, concessão por conta, card              | [`docs/context/badges.md`](docs/context/badges.md)                     |

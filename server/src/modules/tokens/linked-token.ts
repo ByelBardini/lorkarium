@@ -50,6 +50,7 @@ export function composedTokenRow(row: TokenRow, character: WornCharacterRow | un
     bars: character.bars.map((bar) => tokenBarOf(bar, tokenId)),
     controllerIds: character.controllerIds,
     forms: character.forms.map((form) => ({ ...form, tokenId })),
+    barPhases: character.barPhases,
     patrol: row.patrol,
   };
 }
@@ -129,6 +130,7 @@ export type SharedTokenUpdatePo = Readonly<{
   bars: readonly CharacterBarInputPo[];
   controllerIds: readonly string[];
   forms?: readonly TokenFormInputPo[];
+  barPhases?: TokenUpdatePo['barPhases'];
 }>;
 
 /** What it writes on the token: size, sight, light, flips and the shown form. */
@@ -149,7 +151,9 @@ export function splitUpdate(
   const look = definedOf({ name, initials, side, imageAssetId, frame, ...aura, auraImageShape });
   const { bars, controllerIds } = update;
   const forms = update.forms === undefined ? {} : { forms: update.forms };
-  return { shared: { look, bars, controllerIds, ...forms }, own: { fields: definedOf(own) } };
+  const phases = update.barPhases === undefined ? {} : { barPhases: update.barPhases };
+  const shared = { look, bars, controllerIds, ...forms, ...phases };
+  return { shared, own: { fields: definedOf(own) } };
 }
 
 function tokenBarOf(bar: CharacterBarPo, tokenId: string): TokenBarPo {

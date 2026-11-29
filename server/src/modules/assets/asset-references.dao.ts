@@ -13,7 +13,7 @@ import { savedTokenForms, savedTokens } from '../saved-tokens/saved-tokens.po';
 import { scenes } from '../scenes/scenes.po';
 import { sheetAssets } from '../sheets/sheet-assets.po';
 import { sheetTemplates } from '../sheets/sheet-templates.po';
-import { tokenForms, tokens } from '../tokens/tokens.po';
+import { tokenBarPhases, tokenForms, tokens } from '../tokens/tokens.po';
 import { assets } from './assets.po';
 
 type AssetForeignKey = Readonly<{ table: PgTable; column: AnyPgColumn }>;
@@ -29,6 +29,7 @@ const ASSET_FOREIGN_KEYS: readonly AssetForeignKey[] = [
   { table: tokens, column: tokens.imageAssetId },
   { table: tokens, column: tokens.auraImageAssetId },
   { table: tokenForms, column: tokenForms.imageAssetId },
+  { table: tokenBarPhases, column: tokenBarPhases.imageAssetId },
   { table: characters, column: characters.imageAssetId },
   { table: characters, column: characters.auraImageAssetId },
   { table: conditionDefinitions, column: conditionDefinitions.imageAssetId },

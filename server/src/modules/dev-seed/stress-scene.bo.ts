@@ -108,6 +108,7 @@ function stressTokenOf(index: number, playerId: string): NewTokenDto {
     ...{ imageAssetId: null, frame: 'square', flipX: false, flipY: false },
     ...{ facing: (index * 30) % 360, sightAngle: 360 },
     hidden: false,
+    barPhases: [],
     aura: stressAuraOf(index),
     controllerIds: mine ? [playerId] : [],
     sight: index % PLAYER_TOKEN_STEP === 0 ? { bright: 6, dim: 6 } : null,

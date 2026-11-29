@@ -36,6 +36,7 @@ const GOBLIN: NewTokenDto = {
   row: 6,
   layer: 'tokens',
   controllerIds: [CAIO_ID],
+  barPhases: [],
   imageAssetId: null,
   frame: 'square',
   flipX: false,

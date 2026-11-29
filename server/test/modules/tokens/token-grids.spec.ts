@@ -41,6 +41,7 @@ const GOBLIN: CreateToken = {
   row: 2,
   layer: 'tokens',
   controllerIds: [],
+  barPhases: [],
   imageAssetId: null,
   frame: 'square',
   flipX: false,

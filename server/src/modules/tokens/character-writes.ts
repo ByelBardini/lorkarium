@@ -31,6 +31,7 @@ export async function updateLinkedToken(
   await daos.characters.replaceBars(characterId, shared.bars);
   await daos.characters.replaceControllers(characterId, shared.controllerIds);
   if (shared.forms) await daos.characters.replaceForms(characterId, shared.forms);
+  if (shared.barPhases) await daos.characters.replaceBarPhases(characterId, shared.barPhases);
   await daos.tokens.updateFields(found.token.id, own.fields);
 }
 

@@ -10,6 +10,7 @@ import {
 import { LYRA_FORMS, WOLF_FORM_ID } from '../support/token-form-fixtures';
 import {
   BIA_AT_TABLE,
+  LYRA_ID,
   activeCondition,
   conditionDefinition,
   kael,
@@ -219,5 +220,42 @@ describe('boardWithTable', () => {
   it('before the table stream syncs (null) the board is the grid snapshot', () => {
     const grid = vharnBoard({ tokens: [linkedLyra()] });
     expect(boardWithTable(grid, null)).toBe(grid);
+  });
+});
+
+describe('resolveLinkedTokens, the phase images of the character', () => {
+  const HURT_ID = '5b6c7d8e-9f0a-4b1c-8d2e-3f4a5b6c7d8e';
+  const PHASES = [{ upTo: 50, imageAssetId: HURT_ID }];
+
+  it('a linked token takes the image the character worked out for it, and its phases', () => {
+    const character = lyraCharacter({
+      barPhases: PHASES,
+      tokenPhaseImages: [{ tokenId: LYRA_ID, activeFormId: null, phaseImageAssetId: HURT_ID }],
+    });
+
+    const [resolved] = resolveLinkedTokens([linkedLyra()], [character]);
+
+    expect(resolved?.phaseImageAssetId).toBe(HURT_ID);
+    expect(resolved?.barPhases).toBe(character.barPhases);
+  });
+
+  it('an answer worked out for another form is left aside: the grid keeps its own image', () => {
+    const character = lyraCharacter({
+      forms: [...LYRA_FORMS],
+      tokenPhaseImages: [{ tokenId: LYRA_ID, activeFormId: null, phaseImageAssetId: HURT_ID }],
+    });
+    const inWolf = linkedLyra({ activeFormId: WOLF_FORM_ID, phaseImageAssetId: null });
+
+    const [resolved] = resolveLinkedTokens([inWolf], [character]);
+
+    expect(resolved?.phaseImageAssetId).toBeNull();
+  });
+
+  it('a character with no answer for the token leaves the image of the grid', () => {
+    const fromGrid = linkedLyra({ phaseImageAssetId: HURT_ID });
+
+    const [resolved] = resolveLinkedTokens([fromGrid], [lyraCharacter()]);
+
+    expect(resolved?.phaseImageAssetId).toBe(HURT_ID);
   });
 });

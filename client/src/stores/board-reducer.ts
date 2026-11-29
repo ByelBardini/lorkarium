@@ -66,6 +66,8 @@ function changesOf(board: BoardStateDto, event: BoardEvent): Partial<BoardStateD
     }
     case 'tokenFormChanged':
       return { tokens: withForm(board.tokens, event.payload) };
+    case 'tokenPhaseImagesChanged':
+      return { tokens: withPhaseImages(board.tokens, event.payload.changes) };
     case 'tokenDeleted':
       return {
         tokens: board.tokens.filter((token) => token.id !== event.payload.tokenId),
@@ -396,5 +398,20 @@ function withConditionChanges(
   return tokens.map((token) => {
     const change = changes.find(({ tokenId }) => tokenId === token.id);
     return change ? { ...token, conditions: change.conditions } : token;
+  });
+}
+
+// Only the tokens named change: the others keep their very object (no redraw).
+function withPhaseImages(
+  tokens: TokenDto[],
+  changes: readonly Readonly<{ tokenId: string; phaseImageAssetId: string | null }>[],
+): TokenDto[] {
+  const imageOf = new Map(
+    changes.map(({ tokenId, phaseImageAssetId }) => [tokenId, phaseImageAssetId]),
+  );
+  return tokens.map((token) => {
+    const image = imageOf.get(token.id);
+    if (image === undefined || image === token.phaseImageAssetId) return token;
+    return { ...token, phaseImageAssetId: image };
   });
 }

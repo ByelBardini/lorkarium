@@ -2,12 +2,14 @@ import {
   CHARACTER_NAME_MAX,
   type CharacterChangesDto,
   type CharacterDto,
+  type LinkedPhaseImageDto,
 } from '@lorkarium/contracts';
 import { initialsOf } from '@lorkarium/game-core';
 import type { CampaignAccessBo } from '../campaigns/campaign-access.bo';
 import { toActiveConditionDto } from '../conditions/conditions.mapper';
 import { toTokenAuraDto } from '../tokens/token-aura.mapper';
-import { toTokenFormsDto } from '../tokens/token-form.mapper';
+import { toBarPhaseDto, toTokenFormsDto } from '../tokens/token-form.mapper';
+import { tokenPhaseImageOf } from '../tokens/token-phase-images';
 import { toTokenBarDto } from '../tokens/tokens.mapper';
 import {
   CharacterBo,
@@ -53,6 +55,8 @@ export function toCharacterDto(row: CharacterRow, audience: CharacterAudience): 
     ...cardOf(row),
     bars: shown.map(toTokenBarDto),
     forms: toTokenFormsDto(row.forms, audience),
+    barPhases: audience === 'privileged' ? row.barPhases.map(toBarPhaseDto) : [],
+    tokenPhaseImages: linkedPhaseImagesOf(row, audience),
     conditions: row.conditions.map(toActiveConditionDto),
     controllerIds: [...row.controllerIds],
     canControl: audience === 'privileged',
@@ -122,4 +126,20 @@ function identityOf({ character }: CharacterRow): CharacterIdentityDto {
 function cardOf({ character }: CharacterRow): CharacterCardDto {
   const { armorClass, difficultyClass, noteOne, noteTwo } = character;
   return { armorClass, difficultyClass, noteOne, noteTwo };
+}
+
+// Each token of the character in its phase (the form it shows is its own, per grid); the others
+// never hear of a hidden one.
+function linkedPhaseImagesOf(
+  row: CharacterRow,
+  audience: CharacterAudience,
+): LinkedPhaseImageDto[] {
+  const seen = (row.linkedTokens ?? []).filter(
+    ({ hidden }) => audience === 'privileged' || !hidden,
+  );
+  return seen.map(({ tokenId, activeFormId }) => ({
+    tokenId,
+    activeFormId,
+    phaseImageAssetId: tokenPhaseImageOf({ ...row, token: { id: tokenId, activeFormId } }),
+  }));
 }

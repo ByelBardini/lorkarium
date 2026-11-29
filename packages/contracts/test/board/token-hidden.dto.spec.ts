@@ -51,6 +51,8 @@ const WOLF = {
   createdBy: null,
   forms: [],
   activeFormId: null,
+  barPhases: [],
+  phaseImageAssetId: null,
   patrol: null,
 };
 const STATE = {

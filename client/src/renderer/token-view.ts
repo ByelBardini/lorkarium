@@ -1,3 +1,4 @@
+import { shownTokenImageOf } from '@/lib/shown-token-image';
 import type {
   BarColorDto,
   ConditionColorDto,
@@ -124,7 +125,7 @@ export function tokenViewsOf(input: TokenViewInput): TokenView[] {
 function silhouetteOf(view: TokenView, token: TokenDto): TokenView {
   return {
     ...view,
-    silhouette: token.frame === 'square' && token.imageAssetId !== null ? 'square' : 'round',
+    silhouette: token.frame === 'square' && shownTokenImageOf(token) !== null ? 'square' : 'round',
     name: '',
     initials: '',
     bar: null,
@@ -191,9 +192,10 @@ function conditionsOf(token: TokenDto): Pick<TokenView, 'conditions' | 'looks'> 
 }
 
 function artOf(token: TokenDto): TokenArtView | null {
-  if (token.imageAssetId === null) return null;
+  const image = shownTokenImageOf(token);
+  if (image === null) return null;
   const { frame, flipX, flipY } = token;
-  return { url: assetUrlOf(token.imageAssetId), frame, flipX, flipY };
+  return { url: assetUrlOf(image), frame, flipX, flipY };
 }
 
 // Bottom first: what is drawn later covers it. `toSorted` keeps the list order inside a layer.

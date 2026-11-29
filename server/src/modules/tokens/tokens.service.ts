@@ -1,3 +1,4 @@
+import { tokenPhasePlanOf } from './token-phase-plan';
 import {
   controlVeilOf,
   cutsOf,
@@ -75,7 +76,6 @@ import {
   tokenIn,
   blockersTurnedOn,
   tokenPlanHoldOf,
-  tokenPlanOf,
   tokenPlanSentOf,
   tokensIn,
   withConditions,
@@ -166,7 +166,8 @@ export class TokensService {
     const saved = await this.inGrid(access, command.sceneId, async ({ daos, scene }) => {
       const rules = tokenRulesOf(scene, memberIds, this.deps);
       const row = newTokenRowOf(scene.id, rules, { ...command, controllerIds }, userId);
-      tokenPlanOf(scene).requireNew(tokenPlanSentOf(command));
+      const sent = tokenPlanSentOf(command);
+      (await tokenPhasePlanOf(daos, scene, userId, [sent])).requireNew(sent);
       rules.admit(await daos.tokens.countOfScene(scene.id), 1);
       await admitBlockersOf(daos, scene, rules, command.blocksSight ? 1 : 0);
       await requireAssetsOf(daos, campaignId, lookAssetIdsOf(command));
@@ -200,7 +201,9 @@ export class TokensService {
       const { row: found } = await pausedIfOf(locked.daos, locked.scene.id, stored, now, resized);
       const rules = tokenRulesOf(locked.scene, memberIds, this.deps);
       rules.place(found.token, command);
-      tokenPlanOf(locked.scene).requireChange(tokenPlanHoldOf(found), tokenPlanSentOf(command));
+      const sent = tokenPlanSentOf(command);
+      const plan = await tokenPhasePlanOf(locked.daos, locked.scene, userId, [sent]);
+      plan.requireChange(tokenPlanHoldOf(found), sent);
       await admitBlockersOf(locked.daos, locked.scene, rules, blockersTurnedOn(found, command));
       const update = toTokenUpdatePo(command, rules.controllers(command.controllerIds));
       return this.updateIn(locked, found, withShownForm(found.token, update), command);

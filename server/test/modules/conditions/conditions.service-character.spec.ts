@@ -107,6 +107,7 @@ describe('conditions on a token linked to a character', () => {
         character: quelms,
         bars: [],
         forms: [],
+        barPhases: [],
         controllerIds: [],
         holderRole: null,
       });

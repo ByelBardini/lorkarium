@@ -58,6 +58,7 @@ export * from './board/token-appearance.dto';
 export * from './board/token-aura.dto';
 export * from './board/token-resize.dto';
 export * from './board/token-form.dto';
+export * from './board/token-bar-phase.dto';
 export * from './board/token-hidden.dto';
 export * from './board/token-patrol.dto';
 export * from './board/saved-token.dto';

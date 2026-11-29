@@ -29,6 +29,7 @@ jobs:
           node .claude/skills/testar/autoteste.mjs
           node .claude/skills/refatorar/autoteste.mjs
           node .claude/skills/desenvolver-server/autoteste.mjs
+          node .claude/skills/executar-plano/autoteste.mjs
       - name: Audit production dependencies
         # Informative: a transitive advisory must not block every PR until upstream ships a fix.
         continue-on-error: true

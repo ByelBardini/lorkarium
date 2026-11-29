@@ -14,7 +14,15 @@ export const WOLF_IMAGE_ID = '6c4d5e6f-7a8b-4c9d-9e0f-3a4b5c6d7e8f';
  *
  *  Example: `lyra({ forms: [...LYRA_FORMS], activeFormId: BASE_FORM_ID })` */
 export const LYRA_FORMS: readonly TokenFormDto[] = [
-  { id: BASE_FORM_ID, name: 'Lyra', imageAssetId: null, width: 1, height: 1, frame: 'square' },
+  {
+    id: BASE_FORM_ID,
+    name: 'Lyra',
+    imageAssetId: null,
+    width: 1,
+    height: 1,
+    frame: 'square',
+    phases: [],
+  },
   {
     id: WOLF_FORM_ID,
     name: 'Lobo atroz',
@@ -22,6 +30,7 @@ export const LYRA_FORMS: readonly TokenFormDto[] = [
     width: 2,
     height: 2,
     frame: 'round',
+    phases: [],
   },
   {
     id: RAVEN_FORM_ID,
@@ -30,6 +39,7 @@ export const LYRA_FORMS: readonly TokenFormDto[] = [
     width: 0.5,
     height: 0.5,
     frame: 'square',
+    phases: [],
   },
 ];
 

@@ -15,6 +15,7 @@ import {
   formKeptIfSameSize,
 } from './token-forms.dao';
 import { TokenHangingDao, savedRowOf } from './token-hanging.dao';
+import { PHASES_OF_TOKEN, TokenBarPhasesDao } from './token-bar-phases.dao';
 import {
   PATROL_OF_TOKEN,
   TokenPatrolsDao,
@@ -25,6 +26,7 @@ import type { TokenPatrolPo } from './token-patrols.po';
 import {
   tokenBars,
   tokens,
+  type BarPhasePo,
   type NewTokenPo,
   type TokenFormInputPo,
   type TokenFormPo,
@@ -44,6 +46,8 @@ export type TokenRow = Readonly<{
   bars: readonly TokenBarPo[];
   controllerIds: readonly string[];
   forms: readonly TokenFormPo[];
+  /** The phases of the main bar while it shows no form (a linked one: its character's). */
+  barPhases: readonly BarPhasePo[];
   patrol: TokenPatrolPo | null;
 }>;
 
@@ -54,6 +58,7 @@ export type NewTokenRow = Readonly<{
   controllerIds: readonly string[];
   forms?: readonly TokenFormInputPo[];
   activeFormIndex?: number | null;
+  barPhases?: readonly BarPhasePo[];
 }>;
 
 /** Where one token of a group lands. */
@@ -76,6 +81,8 @@ export type TokenUpdatePo = Readonly<{
   bars: readonly TokenBarInputPo[];
   controllerIds: readonly string[];
   forms?: readonly TokenFormInputPo[];
+  /** The phases of the main bar replaced as a list; absent keeps them. */
+  barPhases?: readonly BarPhasePo[];
 }>;
 
 /** What a drag preview checks of one token: where it may go and who controls it. */
@@ -114,6 +121,7 @@ const COPY_MAP = sql.raw('copy_map');
 /** Tokens of a scene. Writes spanning tables (insert, update) must run on a DAO built with a `tx`. */
 export class TokensDao {
   private readonly forms: TokenFormsDao;
+  private readonly phases: TokenBarPhasesDao;
   private readonly hanging: TokenHangingDao;
   private readonly characters: CharactersDao;
   /** The patrols of the scene's tokens (`token-patrols.dao.ts`), on the same executor. */
@@ -124,6 +132,7 @@ export class TokensDao {
     this.patrolCopies = new TokenPatrolsDao(db);
     this.patrols = this.patrolCopies;
     this.forms = new TokenFormsDao(db);
+    this.phases = new TokenBarPhasesDao(db);
     this.hanging = new TokenHangingDao(db);
     this.characters = new CharactersDao(db);
   }
@@ -171,6 +180,7 @@ export class TokensDao {
     await this.copyTokensBy(map, toSceneId);
     await this.hanging.copyBy(map, COPY_MAP);
     await this.forms.copyBy(map, COPY_MAP);
+    await this.phases.copyBy(map, COPY_MAP);
     await this.patrolCopies.copyBy(map, COPY_MAP);
     return new Map(pairs.map(({ oldId, newId }) => [oldId, newId]));
   }
@@ -367,6 +377,9 @@ export class TokensDao {
   /** Several statements (forms, token, bars, controllers): run it on the `tx` DAO. */
   async update(tokenId: string, update: TokenUpdatePo): Promise<void> {
     if (update.forms) await this.forms.replace(tokenId, update.forms);
+    if (update.barPhases) {
+      await this.phases.replace([{ holder: { tokenId }, phases: update.barPhases }]);
+    }
     await this.db
       .update(tokens)
       .set({ ...update.fields, updatedAt: sql`now()` })
@@ -451,6 +464,7 @@ export class TokensDao {
         tokenId: tokens.id,
         controllerIds: OWN_CONTROLLER_IDS,
         forms: FORMS_OF_TOKEN,
+        barPhases: PHASES_OF_TOKEN,
         patrol: PATROL_OF_TOKEN,
       })
       .from(tokens)
@@ -461,6 +475,7 @@ export class TokensDao {
       bars: bars.filter((bar) => bar.tokenId === token.id),
       controllerIds: byId.get(token.id)?.controllerIds ?? [],
       forms: byId.get(token.id)?.forms ?? [],
+      barPhases: byId.get(token.id)?.barPhases ?? [],
       patrol: patrolPoOf(byId.get(token.id)?.patrol ?? null),
     }));
   }

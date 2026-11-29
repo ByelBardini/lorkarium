@@ -199,8 +199,8 @@ describe('createTokensCommandDto', () => {
     const parsed = createTokensCommandDto.parse({ ...BASE, tokens: tokensOf(2) });
 
     expect(parsed.tokens).toEqual([
-      { ...GOBLIN, ...PLAIN_LOOK, sightAngle: 360, hidden: false },
-      { ...GOBLIN, ...PLAIN_LOOK, sightAngle: 360, hidden: false },
+      { ...GOBLIN, ...PLAIN_LOOK, sightAngle: 360, hidden: false, barPhases: [] },
+      { ...GOBLIN, ...PLAIN_LOOK, sightAngle: 360, hidden: false, barPhases: [] },
     ]);
   });
 

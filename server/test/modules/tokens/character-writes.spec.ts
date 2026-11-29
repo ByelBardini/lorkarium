@@ -39,7 +39,7 @@ describe('updateLinkedToken', () => {
       height: 2,
     } as const;
     const forms = lyraForms().map(({ id, name, imageAssetId, width, height, frame }) => ({
-      ...{ id, name, imageAssetId, width, height, frame },
+      ...{ id, name, imageAssetId, width, height, frame, phases: [] },
     }));
     const update = {
       fields: { ...fields, flipX: true },

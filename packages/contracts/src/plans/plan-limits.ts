@@ -2,6 +2,7 @@ import { ASSET_MAX_SIDE } from '../assets/asset.dto';
 import { LIGHTS_PER_SCENE_MAX } from '../board/light.dto';
 import { ROUND_CYCLE_MAX_PER_TABLE, ROUND_CYCLE_PHASES_MAX } from '../board/round-cycle.dto';
 import { SAVED_TOKEN_FOLDERS_MAX, SAVED_TOKENS_MAX } from '../board/saved-token.dto';
+import { BAR_PHASES_MAX } from '../board/token-bar-phase.dto';
 import { TOKEN_FORMS_MAX } from '../board/token-form.dto';
 import { TOKEN_PATROLS_RUNNING_MAX } from '../board/token-patrol.dto';
 import { MAX_BARS_PER_TOKEN, TOKEN_SIGHT_BLOCKERS_PER_SCENE_MAX } from '../board/token.dto';
@@ -37,6 +38,7 @@ export const PLAN_COUNT_LIMIT_KEY: Readonly<Record<PlanCountResource, PlanCountL
   lights: 'maxLights',
   tokenBars: 'maxBarsPerToken',
   tokenForms: 'maxFormsPerToken',
+  tokenBarPhases: 'maxBarPhasesPerList',
   patrols: 'maxPatrols',
   sightBlockers: 'maxSightBlockers',
   savedRolls: 'maxSavedRolls',
@@ -65,6 +67,7 @@ const UNBOUNDED: PlanLimits = {
   maxLights: LIGHTS_PER_SCENE_MAX,
   maxBarsPerToken: MAX_BARS_PER_TOKEN,
   maxFormsPerToken: TOKEN_FORMS_MAX,
+  maxBarPhasesPerList: BAR_PHASES_MAX,
   maxPatrols: TOKEN_PATROLS_RUNNING_MAX,
   maxSightBlockers: TOKEN_SIGHT_BLOCKERS_PER_SCENE_MAX,
   maxSavedRolls: SAVED_ROLLS_MAX,
@@ -127,6 +130,7 @@ const NARRADOR: PlanLimits = {
   maxLights: 30,
   maxBarsPerToken: 4,
   maxFormsPerToken: 4,
+  maxBarPhasesPerList: 4,
   maxPatrols: 3,
   maxSightBlockers: 5,
   maxSavedRolls: 15,
@@ -159,6 +163,7 @@ const FREE: PlanLimits = {
   maxLights: 10,
   maxBarsPerToken: 1,
   maxFormsPerToken: 2,
+  maxBarPhasesPerList: 0,
   maxPatrols: 0,
   maxSightBlockers: 0,
   maxSavedRolls: 3,
@@ -244,6 +249,7 @@ function memberLimitsOf<K extends PersonalCountKey>(
 
 const ROLL_KEYS = ['maxSavedRolls', 'maxSavedRollFolders'] as const;
 const TOKEN_KEYS = ['maxSavedTokens', 'maxSavedTokenFolders'] as const;
+const BAR_PHASE_KEYS = ['maxBarPhasesPerList'] as const;
 
 /** The saved rolls and folders a person keeps at a table. */
 export type SavedRollCeilings = PersonalCeilings<(typeof ROLL_KEYS)[number]>;
@@ -289,4 +295,28 @@ export function savedRollLimitsOf(table: PlanLimits, personalPlan: UserPlan): Sa
 export function savedTokenLimitsOf(table: PlanLimits, personalPlan: UserPlan): MemberPlanLimits {
   const personal = PERSONAL_SAVED_TOKEN_LIMITS[personalPlan];
   return memberLimitsOf(table, personal, personalPlan, 'maxSavedTokens');
+}
+
+/** The bar phases a person carries to any table: the grid of the plan, but the Apoiador (whose
+ *  tables give none) keeps 2 per list for itself. */
+export type BarPhaseCeilings = PersonalCeilings<(typeof BAR_PHASE_KEYS)[number]>;
+
+/** The phases each plan gives its own holder at any table.
+ *
+ *  Example: `PERSONAL_BAR_PHASE_LIMITS.apoiador.maxBarPhasesPerList // 2` */
+export const PERSONAL_BAR_PHASE_LIMITS: Readonly<Record<UserPlan, BarPhaseCeilings>> = {
+  free: ceilingsOf(FREE, BAR_PHASE_KEYS),
+  apoiador: { maxBarPhasesPerList: 2 },
+  narrador: ceilingsOf(NARRADOR, BAR_PHASE_KEYS),
+  lenda: ceilingsOf(LENDA, BAR_PHASE_KEYS),
+  amigo_do_dono: ceilingsOf(UNBOUNDED, BAR_PHASE_KEYS),
+};
+
+/** The bar phases of the one who edits a token, by the rule of the saved rolls: the greater of
+ *  the table's grid and their own (a tie stays with the table).
+ *
+ *  Example: `barPhaseLimitsOf(PLAN_LIMITS.free, 'apoiador').limits.maxBarPhasesPerList // 2` */
+export function barPhaseLimitsOf(table: PlanLimits, personalPlan: UserPlan): MemberPlanLimits {
+  const personal = PERSONAL_BAR_PHASE_LIMITS[personalPlan];
+  return memberLimitsOf(table, personal, personalPlan, 'maxBarPhasesPerList');
 }

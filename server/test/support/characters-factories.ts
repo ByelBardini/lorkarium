@@ -79,6 +79,7 @@ export function characterRow(overrides: Partial<CharacterRow> = {}): CharacterRo
     character: characterPo(),
     bars: [characterBarPo(), characterManaPo()],
     forms: [],
+    barPhases: [],
     controllerIds: [BIA_ID],
     holderRole: 'player',
     conditions: [],

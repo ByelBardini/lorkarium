@@ -1,8 +1,8 @@
-import type { TokenFormDto } from '@lorkarium/contracts';
+import type { BarPhaseDto, TokenFormDto } from '@lorkarium/contracts';
 import type { TokenAudience } from './token-access.bo';
 import { activeFormAfterEdit, type ShownForm } from './token-forms.bo';
 import type { TokenUpdatePo } from './tokens.dao';
-import type { CharacterFormPo, TokenFormInputPo } from './tokens.po';
+import type { BarPhasePo, CharacterFormPo, TokenFormInputPo } from './tokens.po';
 
 /** The forms an audience receives: the whole list for the masters and the controllers, none for
  *  the rest (the list would reveal the forms not used yet; the shown one goes as `activeFormId`).
@@ -13,27 +13,45 @@ export function toTokenFormsDto(
   audience: TokenAudience,
 ): TokenFormDto[] {
   if (audience !== 'privileged') return [];
-  return forms.map(({ id, name, imageAssetId, width, height, frame }) => ({
+  return forms.map(({ id, name, imageAssetId, width, height, frame, phases }) => ({
     id,
     name,
     imageAssetId,
     width,
     height,
     frame,
+    phases: phases.map(toBarPhaseDto),
   }));
+}
+
+/** A saved phase → the wire (the same two fields, a fresh object).
+ *
+ *  Example: `row.barPhases.map(toBarPhaseDto)` */
+export function toBarPhaseDto({ upTo, imageAssetId }: BarPhasePo): BarPhaseDto {
+  return { upTo, imageAssetId };
+}
+
+/** The phases of a command → the rows to save, highest threshold first.
+ *
+ *  Example: `toBarPhasesPo(command.barPhases)` */
+export function toBarPhasesPo(phases: readonly BarPhaseDto[]): BarPhasePo[] {
+  return [...phases]
+    .sort((a, b) => b.upTo - a.upTo)
+    .map(({ upTo, imageAssetId }) => ({ upTo, imageAssetId }));
 }
 
 /** The forms of a command → the rows to save, in the order sent (their position).
  *
  *  Example: `await tokens.update(tokenId, { …, forms: toTokenFormInputsPo(command.forms) })` */
 export function toTokenFormInputsPo(forms: readonly TokenFormDto[]): TokenFormInputPo[] {
-  return forms.map(({ id, name, imageAssetId, width, height, frame }) => ({
+  return forms.map(({ id, name, imageAssetId, width, height, frame, phases }) => ({
     id,
     name,
     imageAssetId,
     width,
     height,
     frame,
+    phases: toBarPhasesPo(phases),
   }));
 }
 

@@ -19,7 +19,15 @@ const FIELDS = { name: 'Lyra', initials: 'LY', side: 'ally', width: 1, height: 1
 
 function form(name: string, size = 1, imageAssetId: string | null = null): TokenFormInputPo {
   const frame = size > 1 ? 'round' : 'square';
-  return { id: crypto.randomUUID(), name, imageAssetId, width: size, height: size, frame };
+  return {
+    id: crypto.randomUUID(),
+    name,
+    imageAssetId,
+    width: size,
+    height: size,
+    frame,
+    phases: [],
+  };
 }
 
 describe('the forms of a token on Postgres', () => {

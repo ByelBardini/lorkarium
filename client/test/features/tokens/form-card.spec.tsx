@@ -11,6 +11,7 @@ const WOLF = {
   width: 2,
   height: 2,
   frame: 'round' as const,
+  phases: [],
 };
 
 function renderCard(props: Partial<FormCardProps> = {}): void {

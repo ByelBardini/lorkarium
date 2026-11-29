@@ -1,5 +1,6 @@
 import {
   AURA_KINDS,
+  PERSONAL_BAR_PHASE_LIMITS,
   PERSONAL_SAVED_ROLL_LIMITS,
   PERSONAL_SAVED_TOKEN_LIMITS,
   PLAN_COUNT_LIMIT_KEY,
@@ -52,6 +53,7 @@ const PERSONAL_CEILING: Readonly<
   savedRollFolders: (limits) => PERSONAL_SAVED_ROLL_LIMITS[limits.plan].maxSavedRollFolders,
   savedTokens: (limits) => PERSONAL_SAVED_TOKEN_LIMITS[limits.plan].maxSavedTokens,
   savedTokenFolders: (limits) => PERSONAL_SAVED_TOKEN_LIMITS[limits.plan].maxSavedTokenFolders,
+  tokenBarPhases: (limits) => PERSONAL_BAR_PHASE_LIMITS[limits.plan].maxBarPhasesPerList,
 };
 
 function ceilingOf(resource: PlanCountResource, limits: PlanLimits): number | null {

@@ -1,3 +1,4 @@
+import type { BarPhaseDto } from '@lorkarium/contracts';
 import {
   TOKEN_FORM_NAME_MAX_LENGTH,
   TOKEN_FORMS_MAX,
@@ -11,6 +12,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { initialsOf } from '@lorkarium/game-core';
 import type { AssetsApi } from '@/services/assets-api';
+import { BarPhasesEditor } from './bar-phases-editor';
 import { FormCard } from './form-card';
 import { FormImageField } from './form-image-field';
 import {
@@ -19,6 +21,7 @@ import {
   duplicateForm,
   makeBaseForm,
   patchForm,
+  phasesErrorKeyOf,
   removeForm,
   selectForm,
   type FormDraft,
@@ -39,9 +42,22 @@ export type FormsTabProps = Readonly<{
   /** The form the token has on the map now. */
   activeFormId: string | null;
   images: Readonly<{ campaignId: string; assets: AssetsApi }>;
+  /** Whether the token has a bar at position 0, which the phases follow. */
+  hasMainBar?: boolean;
+  /** The phases of the token's normal look: the base form edits them (base and "no form" are the
+   *  same look), and a token without forms edits them under "Aparência normal". */
+  tokenPhases?: TokenPhasesField;
   onChange: FormsUpdate;
   /** The id of a new form (`crypto.randomUUID` when absent). */
   newFormId?: () => string;
+}>;
+
+/** The token's own list of phases, edited where its normal look is. */
+export type TokenPhasesField = Readonly<{
+  phases: readonly BarPhaseDto[];
+  savedCount: number;
+  error: string | undefined;
+  onChange: (phases: BarPhaseDto[]) => void;
 }>;
 
 const randomFormId = (): string => crypto.randomUUID();
@@ -67,6 +83,19 @@ export function FormsTab(props: FormsTabProps): React.JSX.Element {
         <strong className="font-semibold text-label">forma base</strong>, a de quando o token volta
         ao normal. No mapa, troque pelo menu do token ou pelas teclas 1 a {TOKEN_FORMS_MAX}.
       </p>
+      {forms.list.length === 0 && props.tokenPhases && (
+        <section
+          aria-label="Aparência normal"
+          className="rounded-md border border-border bg-background p-4"
+        >
+          <BarPhasesEditor
+            title="Fases"
+            {...props.tokenPhases}
+            hasMainBar={props.hasMainBar ?? true}
+            images={props.images}
+          />
+        </section>
+      )}
       {selected && (
         <FormEditor
           key={selected.id}
@@ -74,6 +103,9 @@ export function FormsTab(props: FormsTabProps): React.JSX.Element {
           base={forms.list[0]?.id === selected.id}
           canAdd={canAddForm(forms)}
           error={errors?.[selected.id]}
+          phasesError={errors?.[phasesErrorKeyOf(selected.id)]}
+          hasMainBar={props.hasMainBar ?? true}
+          tokenPhases={props.tokenPhases}
           images={props.images}
           onChange={onChange}
           newId={newId}
@@ -97,7 +129,9 @@ function FormCards(props: FormCardsProps): React.JSX.Element {
             index={index}
             selected={form.id === forms.selectedId}
             onMap={form.id === props.activeFormId}
-            invalid={errors?.[form.id] !== undefined}
+            invalid={
+              errors?.[form.id] !== undefined || errors?.[phasesErrorKeyOf(form.id)] !== undefined
+            }
             onSelect={() => onChange((current) => selectForm(current, form.id))}
           />
         </li>
@@ -133,6 +167,9 @@ type FormEditorProps = Readonly<{
   base: boolean;
   canAdd: boolean;
   error: string | undefined;
+  phasesError: string | undefined;
+  hasMainBar: boolean;
+  tokenPhases: TokenPhasesField | undefined;
   images: FormsTabProps['images'];
   onChange: FormsUpdate;
   newId: () => string;
@@ -171,6 +208,13 @@ function FormEditor(props: FormEditorProps): React.JSX.Element {
             onChange={(frame) => patch({ frame })}
           />
         </div>
+      </div>
+      <div className="border-t border-border p-4">
+        <BarPhasesEditor
+          {...formPhasesOf(props)}
+          hasMainBar={props.hasMainBar}
+          images={props.images}
+        />
       </div>
       <FormActions {...props} />
     </section>
@@ -230,4 +274,24 @@ function FormActions({ form, base, canAdd, onChange, newId }: FormEditorProps): 
       </Button>
     </div>
   );
+}
+
+type PhaseFields = Pick<
+  React.ComponentProps<typeof BarPhasesEditor>,
+  'phases' | 'savedCount' | 'error' | 'onChange'
+>;
+
+// The base is the token's normal look: it edits the token's list (also in force with no form).
+function formPhasesOf(props: FormEditorProps): PhaseFields & Readonly<{ title: string }> {
+  const { form, onChange } = props;
+  if (props.base && props.tokenPhases) {
+    return { title: 'Fases', ...props.tokenPhases };
+  }
+  return {
+    title: 'Fases',
+    phases: form.phases,
+    savedCount: form.phases.length,
+    error: props.phasesError,
+    onChange: (phases) => onChange((current) => patchForm(current, form.id, { phases })),
+  };
 }

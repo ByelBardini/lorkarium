@@ -12,6 +12,7 @@ import {
 } from './character-fields.dto';
 import { tokenAuraDto } from './token-aura.dto';
 import { tokenFormsDto } from './token-form.dto';
+import { barPhasesDto, linkedPhaseImageDto } from './token-bar-phase.dto';
 import {
   MAX_BARS_PER_TOKEN,
   TOKEN_INITIALS_MAX_LENGTH,
@@ -83,6 +84,13 @@ export const characterDto = z.strictObject({
   /** The named forms its tokens share in every grid (the one shown is each token's), only for the
    *  masters and its controllers; the others get `[]`, like a token. */
   forms: tokenFormsDto,
+  /** The phases of the main bar its tokens follow while they show no form, only for the masters
+   *  and its controllers (the others get `[]`). */
+  barPhases: barPhasesDto,
+  /** The image of the phase each of its tokens is in now, in every grid (`null` = the usual
+   *  art), resolved by the server: the client needs no threshold. A hidden token goes only to who
+   *  sees it. Empty while it holds no phase. */
+  tokenPhaseImages: z.array(linkedPhaseImageDto).max(1000),
   conditions: z.array(activeConditionDto),
   controllerIds: z.array(z.uuid()).max(32),
   /** The server's answer to "may this viewer change it" (its player or a master). */

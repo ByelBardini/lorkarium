@@ -34,6 +34,7 @@ function sentForms(): TokenFormDto[] {
     frame,
     width,
     height,
+    phases: [],
   }));
 }
 
@@ -139,6 +140,7 @@ describe('token:update with the forms of a token', () => {
       width: 1,
       height: 1,
       frame: 'square' as const,
+      phases: [],
     };
     const fresh = { ...stolen, id: NEW_FORM_ID, name: 'Nova' };
 

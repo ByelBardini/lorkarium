@@ -316,6 +316,8 @@ export function lyra(overrides: Partial<TokenDto> = {}): TokenDto {
     canControl: true,
     forms: [],
     activeFormId: null,
+    barPhases: [],
+    phaseImageAssetId: null,
     patrol: null,
     bars: [
       {

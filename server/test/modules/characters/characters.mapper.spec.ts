@@ -45,6 +45,8 @@ describe('toCharacterDto', () => {
       canControl: true,
       mainSheetId: null,
       forms: [],
+      barPhases: [],
+      tokenPhaseImages: [],
     });
   });
 

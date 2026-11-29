@@ -39,6 +39,7 @@ const KAEL: CreateToken = {
   sightAngle: 360,
   aura: null,
   bars: [],
+  barPhases: [],
 };
 const COPY: NewTokenDto = {
   ...KAEL,

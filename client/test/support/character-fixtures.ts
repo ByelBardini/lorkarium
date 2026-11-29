@@ -50,6 +50,8 @@ export function lyraCharacter(overrides: Partial<CharacterDto> = {}): CharacterD
     noteTwo: null,
     bars: [{ ...pv, id: LYRA_PV_ID, current: 25 }, inspiration],
     forms: [],
+    barPhases: [],
+    tokenPhaseImages: [],
     conditions: [],
     controllerIds: [BIA_AT_TABLE.userId],
     canControl: true,

@@ -94,6 +94,18 @@ export class UsersDao {
     return row;
   }
 
+  /** The plan of an account, without a lock (`lockForPlan` locks it): a ceiling of the person
+   *  read inside another write's transaction.
+   *
+   *  Example: `effectiveLimitsOf(await new UsersDao(tx).findPlan(biaId))` */
+  async findPlan(userId: string): Promise<UserPlanPo | undefined> {
+    const [row] = await this.db
+      .select(PLAN_ACCOUNT_COLUMNS)
+      .from(users)
+      .where(eq(users.id, userId));
+    return row;
+  }
+
   async findByUsername(username: string): Promise<UserPo | undefined> {
     const [row] = await this.db.select().from(users).where(eq(users.username, username));
     return row;

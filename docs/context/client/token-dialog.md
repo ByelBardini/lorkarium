@@ -53,8 +53,15 @@ O diálogo em que se cria e ajusta um token: a prévia ao lado (que é também o
 
 - **Cone** (detalhe em [`cones.md`](cones.md)): "Campo de visão (°)" fica na aba "Visão e luz" **fora** do "Enxerga no escuro" e "Abertura do feixe (°)" dentro do "Emite luz", cada um com a sua dica (360 = em volta); erro em `errors.sightAngle` / `errors.lightAngle` marca a aba. A prévia (`LightGlow`) vira cunha na direção do token abaixo de 360.
 
+## Fases da barra principal (`bar-phases-editor.tsx`, `bar-phases-form-state.ts`)
+
+- Moram **só na aba Formas** (a aba Barras não tem fases). Sem formas, o `FormsTab` mostra o bloco "Aparência normal" com as fases do token; com formas, o editor da **base** edita as mesmas fases do token ("Fases (valem também sem forma)", `tokenPhases` do `FormsTab`), e cada outra forma a sua ("Fases desta forma"). O `token-dialog` passa `tokenPhases` (`form.barPhases`, `barPhasesEdited`) e `hasMainBar`.
+- `BarPhasesEditor` (título "Fases" na base, sem formas e nas outras formas): uma barra fina de 0 a 100% cortada em faixas (`phaseBandsOf`; tons do `primary`, a mais baixa mais forte, a normal em `muted`; o intervalo escrito embaixo, omitido em faixa com menos de 8 pontos; decorativa, `aria-hidden`), o texto de ajuda e uma linha compacta por fase num bloco só — miniatura que escolhe a imagem (`useImageSender`, `purpose: 'token'`), "Até" num campo de texto só de dígitos com "%" dentro (`percentOf`: até 100, vazio = `NaN`) e um `Slider` do design system para arrastar, a faixa ("26% a 50%", a última "até 25%") e a lixeira. "Nova fase" (25 pontos abaixo da menor; a primeira "até 50%") trava sem barra (`NO_MAIN_BAR_HINT`) e pelo `PlanGated` no teto (o maior entre a mesa e a conta, `barPhaseLimitsOf`, nunca abaixo do que a lista já tinha).
+- `parseBarPhases` recusa fase sem imagem, porcentagem fora de 0–100 e repetida: as do token marcam a aba Formas pelo `errors.barPhases` (`tabHasErrors`); as de uma forma vão em `errors[phasesErrorKeyOf(id)]` e marcam o card.
+
 ## Testes
 
+- Fases: `bar-phases-form-state.spec.ts` (faixas, `phaseBandsOf`, parse), `bar-phases-editor.spec.tsx` (teto do plano, Apoiador, sem barra), `forms-tab.spec.tsx` ("Aparência normal" sem formas, a base com as fases do token, a aba Barras sem fases) e `token-form-state.spec.ts` (só a lista tocada vai; erro marca a aba Formas).
 - Sem DOM: `test/features/tokens/bar-form-state.spec.ts` (PV primeiro, presets, sugestões, cheia no máximo, o atual mantido, 8 no máximo), `test/lib/token-side.spec.ts`; `firstErrorTab`, `previewMetaOf`, `controllerIds`, `stepSide`, `SIZE_PRESETS`, a visão padrão do `emptyTokenForm(distância)` e o `lightSwitchedOn` e a cor da luz (`lightColor`: o token com luz `moon` abre e salva `moon`, o novo é `null`, desligar manda `light: null`) em `test/features/tokens/token-form-state.spec.ts`.
 - Formas: `test/features/tokens/forms-form-state.spec.ts` (sem DOM), `form-card.spec.tsx` e `forms-tab.spec.tsx` (pelo `TokenDialog`: a primeira forma, renomear, presets, borda, imagem, duplicar, tornar base, excluir, 8 formas, nome vazio leva à aba, "No mapa", quem vê, `initialTab`); `dialogTabsOf`/`firstErrorTab`/envio só mexido em `token-form-state.spec.ts`.
 - Modo jogador: `test/features/tokens/token-dialog-player.spec.tsx` (sem a aba, envio sem visão em `tokens`, Bia travada e de volta, "Excluir token" pela chave, o mestre desmarca a Bia), o `lockedIds` em `control-field.spec.tsx` e `dialogTabsOf`/`withControllers`/modo `player` em `token-form-state.spec.ts`.
@@ -62,6 +69,7 @@ O diálogo em que se cria e ajusta um token: a prévia ao lado (que é também o
 
 ## Armadilhas
 
+- Dois controles do mesmo valor (o campo "Até (%)" e o slider das fases) precisam de nomes que não se contenham: o `getByLabel` do Playwright e a lista de controles do leitor de tela casam por trecho, e "Até (%), arrastar" fazia "Até (%)" achar dois. O slider é "Arrastar a porcentagem".
 - O nome acessível de um elemento junta o texto dos filhos aparando cada um: o espaço entre "Barras" e o número (ou "(com erro)") vai como `{' '}` fora do span.
 - O `look` do `addForm` recebe o `TokenFormValues` inteiro: espalhá-lo na forma base levava campos a mais e o `tokenFormsDto` (estrito) recusava sem erro de nome, então o "Salvar" não fazia nada. A base pega campo a campo.
 - O `width` e o `height` do `TokenFormValues` são números: o `previewMetaOf` e a prévia leem direto, e o texto com vírgula é só o `cellsText` na tela.

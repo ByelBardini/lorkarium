@@ -59,6 +59,8 @@ const lyra = {
   canControl: true,
   mainSheetId: SHEET,
   forms: [],
+  barPhases: [],
+  tokenPhaseImages: [],
 } as const;
 
 const COMMAND = { actionId: ACTION, campaignId: VHARN, characterId: LYRA };

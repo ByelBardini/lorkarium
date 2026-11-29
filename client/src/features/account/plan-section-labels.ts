@@ -18,6 +18,7 @@ export const PLAN_COUNT_LABELS: Readonly<Record<PlanCountResource, string>> = {
   lights: 'Luzes por cena',
   tokenBars: 'Barras por token',
   tokenForms: 'Formas por token',
+  tokenBarPhases: 'Fases da barra principal (por forma)',
   patrols: 'Patrulhas ligadas por grid',
   sightBlockers: 'Tokens que bloqueiam a visão por cena',
   savedRolls: 'Rolagens salvas por pessoa',

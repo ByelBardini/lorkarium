@@ -70,3 +70,5 @@ Os tokens na sala: o que cada um vê, como se move e como se ajustam as barras. 
 - No `user-event`, `[` abre um descritor de tecla: o colchete literal é `keyboard('[[')`.
 - No Playwright, o `name` do `getByRole` casa por **trecho**: com o "Máx." aberto, `{ name: 'PV de Lyra' }` acha também `Máximo de PV de Lyra` e quebra no modo estrito. O campo do atual se busca com `exact: true`.
 - O botão da `TokenLine` tem no nome acessível quem joga, a barra e as iniciais do avatar ("LYLyrajogado por Bia…"): busque a linha por `{ name: /^Lyra/ }` (Testing Library) e, no e2e, `cardOf` / `openCard` / `sceneTokensOf` (`e2e/test/support/token-cards.ts`; este conta só os botões `aria-pressed`, sem os títulos das seções) leem o "Token selecionado" pelo `h3` e a linha pelo `aria-pressed`.
+
+- Fases da barra principal: o token ligado veste `barPhases` (`SHARED_FIELDS` do `src/lib/linked-tokens.ts`) e toma a `phaseImageAssetId` do `character.tokenPhaseImages` só quando a entrada foi calculada para a forma que ele mostra; senão fica a do grid. Server em [`../tokens/fases-da-barra.md`](../tokens/fases-da-barra.md); editor em [`token-dialog.md`](token-dialog.md).

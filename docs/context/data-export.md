@@ -30,6 +30,7 @@
 - **Votos recebidos um a um:** são de outras pessoas (só o resumo). **Denúncias recebidas:** protegem quem denunciou. Da denúncia feita, nunca a nota do admin nem quem fechou; da medida, nunca a denúncia ligada nem o admin.
 - **Mesa em que a pessoa não está:** toda consulta de mesa junta `campaign_members` da própria pessoa (`seatAt` em `campaign-export.dao.ts`), então nem o que ela deixou lá (personagem, imagem enviada) sai. Provado no isolamento da integração.
 - **Chat e mensagens privadas:** não ficam no servidor. **Dados de pagamento:** no serviço de cobrança. **Registro de acesso (IP):** no S3 do registro, fora da exportação ([`access-log.md`](access-log.md)). **Modelos de ficha** que ela escreveu, **prints** de denúncia e de relato, autoria de desenhos, áreas e tokens, imagens deixadas em mesas de que saiu, comunicados recebidos, convites e troca de e-mail pendente: fora do arquivo. O LEIA-ME ("O resto, por e-mail") e a Privacidade §9 mandam pedir por `privacidade@`, respondido em até 15 dias (LGPD art. 19).
+- **Fases da barra e formas do token:** configuração da mesa, não entram (o personagem sai com o cartão e os valores das barras).
 
 ## Estrutura (`server/src/modules/data-export/`)
 

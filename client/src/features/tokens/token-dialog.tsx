@@ -276,6 +276,13 @@ function TokenTabs({ props, dialog }: DialogPartProps): React.JSX.Element {
             look={{ ...form, frame: props.token?.frame ?? 'square' }}
             activeFormId={props.token?.activeFormId ?? null}
             images={{ campaignId: props.scope.campaignId, assets: props.assets }}
+            hasMainBar={form.bars.length > 0}
+            tokenPhases={{
+              phases: form.barPhases,
+              savedCount: props.token?.barPhases.length ?? 0,
+              error: errors.barPhases,
+              onChange: (barPhases) => setForm({ ...form, barPhases, barPhasesEdited: true }),
+            }}
             onChange={dialog.setForms}
           />
         </TabsContent>

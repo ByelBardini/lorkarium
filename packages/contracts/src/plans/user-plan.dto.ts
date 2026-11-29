@@ -29,6 +29,7 @@ export const PLAN_COUNT_RESOURCES = [
   'lights',
   'tokenBars',
   'tokenForms',
+  'tokenBarPhases',
   'patrols',
   'sightBlockers',
   'savedRolls',

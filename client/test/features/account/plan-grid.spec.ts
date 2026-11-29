@@ -102,11 +102,21 @@ describe('plan grid texts', () => {
       'Tokens salvos',
       'Pastas de tokens salvos',
       'Emojis personalizados',
+      // The Apoiador carries 2 phases of its own to any table (the greater of the two plans).
+      'Fases da barra principal',
     ];
     const tableRows = PLAN_GRID_ROWS.filter(
       (line) => !personal.some((start) => line.label.startsWith(start)),
     );
     for (const row of tableRows)
       expect(row.cellOf(PLAN_LIMITS.apoiador)).toBe(row.cellOf(PLAN_LIMITS.free));
+  });
+});
+
+describe('the bar phases row', () => {
+  it('reads 0 on Grátis, the 2 of the Apoiador, 4 on Narrador and 8 on Lenda', () => {
+    const row = PLAN_GRID_ROWS.find(({ label }) => label.startsWith('Fases da barra principal'));
+    const plans = [PLAN_LIMITS.free, PLAN_LIMITS.apoiador, PLAN_LIMITS.narrador, PLAN_LIMITS.lenda];
+    expect(plans.map((limits) => row?.cellOf(limits))).toEqual(['0', '2', '4', '8']);
   });
 });

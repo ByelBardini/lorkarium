@@ -28,6 +28,7 @@ const DWARF: FormDraft = {
   width: 1,
   height: 1,
   frame: 'square',
+  phases: [],
 };
 const WOLF: FormDraft = {
   id: WOLF_ID,
@@ -36,6 +37,7 @@ const WOLF: FormDraft = {
   width: 2,
   height: 2,
   frame: 'round',
+  phases: [],
 };
 const CROW: FormDraft = {
   id: CROW_ID,
@@ -44,6 +46,7 @@ const CROW: FormDraft = {
   width: 0.5,
   height: 0.5,
   frame: 'square',
+  phases: [],
 };
 
 function idsFrom(...ids: string[]): () => string {
@@ -94,8 +97,17 @@ describe('addForm', () => {
           width: 2,
           height: 1,
           frame: 'round',
+          phases: [],
         },
-        { id: 'new', name: '', imageAssetId: null, width: 2, height: 1, frame: 'round' },
+        {
+          id: 'new',
+          name: '',
+          imageAssetId: null,
+          width: 2,
+          height: 1,
+          frame: 'round',
+          phases: [],
+        },
       ],
       selectedId: 'new',
       edited: true,
@@ -114,6 +126,7 @@ describe('addForm', () => {
       width: 2,
       height: 1,
       frame: 'round',
+      phases: [],
     });
   });
 

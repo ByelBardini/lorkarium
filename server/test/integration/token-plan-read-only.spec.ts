@@ -62,7 +62,7 @@ async function accepted(client: RealtimeClient, event: string, payload: object):
 async function storedFormsOf(ana: RealtimeClient, tokenId: string): Promise<TokenFormDto[]> {
   const token = (await synced(ana, live.vharn)).tokens.find(({ id }) => id === tokenId);
   return (token?.forms ?? []).map(({ id, name, imageAssetId, width, height, frame }) => ({
-    ...{ id, name, imageAssetId, width, height, frame },
+    ...{ id, name, imageAssetId, width, height, frame, phases: [] },
   }));
 }
 

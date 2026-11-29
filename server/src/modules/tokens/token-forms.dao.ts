@@ -2,10 +2,11 @@ import { eq, sql, type SQL } from 'drizzle-orm';
 import { copyRowsSql } from '../../database/copy-rows';
 import type { DatabaseExecutor } from '../../database/transaction';
 import { batchColumn, updateManySql } from '../../database/update-many';
+import { phasesJsonSql, TokenBarPhasesDao } from './token-bar-phases.dao';
 import {
   tokenForms,
   tokens,
-  type CharacterFormPo,
+  type FormRowPo,
   type TokenFormInputPo,
   type TokenFormPo,
   type TokenPo,
@@ -17,7 +18,7 @@ import {
 // Spelled out with the table names: a select from one table drops the qualifier of every column,
 // and an unqualified "id" in the subquery would be the form's, not the token's.
 export const FORMS_OF_TOKEN = sql<TokenFormPo[]>`coalesce((${sql.raw(
-  `select json_agg(json_build_object('id', f.id, 'tokenId', f.token_id, 'position', f.position, 'name', f.name, 'imageAssetId', f.image_asset_id, 'width', f.width, 'height', f.height, 'frame', f.frame) order by f.position) from token_forms AS f where f.token_id = "tokens"."id"`,
+  `select json_agg(json_build_object('id', f.id, 'tokenId', f.token_id, 'position', f.position, 'name', f.name, 'imageAssetId', f.image_asset_id, 'width', f.width, 'height', f.height, 'frame', f.frame, 'phases', ${phasesJsonSql('form_id', 'f.id')}) order by f.position) from token_forms AS f where f.token_id = "tokens"."id"`,
 )}), '[]'::json)`;
 
 /** The `SET` of a batch resize: a size other than the batch row's leaves the token without its
@@ -69,8 +70,8 @@ export function shownFormsSqlOf(saved: readonly Readonly<{ token: TokenPo }>[]):
 export function formRowsOf(
   forms: readonly TokenFormInputPo[],
   keptIds: ReadonlySet<string> = new Set(),
-): CharacterFormPo[] {
-  return forms.map(({ id, name, imageAssetId, width, height, frame }, position) => ({
+): (FormRowPo & Pick<TokenFormInputPo, 'phases'>)[] {
+  return forms.map(({ id, name, imageAssetId, width, height, frame, phases }, position) => ({
     id: keptIds.has(id) ? id : crypto.randomUUID(),
     position,
     name,
@@ -78,7 +79,27 @@ export function formRowsOf(
     width,
     height,
     frame,
+    phases,
   }));
+}
+
+/** A saved form without its phases: the row of `token_forms` (the phases go to their own table).
+ *
+ *  Example: `db.insert(tokenForms).values(forms.map(formRowOnly))` */
+export function formRowOnly<Form extends Readonly<{ phases?: unknown }>>(
+  form: Form,
+): Omit<Form, 'phases'> {
+  const entries = Object.entries(form).filter(([key]) => key !== 'phases');
+  return Object.fromEntries(entries) as Omit<Form, 'phases'>;
+}
+
+/** The phase lists of saved forms, held by each form.
+ *
+ *  Example: `phases.replace(formPhasesOf(saved))` */
+export function formPhasesOf(
+  forms: readonly Readonly<{ id: string; phases: TokenFormInputPo['phases'] }>[],
+): { holder: { formId: string }; phases: TokenFormInputPo['phases'] }[] {
+  return forms.map(({ id, phases }) => ({ holder: { formId: id }, phases }));
 }
 
 /** The forms of a free token as saved (`formRowsOf`).
@@ -94,7 +115,11 @@ export function savedFormsOf(
 
 /** The forms of tokens. Several statements: run it on a DAO built with the `tx`. */
 export class TokenFormsDao {
-  constructor(private readonly db: DatabaseExecutor) {}
+  private readonly phases: TokenBarPhasesDao;
+
+  constructor(private readonly db: DatabaseExecutor) {
+    this.phases = new TokenBarPhasesDao(db);
+  }
 
   /** Replaces the forms of `tokenId` with `forms`, in their order, keeping the ids it had. The
    *  dropped active form leaves the token without one (FK set null): the caller writes the
@@ -106,7 +131,9 @@ export class TokenFormsDao {
       .returning({ id: tokenForms.id });
     if (forms.length === 0) return;
     const keptIds = new Set(dropped.map(({ id }) => id));
-    await this.db.insert(tokenForms).values(savedFormsOf(tokenId, forms, keptIds));
+    const saved = savedFormsOf(tokenId, forms, keptIds);
+    await this.db.insert(tokenForms).values(saved.map(formRowOnly));
+    await this.phases.replace(formPhasesOf(saved));
   }
 
   /** Copies the forms of each `copy_map.old_id` token to its `new_id` with new ids, and points

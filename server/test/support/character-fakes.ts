@@ -1,3 +1,4 @@
+import { AssetsDaoFake } from './assets-fakes';
 import type { CharacterRow } from '../../src/modules/characters/characters.dao';
 import type { TokenRow } from '../../src/modules/tokens/tokens.dao';
 import { CharacterPublisherFake, CharactersDaoFake } from './characters-fakes';
@@ -37,6 +38,7 @@ export function lyraCharacterRow(): CharacterRow {
       }),
     ],
     forms: [],
+    barPhases: [],
     controllerIds: [BIA_ID],
     holderRole: 'player',
     conditions: [],
@@ -53,6 +55,7 @@ export function linkedLyraRow(overrides: Partial<TokenRow['token']> = {}): Token
     bars: [],
     controllerIds: [],
     forms: [],
+    barPhases: [],
     patrol: null,
   };
 }
@@ -68,7 +71,7 @@ export function kaelRow(): TokenRow {
     row: 2,
   });
   const pv = pvBar({ id: `${KAEL_ID}-pv`, tokenId: KAEL_ID, current: 10, max: 10 });
-  return { token, bars: [pv], controllerIds: [CAIO_ID], forms: [], patrol: null };
+  return { token, bars: [pv], controllerIds: [CAIO_ID], forms: [], barPhases: [], patrol: null };
 }
 
 /** Vharn with Ana master, Bia and Caio players; the Salão (group grid, version 4), the public
@@ -111,12 +114,14 @@ export class CharacterTableFake {
   );
   readonly characterPublisher = new CharacterPublisherFake(this.journal);
   readonly clock = new ClockFake(NOW);
+  /** The images of the table (none unless a spec pushes them). */
+  readonly assets = new AssetsDaoFake();
   readonly transaction = new TokenTransactionRunnerFake(
     this.scenes,
     this.tokens,
     this.conditions,
     this.combat,
-    undefined,
+    this.assets,
     new WallsDaoFake([]),
     this.characters,
     this.characterLinks,

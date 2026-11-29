@@ -7,9 +7,16 @@ import { campaignMembers, type CampaignMemberPo } from '../campaigns/campaign-me
 import { campaigns } from '../campaigns/campaigns.po';
 import { ConditionsDao, type ActiveConditionRow } from '../conditions/conditions.dao';
 import { scenes } from '../scenes/scenes.po';
-import { formRowsOf } from '../tokens/token-forms.dao';
+import {
+  PHASES_OF_CHARACTER,
+  TokenBarPhasesDao,
+  phasesJsonSql,
+} from '../tokens/token-bar-phases.dao';
+import { formPhasesOf, formRowOnly, formRowsOf } from '../tokens/token-forms.dao';
 import {
   tokenForms,
+  tokens,
+  type BarPhasePo,
   type BarValuesWritePo,
   type CharacterFormPo,
   type TokenFormInputPo,
@@ -33,14 +40,23 @@ export type WornCharacterRow = Readonly<{
   character: CharacterPo;
   bars: readonly CharacterBarPo[];
   forms: readonly CharacterFormPo[];
+  /** The phases of the main bar its tokens follow while they show no form. */
+  barPhases: readonly BarPhasePo[];
   controllerIds: readonly string[];
   holderRole: CampaignMemberPo['role'] | null;
 }>;
 
+/** A token that wears a character, as the phase of its main bar needs it (in any grid). */
+export type LinkedTokenPo = Readonly<{
+  tokenId: string;
+  activeFormId: string | null;
+  hidden: boolean;
+}>;
+
 /** A character whole: what its tokens wear and its active conditions (every `character:changed`
- *  carries them). */
+ *  carries them); `linkedTokens` only when it holds bar phases (none read otherwise). */
 export type CharacterRow = WornCharacterRow &
-  Readonly<{ conditions: readonly ActiveConditionRow[] }>;
+  Readonly<{ conditions: readonly ActiveConditionRow[]; linkedTokens?: readonly LinkedTokenPo[] }>;
 
 /** A character to insert: its bars in order (their position) and its controllers. */
 export type NewCharacterRow = Readonly<{
@@ -62,7 +78,7 @@ const CONTROLLER_IDS = sql<string[]>`coalesce((${sql.raw(
 
 // The same way: one json column, so the forms cost no statement of their own.
 const FORMS_OF_CHARACTER = sql<CharacterFormPo[]>`coalesce((${sql.raw(
-  `select json_agg(json_build_object('id', f.id, 'position', f.position, 'name', f.name, 'imageAssetId', f.image_asset_id, 'width', f.width, 'height', f.height, 'frame', f.frame) order by f.position) from token_forms AS f where f.character_id = "characters"."id"`,
+  `select json_agg(json_build_object('id', f.id, 'position', f.position, 'name', f.name, 'imageAssetId', f.image_asset_id, 'width', f.width, 'height', f.height, 'frame', f.frame, 'phases', ${phasesJsonSql('form_id', 'f.id')}) order by f.position) from token_forms AS f where f.character_id = "characters"."id"`,
 )}), '[]'::json)`;
 
 // Past every position a list can hold: the kept forms step aside before taking their new places.
@@ -86,9 +102,18 @@ export type CharactersLockPo = Readonly<{ version: number; owner: UserPlanPo }>;
 
 export class CharactersDao {
   private readonly conditions: ConditionsDao;
+  private readonly phases: TokenBarPhasesDao;
 
   constructor(private readonly db: DatabaseExecutor) {
     this.conditions = new ConditionsDao(db);
+    this.phases = new TokenBarPhasesDao(db);
+  }
+
+  /** The phases of the main bar its tokens follow without a form, replaced as a list.
+   *
+   *  Example: `await dao.replaceBarPhases(lyraId, [{ upTo: 50, imageAssetId: hurtId }])` */
+  async replaceBarPhases(characterId: string, phases: readonly BarPhasePo[]): Promise<void> {
+    await this.phases.replace([{ holder: { characterId }, phases }]);
   }
 
   /** Every character of the table, oldest first, the stored ones included. */
@@ -217,10 +242,11 @@ export class CharactersDao {
     if (forms.length === 0) return;
     if (stay.length > 0) await this.setFormsAside(ofCharacter);
     const rows = formRowsOf(forms, keptIds).map((form) => ({ ...form, characterId }));
-    await this.db.insert(tokenForms).values(rows).onConflictDoUpdate({
+    await this.db.insert(tokenForms).values(rows.map(formRowOnly)).onConflictDoUpdate({
       target: tokenForms.id,
       set: FORM_COLUMNS_FROM_INSERT,
     });
+    await this.phases.replace(formPhasesOf(rows));
   }
 
   /** The sheet the card and the dock open first; `null` = none. The sheet must be the
@@ -302,10 +328,32 @@ export class CharactersDao {
     if (worn.length === 0) return [];
     const ids = worn.map(({ character }) => character.id);
     const conditions = await this.conditions.listOfCharacters(ids);
+    const linked = await this.linkedTokensOf(worn.filter(holdsBarPhases));
     return worn.map((row) => ({
       ...row,
       conditions: conditions.filter(({ characterId }) => characterId === row.character.id),
+      ...(linked.has(row.character.id) ? { linkedTokens: linked.get(row.character.id) } : {}),
     }));
+  }
+
+  // The tokens of the characters that hold bar phases, in every grid; no such character, no query.
+  private async linkedTokensOf(
+    phased: readonly WornCharacterRow[],
+  ): Promise<ReadonlyMap<string, LinkedTokenPo[]>> {
+    const ids = phased.map(({ character }) => character.id);
+    if (ids.length === 0) return new Map();
+    const found = await this.db
+      .select({
+        characterId: tokens.characterId,
+        tokenId: tokens.id,
+        activeFormId: tokens.activeFormId,
+        hidden: tokens.hidden,
+      })
+      .from(tokens)
+      .where(inArray(tokens.characterId, ids));
+    const byCharacter = new Map(ids.map((id) => [id, [] as LinkedTokenPo[]]));
+    for (const { characterId, ...token } of found) byCharacter.get(characterId ?? '')?.push(token);
+    return byCharacter;
   }
 
   // Two statements: the characters with their controllers, forms and holder, then all their bars.
@@ -316,6 +364,7 @@ export class CharactersDao {
         holderRole: campaignMembers.role,
         controllerIds: CONTROLLER_IDS,
         forms: FORMS_OF_CHARACTER,
+        barPhases: PHASES_OF_CHARACTER,
       })
       .from(characters)
       .leftJoin(campaignMembers, holderMembership)
@@ -323,10 +372,11 @@ export class CharactersDao {
       .orderBy(asc(characters.createdAt), asc(characters.id));
     if (found.length === 0) return [];
     const bars = await this.barsOf(found.map(({ character }) => character.id));
-    return found.map(({ character, holderRole, controllerIds, forms }) => ({
+    return found.map(({ character, holderRole, controllerIds, forms, barPhases }) => ({
       character,
       bars: bars.filter((bar) => bar.characterId === character.id),
       forms,
+      barPhases,
       controllerIds,
       holderRole,
     }));
@@ -339,4 +389,8 @@ export class CharactersDao {
       .where(inArray(characterBars.characterId, [...characterIds]))
       .orderBy(asc(characterBars.position));
   }
+}
+
+function holdsBarPhases({ barPhases, forms }: WornCharacterRow): boolean {
+  return barPhases.length > 0 || forms.some(({ phases }) => phases.length > 0);
 }
