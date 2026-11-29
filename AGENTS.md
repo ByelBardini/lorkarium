@@ -23,6 +23,7 @@ Leia este arquivo **antes** de explorar ou alterar o código. O produto está de
 client/                  # Front React + Vite (dev em http://localhost:5173); alias @/* → src/*
 client/src/lib/utils.ts  # O `cn` gerado pelo shadcn (aliases do components.json)
 client/scripts/generate-condition-icons.ts # `pnpm icons` (predev/build): SVG brancos em client/public/condition-icons/<versão>/ (gerado, fora do git); `pnpm icons:keys`: a lista do contrato e a versão (versionadas)
+client/scripts/build-mockup.ts # `pnpm --filter @lorkarium/client mockup <telas> [saída]` (config em client/vite.mockup.config.ts): as telas `*.mockup.tsx` de um plano num index.html só, com os componentes e tokens reais (ver docs/context/client/estrutura.md)
 client/src/code-editor/  # CodeMirror 6 (o único lugar que o importa, por `lazy`): o campo de código do editor de modelo de ficha
 client/src/components/color-picker/ # Seletor de cor personalizada (popover, cores salvas); `hex-color-canvas.tsx` é o único import do `react-colorful`
 client/src/components/human-check/ # Widget do Cloudflare Turnstile (cadastro e "esqueci a senha"): o único lugar que carrega o script da Cloudflare
@@ -47,12 +48,13 @@ LICENSE.md, NOTICE.md     # AGPL-3.0-only na raiz (texto da gnu.org, fora do pre
 SECURITY.md, CONTRIBUTING.md, CODE_OF_CONDUCT.md # Comunidade do GitHub: falha em particular, PR com DCO (`git commit -s`), Contributor Covenant 2.1 pt-BR
 docs/spec.md             # Planejamento e arquitetura do produto (escopo, modelo, API, eventos, segurança, fases)
 docs/context/            # Memória do projeto para agentes de IA: <area>.md é o índice, <area>/ o detalhe
-docs/plans/              # Planos do /planejamento, /construir-tela e /refatorar
-.claude/commands/        # /commit, /planejamento, /executar-plano, /atualizar-contexto, /melhorar-skills, /construir-tela, /refatorar-server, /refatorar-client, /testar
+docs/plans/              # Planos (fora do git): pasta do /planejamento e do /construir-tela (README + fases + telas/), arquivo único do /refatorar
+.claude/commands/        # /commit, /executar-plano, /atualizar-contexto, /melhorar-skills, /refatorar-server, /refatorar-client, /testar; /planejamento e /construir-tela são portas da skill planejar
 .claude/skills/refatorar/          # /refatorar <alvo>: driver de diagnóstico estático do monorepo inteiro + refatoração em fases
 .claude/skills/testar/             # /testar <alvo>: driver de auditoria dos specs + cenários do contrato → vermelho → verde → prova de que morde
 .claude/skills/desenvolver-server/ # /desenvolver-server <pedido>: fatia nova do server camada por camada, com driver de conferência de camadas
-.claude/skills/executar-plano/     # /executar-plano <plano>: orquestrador — driver reparte as fases em ondas de sessões paralelas no mesmo checkout (dono por arquivo, trava em trava.mjs), portão por onda, /atualizar-contexto e /commit no fim; travas e notas em docs/plans/.execucao/
+.claude/skills/planejar/           # /planejamento <pedido> e /construir-tela <html>: grill pela árvore de decisões, telas com os componentes reais num artifact (galho telas.md), plano em pasta (README + fase-NN-<área>-<slug>.md) pelo modelo/, conferido pelo driver do /executar-plano
+.claude/skills/executar-plano/     # /executar-plano <plano>: orquestrador — driver reparte as fases em ondas de sessões paralelas no mesmo checkout (dono por arquivo, trava em trava.mjs), portão por onda, /atualizar-contexto e /commit no fim; travas e notas em `.execucao/` (dentro da pasta do plano; docs/plans/.execucao/ no arquivo único); o portão roda a lente `interface` contra a linha de base da onda
 ```
 
 O tabuleiro do client vive em `client/src/renderer/` (PixiJS, sem React); os dados 3D em `packages/dice-renderer/` (`@lorkarium/dice-renderer`, three.js, sem React; o client o carrega por `import()` em `client/src/features/dice/app-dice-renderer.ts`), e a física deles em `server/src/infrastructure/dice-physics/` (cannon-es). O Socket.IO do server vive em `server/src/realtime/` (ver `docs/context/server.md`, Tempo real).
