@@ -121,3 +121,14 @@ describe('BarPhasesEditor', () => {
     expect(changes.at(-1)?.[0]?.upTo).toBe(100);
   });
 });
+
+describe('BarPhasesEditor, the names of the controls', () => {
+  // Regression: the slider was "Até (%), arrastar", and a label lookup by part of the name (the
+  // e2e, a screen reader's list) found two controls for "Até (%)" (CI of 2026-11-29).
+  it('only the typed field answers to "Até (%)"; the slider has a name of its own', () => {
+    render(<Harness initial={[{ upTo: 40, imageAssetId: HURT_ID }]} />);
+
+    expect(screen.getAllByLabelText(/Até \(%\)/)).toHaveLength(1);
+    expect(screen.getByRole('slider', { name: 'Arrastar a porcentagem' })).toBeInTheDocument();
+  });
+});

@@ -20,7 +20,7 @@ async function addPvAndHurtPhase(admin: Page): Promise<void> {
   await dialog.getByRole('button', { name: 'Nova fase' }).click();
   await dialog.getByLabel('Arquivo da imagem da fase').setInputFiles(HURT_IMAGE);
   await expect(dialog.getByRole('button', { name: 'Trocar imagem da fase' })).toBeVisible();
-  await expect(dialog.getByLabel('Até (%)')).toHaveValue('50');
+  await expect(dialog.getByLabel('Até (%)', { exact: true })).toHaveValue('50');
   await dialog.getByRole('button', { name: 'Salvar' }).click();
   await expect(dialog).toBeHidden();
 }

@@ -69,6 +69,7 @@ O diálogo em que se cria e ajusta um token: a prévia ao lado (que é também o
 
 ## Armadilhas
 
+- Dois controles do mesmo valor (o campo "Até (%)" e o slider das fases) precisam de nomes que não se contenham: o `getByLabel` do Playwright e a lista de controles do leitor de tela casam por trecho, e "Até (%), arrastar" fazia "Até (%)" achar dois. O slider é "Arrastar a porcentagem".
 - O nome acessível de um elemento junta o texto dos filhos aparando cada um: o espaço entre "Barras" e o número (ou "(com erro)") vai como `{' '}` fora do span.
 - O `look` do `addForm` recebe o `TokenFormValues` inteiro: espalhá-lo na forma base levava campos a mais e o `tokenFormsDto` (estrito) recusava sem erro de nome, então o "Salvar" não fazia nada. A base pega campo a campo.
 - O `width` e o `height` do `TokenFormValues` são números: o `previewMetaOf` e a prévia leem direto, e o texto com vírgula é só o `cellsText` na tela.

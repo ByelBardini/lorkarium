@@ -184,7 +184,7 @@ function PhaseRow({ phase, band, images, onChange, onRemove }: PhaseRowProps): R
           </span>
         </div>
         <Slider
-          aria-label="Até (%), arrastar"
+          aria-label="Arrastar a porcentagem"
           aria-valuetext={`${percent || 0}%`}
           min={0}
           max={100}
