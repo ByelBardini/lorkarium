@@ -21,7 +21,7 @@ beforeEach(async () => {
 type Images = Readonly<{ hurt: string; rage: string; wolfHurt: string }>;
 
 // The dragon: PV 32/45 (71%, only for its controllers) under "up to 75%" (hurt) and "up to 30%"
-// (rage); its forms are the Lobo, with "up to 90%" (wolf hurt), and the Corvo, with none.
+// (rage); its forms are its base (the Dragão, which follows those), the Lobo, with "up to 90%" (wolf hurt), and the Corvo, with none.
 async function dragonTable() {
   const ana = await live.atTable(live.ana, live.vharn);
   const bia = await live.atTable(live.bia, live.vharn);
@@ -39,6 +39,7 @@ async function dragonTable() {
   await send(ana, 'token:create', tokenCommandFor(live.vharn, live.bia.id, { barPhases }));
   const dragon = await createdTokenOf(created);
   const forms = [
+    formOf('Dragão', []),
     formOf('Lobo', [{ upTo: 90, imageAssetId: images.wolfHurt }]),
     formOf('Corvo', []),
   ];
@@ -155,6 +156,18 @@ describe('the phase image follows the main bar', () => {
     };
 
     const event = await phaseEventOf(caio, () => send(ana, 'token:restyleMany', restyle));
+
+    expect(event.changes).toEqual([{ tokenId: dragon.id, phaseImageAssetId: images.hurt }]);
+  });
+
+  it('back to the base form, the dragon follows its own phases again', async () => {
+    const { ana, caio, images, dragon } = await dragonTable();
+    const at = (formId: string) => ({ ...envelope(live.vharn.id), tokenId: dragon.id, formId });
+    await send(ana, 'token:setForm', at(formIdOf(dragon, 'Lobo')));
+
+    const event = await phaseEventOf(caio, () =>
+      send(ana, 'token:setForm', at(formIdOf(dragon, 'Dragão'))),
+    );
 
     expect(event.changes).toEqual([{ tokenId: dragon.id, phaseImageAssetId: images.hurt }]);
   });
