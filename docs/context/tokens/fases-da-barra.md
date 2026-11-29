@@ -1,6 +1,6 @@
 # Tokens — fases da barra principal
 
-A arte do token muda pela % da 1ª barra (posição 0): cada fase é "até X%" → uma imagem, para fases de chefe. O token (sem forma ativa) tem a sua lista; cada forma pode ter a dela; lista vazia = a arte de sempre. Hub: [`../tokens.md`](../tokens.md); regra em [`../game-core/barra.md`](../game-core/barra.md) (`barPhaseImageOf`, `phaseListOf`); DTOs em [`../contracts/formas.md`](../contracts/formas.md) (`token-bar-phase.dto.ts`).
+A arte do token muda pela % da 1ª barra (posição 0): cada fase é "até X%" → uma imagem, para fases de chefe. O token tem a sua lista, que vale sem forma ativa **e na forma base** (a 1ª; o `phases` da base fica vazio e não é usado); cada outra forma pode ter a dela; lista vazia = a arte de sempre. Hub: [`../tokens.md`](../tokens.md); regra em [`../game-core/barra.md`](../game-core/barra.md) (`barPhaseImageOf`, `phaseListOf`); DTOs em [`../contracts/formas.md`](../contracts/formas.md) (`token-bar-phase.dto.ts`).
 
 ## Banco (`tokens.po.ts`, migração `0131_token_bar_phases`)
 
@@ -35,4 +35,4 @@ A arte do token muda pela % da 1ª barra (posição 0): cada fase é "até X%" �
 
 - Unit: `token-plan.bo.spec.ts` (fases por lista, Apoiador na mesa Grátis com `holder: 'account'`, excedente), `tokens.service-phases.spec.ts` (redação, mantém sem a lista, `ASSET_NOT_FOUND`, Grátis, Apoiador, não lê o plano à toa, criar), `token-phase-images.spec.ts`. Fakes: `AccountPlansFake` (no `TokenTransactionRunnerFake`, `plans` e `reads`), `BoardPublisherFake.phaseImageChanges`, `CharacterTableFake.assets`.
 - Integração `token-bar-phases-dao.spec.ts`: ordem do limiar, mesma contagem de consultas, colar em 2 comandos, `update` com e sem a lista, formas regravadas, `copyScene`, cascade, asset apagado (`imageAssetId: null`), os `CHECK`s (101, dois donos), limiar repetido (único), índice da imagem (`foreign-key-indexes.spec.ts`), Quelm, personagem.
-- Integração: `token-bar-phases.spec.ts` (Bia × Caio, evento, Quelm, Grátis, `[]` limpa, `userId` forjado), `token-phase-events.spec.ts` (barra, Lobo com fases, Corvo sem, restyle, mesma fase sem evento, escondido, Quelm, ligado no `character:changed`), `character-bar-phases.spec.ts` (Salão e Estrada, Caio sem limiares, desligar, ligar).
+- Integração: `token-bar-phases.spec.ts` (Bia × Caio, evento, Quelm, Grátis, `[]` limpa, `userId` forjado), `token-phase-events.spec.ts` (barra, Lobo com fases, de volta à base (as do token), Corvo sem, restyle, mesma fase sem evento, escondido, Quelm, ligado no `character:changed`), `character-bar-phases.spec.ts` (Salão e Estrada, Caio sem limiares, desligar, ligar).
