@@ -1,45 +1,106 @@
-import { useState } from 'react';
-import Cropper, { type Area, type Point } from 'react-easy-crop';
+import { useRef } from 'react';
+import Cropper, {
+  getInitialCropFromCroppedAreaPercentages,
+  type Area,
+  type MediaSize,
+  type Size,
+} from 'react-easy-crop';
 import { useImageDataUrl } from '@/lib/use-image-data-url';
 import type { ImageCropRect } from '@/services/assets-api';
-import { CROP_ZOOM_MAX, CROP_ZOOM_MIN } from './crop-zoom';
+import { CROP_ZOOM_RANGE, type CropPosition, type CropZoomRange } from './crop-zoom';
+
+/** The natural size of the image, in px. */
+export type CropImageSize = Readonly<{ width: number; height: number }>;
 
 export type CropAreaProps = Readonly<{
-  /** The chosen file, shown upright (the browser applies the EXIF orientation). */
-  image: Blob;
+  /** A chosen file (shown upright: the browser applies the EXIF orientation) or an image URL. */
+  image: Blob | string;
   /** `width / height` of the frame: 1, 2 or 3. */
   aspect: number;
+  /** A rectangle (the default) or the circle inscribed in it. */
+  shape?: 'rect' | 'round';
+  /** The slider zoom, 1× to 3×. */
   zoom: number;
   onZoomChange: (zoom: number) => void;
+  /** How many react-easy-crop zooms one slider zoom is (1 by default): its zoom 1 is the frame
+   *  filling the image's short side, which may not be where the slider starts. */
+  zoomScale?: number;
+  /** The slider zooms allowed; 1× to 3× by default. */
+  zoomRange?: CropZoomRange;
+  position: CropPosition;
+  onPositionChange: (position: CropPosition) => void;
+  /** Where to start, once the image size is known: a rectangle in percent of the image. */
+  initialAreaOf?: (image: CropImageSize) => ImageCropRect;
   /** The framed rectangle in percent (0..100) of the image, once the person stops moving it. */
   onAreaChange: (area: ImageCropRect) => void;
+  onImageLoad?: (image: CropImageSize) => void;
+  onImageFail?: () => void;
 }>;
+
+type CropFrameProps = CropAreaProps & Readonly<{ imageUrl: string | null }>;
 
 /** Where the person drags and zooms the image under a frame of fixed aspect; the only place of
  *  `react-easy-crop`. Load it with `lazy`.
  *
  *  Example: `const CropArea = lazy(() => import('@/components/image-crop/crop-area'))` */
 export default function CropArea(props: CropAreaProps): React.JSX.Element {
+  if (typeof props.image === 'string') return <CropFrame {...props} imageUrl={props.image} />;
+  return <FileCropFrame {...props} image={props.image} />;
+}
+
+function FileCropFrame(props: CropAreaProps & Readonly<{ image: Blob }>): React.JSX.Element {
   const imageUrl = useImageDataUrl(props.image);
-  const [position, setPosition] = useState<Point>({ x: 0, y: 0 });
+  return <CropFrame {...props} imageUrl={imageUrl} />;
+}
+
+function CropFrame(props: CropFrameProps): React.JSX.Element {
+  const cropSize = useRef<Size | null>(null);
+  const scale = props.zoomScale ?? 1;
+  const range = props.zoomRange ?? CROP_ZOOM_RANGE;
   return (
     <div className="relative h-72 w-full overflow-hidden rounded-md bg-black">
-      {imageUrl && (
+      {props.imageUrl && (
         <Cropper
-          image={imageUrl}
+          image={props.imageUrl}
           aspect={props.aspect}
-          crop={position}
-          zoom={props.zoom}
-          minZoom={CROP_ZOOM_MIN}
-          maxZoom={CROP_ZOOM_MAX}
-          onCropChange={setPosition}
-          onZoomChange={props.onZoomChange}
+          cropShape={props.shape ?? 'rect'}
+          crop={props.position}
+          zoom={props.zoom * scale}
+          minZoom={range.min * scale}
+          maxZoom={range.max * scale}
+          onCropChange={props.onPositionChange}
+          onZoomChange={(zoom) => props.onZoomChange(zoom / scale)}
+          onCropSizeChange={(size) => {
+            cropSize.current = size;
+          }}
+          onMediaLoaded={(media) => startCrop(props, media, cropSize.current)}
           onCropComplete={(area: Area) => props.onAreaChange(rectOf(area))}
-          mediaProps={{ alt: 'Imagem a recortar' }}
+          mediaProps={{ alt: 'Imagem a recortar', onError: props.onImageFail }}
         />
       )}
     </div>
   );
+}
+
+// react-easy-crop reads its own initial area before it tells the media size, so an area that
+// depends on that size is applied here, by the same conversion it uses.
+function startCrop(props: CropAreaProps, media: MediaSize, cropSize: Size | null): void {
+  const image = { width: media.naturalWidth, height: media.naturalHeight };
+  props.onImageLoad?.(image);
+  const area = props.initialAreaOf?.(image);
+  if (!area || !cropSize) return;
+  const scale = props.zoomScale ?? 1;
+  const range = props.zoomRange ?? CROP_ZOOM_RANGE;
+  const start = getInitialCropFromCroppedAreaPercentages(
+    area,
+    media,
+    0,
+    cropSize,
+    range.min * scale,
+    range.max * scale,
+  );
+  props.onPositionChange(start.crop);
+  props.onZoomChange(start.zoom / scale);
 }
 
 function rectOf(area: Area): ImageCropRect {

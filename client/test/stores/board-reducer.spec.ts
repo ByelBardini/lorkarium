@@ -151,6 +151,41 @@ describe('applyBoardEvent, facing and look', () => {
     expect(next.tokens[0]).toMatchObject({ flipX: true, flipY: false, frame: 'round' });
   });
 
+  it('token:restyledMany with a framing gives it to the token, its frame kept', () => {
+    const framing = { x: 0.5, y: 0.25, zoom: 2 };
+    const board = vharnBoard({ tokens: [lyra({ frame: 'round' })] });
+
+    const next = applyBoardEvent(board, {
+      type: 'tokensRestyled',
+      payload: { ...vharnEventBase(5), tokenIds: [LYRA_ID], style: { frame: 'round', framing } },
+    });
+
+    expect(next.tokens[0]).toMatchObject({ frame: 'round', framing });
+  });
+
+  it('token:restyledMany without a framing keeps the one the token had', () => {
+    const framing = { x: 0.5, y: 0.25, zoom: 2 };
+    const board = vharnBoard({ tokens: [lyra({ frame: 'round', framing })] });
+
+    const next = applyBoardEvent(board, {
+      type: 'tokensRestyled',
+      payload: { ...vharnEventBase(5), tokenIds: [LYRA_ID], style: { flipX: true } },
+    });
+
+    expect(next.tokens[0]?.framing).toEqual(framing);
+  });
+
+  it('token:restyledMany with a null framing centers the image again', () => {
+    const board = vharnBoard({ tokens: [lyra({ framing: { x: 0.5, y: 0.25, zoom: 2 } })] });
+
+    const next = applyBoardEvent(board, {
+      type: 'tokensRestyled',
+      payload: { ...vharnEventBase(5), tokenIds: [LYRA_ID], style: { framing: null } },
+    });
+
+    expect(next.tokens[0]?.framing).toBeNull();
+  });
+
   it('token:restyledMany with a null image takes the image away', () => {
     const board = vharnBoard({ tokens: [lyra({ imageAssetId: KAEL_ID })] });
 

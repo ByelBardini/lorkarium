@@ -63,6 +63,7 @@ describe('TokenContextMenu, "Editar token…"', () => {
           onApplyCondition={() => undefined}
           onChangeImage={() => undefined}
           onChangeAura={() => undefined}
+          onFrameRound={() => undefined}
           {...(withEdit && { onEditToken: (tokenId: string) => editOf.push(tokenId) })}
           onClose={() => (closed += 1)}
         />

@@ -26,9 +26,21 @@ describe('tokenViewsOf, the image of the phase', () => {
     expect(view?.art).toEqual({
       url: `/api/assets/${HURT_ID}`,
       frame: 'square',
+      framing: null,
       flipX: true,
       flipY: false,
     });
+  });
+
+  it('the image of a phase is drawn centered: the framing belongs to the token image', () => {
+    const framing = { x: 0.5, y: 0.2, zoom: 2 };
+
+    expect(
+      viewOf({ imageAssetId: PORTRAIT_ID, phaseImageAssetId: HURT_ID, framing })?.art?.framing,
+    ).toBeNull();
+    expect(
+      viewOf({ imageAssetId: PORTRAIT_ID, phaseImageAssetId: null, framing })?.art?.framing,
+    ).toEqual(framing);
   });
 
   it('out of every phase (null) it draws its own image', () => {

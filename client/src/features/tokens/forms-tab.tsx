@@ -11,13 +11,17 @@ import { SegmentField, type SegmentOption } from '@/components/segment-field';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { initialsOf } from '@lorkarium/game-core';
-import type { AssetsApi } from '@/services/assets-api';
+import { assetUrlOf, type AssetsApi } from '@/services/assets-api';
 import { BarPhasesEditor } from './bar-phases-editor';
 import { FormCard } from './form-card';
 import { FormImageField } from './form-image-field';
 import {
   addForm,
+  applyFormFraming,
+  askFormFraming,
   canAddForm,
+  chooseFormFrame,
+  dropFormFraming,
   duplicateForm,
   makeBaseForm,
   patchForm,
@@ -30,6 +34,8 @@ import {
   type FormsFormValues,
 } from './forms-form-state';
 import { SizeField } from './size-field';
+import { TokenFramingDialog } from './token-framing-dialog';
+import { FRAMING_TEXT } from './token-messages';
 
 /** An update of the list: functional, so an image that arrives after its upload keeps the rest. */
 export type FormsUpdate = (update: (forms: FormsFormValues) => FormsFormValues) => void;
@@ -112,7 +118,25 @@ export function FormsTab(props: FormsTabProps): React.JSX.Element {
         />
       )}
       <FormCards {...props} newId={newId} />
+      <FormFramingDialog forms={forms} onChange={onChange} />
     </div>
+  );
+}
+
+type FormFramingDialogProps = Readonly<{ forms: FormsFormValues; onChange: FormsUpdate }>;
+
+// Applying only changes the draft: "Salvar" of the editor is what needs the table connection.
+function FormFramingDialog({ forms, onChange }: FormFramingDialogProps): React.JSX.Element | null {
+  const form = forms.list.find(({ id }) => id === forms.framingFormId);
+  if (!form?.imageAssetId) return null;
+  return (
+    <TokenFramingDialog
+      imageUrl={assetUrlOf(form.imageAssetId)}
+      framing={form.framing}
+      online
+      onApply={(framing) => onChange((current) => applyFormFraming(current, framing))}
+      onCancel={() => onChange(dropFormFraming)}
+    />
   );
 }
 
@@ -191,6 +215,7 @@ function FormEditor(props: FormEditorProps): React.JSX.Element {
           imageAssetId={form.imageAssetId}
           initials={initialsOf(form.name) || '?'}
           round={form.frame === 'round'}
+          framing={form.framing}
           onChange={(asset) => patch({ imageAssetId: asset?.id ?? null })}
         />
         <div className="flex min-w-0 flex-1 flex-col gap-4">
@@ -205,8 +230,18 @@ function FormEditor(props: FormEditorProps): React.JSX.Element {
             value={form.frame}
             options={FRAME_OPTIONS}
             fill
-            onChange={(frame) => patch({ frame })}
+            onChange={(frame) => onChange((current) => chooseFormFrame(current, form.id, frame))}
           />
+          {form.frame === 'round' && form.imageAssetId && (
+            <Button
+              type="button"
+              variant="outline"
+              className="self-start"
+              onClick={() => onChange((current) => askFormFraming(current, form.id))}
+            >
+              {FRAMING_TEXT.adjust}
+            </Button>
+          )}
         </div>
       </div>
       <div className="border-t border-border p-4">

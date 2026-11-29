@@ -1,4 +1,4 @@
-import { CONE_ANGLE_MAX, type TokenAuraDto } from '@lorkarium/contracts';
+import { CONE_ANGLE_MAX, type TokenAuraDto, type TokenFramingDto } from '@lorkarium/contracts';
 import { useState } from 'react';
 import { ImageSourceButtons } from '@/components/image-source-buttons';
 import { useImageSender, type ImageSender } from '@/components/use-image-sender';
@@ -25,6 +25,8 @@ export type TokenPreviewProps = Readonly<{
   onImage: (assetId: string | null) => void;
   /** The scene's cell: the glow of the light is read in its unit. */
   distance: SceneDistance;
+  /** The part of the image the round disc shows, as on the board (`null`/absent: centered). */
+  framing?: TokenFramingDto | null;
 }>;
 
 // One cell of the illustration, and the largest the disc grows (a 4 × 4 already fills it).
@@ -55,7 +57,12 @@ export function TokenPreview(props: TokenPreviewProps): React.JSX.Element {
       aria-busy={sender.busy}
       className="flex flex-row items-start gap-4 md:h-full md:flex-col md:items-stretch"
     >
-      <PreviewStage form={form} sender={sender} distance={props.distance} />
+      <PreviewStage
+        form={form}
+        sender={sender}
+        distance={props.distance}
+        framing={props.framing ?? null}
+      />
       <div className="flex min-w-0 flex-1 flex-col gap-4">
         <div className="flex flex-col gap-1 md:text-center">
           <span
@@ -87,10 +94,12 @@ type PreviewStageProps = Readonly<{
   form: TokenFormValues;
   sender: ImageSender;
   distance: SceneDistance;
+  framing: TokenFramingDto | null;
 }>;
 
 // The picture takes a dropped or pasted image ("Solta aqui" while a file is over it).
-function PreviewStage({ form, sender, distance }: PreviewStageProps): React.JSX.Element {
+function PreviewStage(props: PreviewStageProps): React.JSX.Element {
+  const { form, sender, distance } = props;
   const [over, setOver] = useState(false);
   return (
     <div
@@ -116,7 +125,7 @@ function PreviewStage({ form, sender, distance }: PreviewStageProps): React.JSX.
     >
       <AuraGlow form={form} distance={distance} />
       <LightGlow form={form} distance={distance} />
-      <PreviewDisc form={form} />
+      <PreviewDisc form={form} framing={props.framing} />
       {over && (
         <span className="absolute inset-0 grid place-items-center bg-panel/80 text-sm font-semibold text-primary">
           Solta aqui
@@ -239,7 +248,9 @@ function glowOf(rgb: string): string {
   return `radial-gradient(circle, rgb(${rgb} / 0.22) 0%, rgb(${rgb} / 0.08) 55%, rgb(${rgb} / 0) 70%)`;
 }
 
-function PreviewDisc({ form }: Readonly<{ form: TokenFormValues }>): React.JSX.Element {
+type PreviewDiscProps = Readonly<{ form: TokenFormValues; framing: TokenFramingDto | null }>;
+
+function PreviewDisc({ form, framing }: PreviewDiscProps): React.JSX.Element {
   const width = discPx(form.width);
   const height = discPx(form.height);
   const firstBar = form.bars[0];
@@ -260,6 +271,7 @@ function PreviewDisc({ form }: Readonly<{ form: TokenFormValues }>): React.JSX.E
           initials={form.initials || '?'}
           imageAssetId={form.imageAssetId}
           round
+          framing={framing}
           alt="Imagem escolhida"
           className="size-full tracking-[0.04em]"
         />

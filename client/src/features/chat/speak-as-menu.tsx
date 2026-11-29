@@ -17,7 +17,10 @@ import { TokenFace } from '@/features/tokens/token-face';
 const SELF = 'self';
 
 /** What the menu shows of a voice, a token's or a character's (they share these fields). */
-export type SpeakAsFace = Pick<TokenDto, 'id' | 'name' | 'initials' | 'imageAssetId' | 'frame'>;
+export type SpeakAsFace = Pick<
+  TokenDto,
+  'id' | 'name' | 'initials' | 'imageAssetId' | 'frame' | 'framing'
+>;
 
 export type SpeakAsMenuProps = Readonly<{
   /** The characters the viewer controls, on a grid or not. */
@@ -91,6 +94,7 @@ function CharacterFace({ token }: Readonly<{ token: SpeakAsFace }>): React.JSX.E
       initials={token.initials}
       imageAssetId={token.imageAssetId}
       round={token.frame === 'round'}
+      framing={token.framing}
       className="grid size-5 place-items-center bg-muted font-display text-[10px] font-semibold"
     />
   );

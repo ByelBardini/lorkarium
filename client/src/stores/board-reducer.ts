@@ -342,15 +342,17 @@ function restyledToken(token: TokenDto, style: TokensRestyledDto['style']): Toke
   return { ...token, ...style, activeFormId };
 }
 
-// Without `box` the token keeps its size: only the image, the frame and the form switch.
+// Without `box` the token keeps its size: only the image, its frame and framing, and the form
+// switch.
 function withForm(tokens: readonly TokenDto[], change: TokenFormChangedDto): TokenDto[] {
-  const { tokenId, activeFormId, imageAssetId, frame, box } = change;
+  const { tokenId, activeFormId, imageAssetId, frame, framing, box } = change;
   return mapToken(tokens, tokenId, (token) => ({
     ...token,
     ...box,
     activeFormId,
     imageAssetId,
     frame,
+    framing,
   }));
 }
 

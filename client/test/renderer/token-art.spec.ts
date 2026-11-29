@@ -55,7 +55,7 @@ describe('flipSigns', () => {
 describe('artPlacement', () => {
   it('a round 400 × 600 image flipped on x scales by -0.16 and 0.16, centered on the token', () => {
     const placement = artPlacement(
-      { frame: 'round', flipX: true, flipY: false },
+      { frame: 'round', framing: null, flipX: true, flipY: false },
       PORTRAIT,
       SQUARE_64,
     );
@@ -65,11 +65,66 @@ describe('artPlacement', () => {
 
   it('a square image on a token two cells wide sits in its middle, stretched with it', () => {
     const placement = artPlacement(
-      { frame: 'square', flipX: false, flipY: true },
+      { frame: 'square', framing: null, flipX: false, flipY: true },
       { width: 100, height: 100 },
       { width: 128, height: 64 },
     );
 
     expect(placement).toEqual({ x: 0, y: 0, scaleX: 1.28, scaleY: -0.64 });
+  });
+});
+
+describe('artPlacement with a framing', () => {
+  const FACE = { x: 0.5, y: 0.25, zoom: 2 };
+
+  it('a round 400 × 600 image framed on (0.5, 0.25) at zoom 2 moves its center down and scales by 2', () => {
+    // cover × 2: 128 × 192; the point 0.25 of its height (48 px) on the token center, so the
+    // image center (96 px) sits 48 px below it
+    const placement = artPlacement(
+      { frame: 'round', framing: FACE, flipX: false, flipY: false },
+      PORTRAIT,
+      SQUARE_64,
+    );
+
+    expect(placement.x).toBeCloseTo(0, 9);
+    expect(placement.y).toBeCloseTo(48, 9);
+    expect(placement.scaleX).toBeCloseTo(0.32, 9);
+    expect(placement.scaleY).toBeCloseTo(0.32, 9);
+  });
+
+  it('the square frame ignores the framing: the image fits whole, centered', () => {
+    const framed = artPlacement(
+      { frame: 'square', framing: FACE, flipX: false, flipY: false },
+      PORTRAIT,
+      SQUARE_64,
+    );
+    const plain = artPlacement(
+      { frame: 'square', framing: null, flipX: false, flipY: false },
+      PORTRAIT,
+      SQUARE_64,
+    );
+
+    expect(framed).toEqual(plain);
+  });
+
+  it('flipped on x, the framed picture is mirrored around the token center', () => {
+    // framed on x 0.3: the image center sits 25.6 px right of the token center; mirrored, left
+    const framing = { ...FACE, x: 0.3 };
+    const upright = artPlacement(
+      { frame: 'round', framing, flipX: false, flipY: false },
+      PORTRAIT,
+      SQUARE_64,
+    );
+    const placement = artPlacement(
+      { frame: 'round', framing, flipX: true, flipY: false },
+      PORTRAIT,
+      SQUARE_64,
+    );
+
+    expect(upright.x).toBeCloseTo(25.6, 9);
+    expect(placement.x).toBeCloseTo(-25.6, 9);
+    expect(placement.y).toBeCloseTo(48, 9);
+    expect(placement.scaleX).toBeCloseTo(-0.32, 9);
+    expect(placement.scaleY).toBeCloseTo(0.32, 9);
   });
 });

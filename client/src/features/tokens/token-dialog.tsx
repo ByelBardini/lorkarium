@@ -24,6 +24,7 @@ import type {
 import { AuraEditor } from './aura-editor';
 import type { AuraFormValues } from './aura-form-state';
 import { BarsEditor } from './bars-editor';
+import { lookFramingOf } from './forms-form-state';
 import { FormsTab, type FormsUpdate } from './forms-tab';
 import { TokenBasicsTab } from './token-basics-tab';
 import {
@@ -127,6 +128,7 @@ export function TokenDialog(props: TokenDialogProps): React.JSX.Element {
                 image={{ campaignId: props.scope.campaignId, assets: props.assets }}
                 onImage={dialog.setImage}
                 distance={props.distance}
+                framing={lookFramingOf(dialog.form.imageAssetId, props.token)}
               />
             </aside>
             <TokenTabs props={props} dialog={dialog} />
@@ -273,7 +275,11 @@ function TokenTabs({ props, dialog }: DialogPartProps): React.JSX.Element {
           <FormsTab
             forms={form.forms}
             errors={errors.forms}
-            look={{ ...form, frame: props.token?.frame ?? 'square' }}
+            look={{
+              ...form,
+              frame: props.token?.frame ?? 'square',
+              framing: lookFramingOf(form.imageAssetId, props.token),
+            }}
             activeFormId={props.token?.activeFormId ?? null}
             images={{ campaignId: props.scope.campaignId, assets: props.assets }}
             hasMainBar={form.bars.length > 0}

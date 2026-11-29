@@ -1,4 +1,4 @@
-import type { AssetDto } from '@lorkarium/contracts';
+import type { AssetDto, TokenFramingDto } from '@lorkarium/contracts';
 import { ImageUpIcon, Link2Icon, Trash2Icon } from 'lucide-react';
 import { useRef, useState } from 'react';
 import { ImageLinkField, ImageSendNotice } from '@/components/image-source-buttons';
@@ -16,6 +16,8 @@ export type FormImageFieldProps = Readonly<{
   initials: string;
   /** The disc of a round form; a square form shows a square face. */
   round: boolean;
+  /** The part of the image the round disc shows (`null`: centered). */
+  framing?: TokenFramingDto | null;
   onChange: (asset: AssetDto | null) => void;
 }>;
 
@@ -62,7 +64,8 @@ const GRID_BACKDROP: React.CSSProperties = {
   backgroundSize: '22px 22px',
 };
 
-function ImageTile({ sender, imageAssetId, initials, round }: ImageTileProps): React.JSX.Element {
+function ImageTile(props: ImageTileProps): React.JSX.Element {
+  const { sender, imageAssetId, initials, round } = props;
   const fileInput = useRef<HTMLInputElement>(null);
   return (
     <div
@@ -86,6 +89,7 @@ function ImageTile({ sender, imageAssetId, initials, round }: ImageTileProps): R
             initials={initials}
             imageAssetId={imageAssetId}
             round={round}
+            framing={props.framing}
             className={cn(
               'size-20 bg-muted font-display text-xl text-foreground ring-2 ring-label',
               !round && 'rounded-sm',

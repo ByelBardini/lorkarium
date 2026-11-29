@@ -44,9 +44,18 @@ describe('spawnGhostOf', () => {
     expect(token.art).toEqual({
       url: `/api/assets/${PORTRAIT}`,
       frame: 'round',
+      framing: null,
       flipX: false,
       flipY: false,
     });
+  });
+
+  it('a portrait saved with a framing draws by it, as the token will', () => {
+    const framing = { x: 0.5, y: 0.2, zoom: 2 };
+
+    const { token } = spawnGhostOf(body({ imageAssetId: PORTRAIT, frame: 'round', framing }));
+
+    expect(token.art?.framing).toEqual(framing);
   });
 
   it('the preview picks, selects and drags nothing', () => {

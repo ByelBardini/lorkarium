@@ -158,4 +158,39 @@ describe('applyBoardEvent, token forms', () => {
 
     expect(next.tokens[0]?.activeFormId).toBe(WOLF_FORM_ID);
   });
+
+  it('token:formChanged gives the token the framing of the form, with its image', () => {
+    const before = { x: 0.5, y: 0.5, zoom: 2 };
+    const wolfFace = { x: 0.4, y: 0.3, zoom: 1.5 };
+    const board = vharnBoard({ tokens: [shapeshiftingLyra({ framing: before })] });
+
+    const next = applyBoardEvent(board, formChangedAt(5, { framing: wolfFace }));
+
+    expect(next.tokens[0]).toMatchObject({ imageAssetId: WOLF_IMAGE_ID, framing: wolfFace });
+  });
+
+  it('token:formChanged to a form without framing leaves the token centered (null)', () => {
+    const board = vharnBoard({
+      tokens: [shapeshiftingLyra({ framing: { x: 0.5, y: 0.2, zoom: 2 } })],
+    });
+
+    const next = applyBoardEvent(board, formSwitchedAt(5, LYRA_ID));
+
+    expect(next.tokens[0]?.framing).toBeNull();
+  });
+
+  it('token:restyledMany with only a framing keeps the active form: it is not a new look', () => {
+    const board = vharnBoard({ tokens: [shapeshiftingLyra({ activeFormId: WOLF_FORM_ID })] });
+
+    const next = applyBoardEvent(board, {
+      type: 'tokensRestyled',
+      payload: {
+        ...vharnEventBase(5),
+        tokenIds: [LYRA_ID],
+        style: { framing: { x: 0.5, y: 0.3, zoom: 2 } },
+      },
+    });
+
+    expect(next.tokens[0]?.activeFormId).toBe(WOLF_FORM_ID);
+  });
 });

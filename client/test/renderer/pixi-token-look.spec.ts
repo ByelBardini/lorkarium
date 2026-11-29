@@ -7,7 +7,13 @@ import { TokenTexturesFake } from '../support/token-textures-fake';
 import { goblinView } from '../support/token-view-fixtures';
 
 const BOX = { width: 64, height: 64, rx: 30, ry: 30, square: false };
-const ART = { url: '/api/assets/goblin', frame: 'round', flipX: false, flipY: false } as const;
+const ART = {
+  url: '/api/assets/goblin',
+  frame: 'round',
+  framing: null,
+  flipX: false,
+  flipY: false,
+} as const;
 
 function filteredUnder(node: Container): number {
   const own = node.filters && [node.filters].flat().length > 0 ? 1 : 0;

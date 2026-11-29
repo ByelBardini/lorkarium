@@ -134,6 +134,7 @@ function TokenMessageAvatar({
       initials={face?.initials ?? initialsOf(name)}
       imageAssetId={face?.imageAssetId ?? null}
       round={face?.frame === 'round'}
+      framing={face?.framing ?? null}
       className="size-7 bg-muted font-display text-[11px] text-foreground"
     />
   );

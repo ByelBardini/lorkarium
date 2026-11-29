@@ -2,13 +2,16 @@ import type { TokenDto, TokenFormDto } from '@lorkarium/contracts';
 import { cell } from '@lorkarium/game-core';
 import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { framingOfCropArea } from '@/lib/token-framing';
+import { assetUrlOf } from '@/services/assets-api';
 import {
   TokenDialog,
   type TokenDialogTab,
   type TokenDialogViewer,
 } from '@/features/tokens/token-dialog';
 import { AssetsApiFake, LYRA_PORTRAIT } from '../../support/assets-api-fake';
+import { PORTRAIT_IMAGE } from '../../support/crop-area-fake';
 import { TableBoardCommandsFake } from '../../support/table-board-commands-fake';
 import { BIA_AT_TABLE, lyra, VHARN_GRID } from '../../support/table-session-fixtures';
 
@@ -21,6 +24,7 @@ const DWARF: TokenFormDto = {
   width: 1,
   height: 1,
   frame: 'square',
+  framing: null,
   phases: [],
 };
 const WOLF: TokenFormDto = {
@@ -30,9 +34,17 @@ const WOLF: TokenFormDto = {
   width: 2,
   height: 2,
   frame: 'round',
+  framing: null,
   phases: [],
 };
 const SHAPESHIFTER = lyra({ forms: [DWARF, WOLF], activeFormId: DWARF_ID });
+const FACE_AREA = { x: 20, y: 5, width: 60, height: 43 };
+
+// jsdom decodes no image: the lazy react-easy-crop area of the framing dialog is the spec's fake.
+vi.mock('@/components/image-crop/crop-area', async () => {
+  const { fakeCropAreaReporting } = await import('../../support/crop-area-fake');
+  return { default: fakeCropAreaReporting({ x: 20, y: 5, width: 60, height: 43 }) };
+});
 
 const BIA_EDITS: TokenDialogViewer = {
   mode: 'player',
@@ -319,5 +331,84 @@ describe('the bar phases in "Formas"', () => {
     renderDialog(lyra(PHASED), { initialTab: 'bars' });
 
     expect(screen.queryByText('até 50%')).toBeNull();
+  });
+});
+
+describe('FormsTab, the framing of a round form', () => {
+  const PORTRAIT_DWARF: TokenFormDto = { ...DWARF, imageAssetId: LYRA_PORTRAIT.id };
+  const framingDialog = (): HTMLElement =>
+    screen.getByRole('dialog', { name: 'Enquadrar na borda redonda' });
+
+  async function frameTheFace(): Promise<void> {
+    await userEvent.click(await screen.findByRole('button', { name: 'Imagem de teste carregada' }));
+    await press('Recorte de teste');
+    await press('Aplicar borda redonda');
+  }
+
+  it('"Redonda" on a form with an image opens the framing on its image', async () => {
+    renderDialog(lyra({ forms: [PORTRAIT_DWARF, WOLF], activeFormId: DWARF_ID }));
+
+    await userEvent.click(screen.getByRole('radio', { name: 'Redonda' }));
+
+    const area = await within(framingDialog()).findByLabelText('Área de recorte');
+    expect(area).toHaveAttribute('data-image', assetUrlOf(LYRA_PORTRAIT.id));
+  });
+
+  it('"Aplicar" makes the form round with its framing, its card shows it, and Salvar sends it', async () => {
+    renderDialog(lyra({ forms: [PORTRAIT_DWARF, WOLF], activeFormId: DWARF_ID }));
+    await userEvent.click(screen.getByRole('radio', { name: 'Redonda' }));
+
+    await frameTheFace();
+
+    expect(screen.queryByRole('dialog', { name: 'Enquadrar na borda redonda' })).toBeNull();
+    expect(screen.getByRole('radio', { name: 'Redonda' })).toBeChecked();
+    expect(card(/^Anão/).querySelector('img')).toHaveClass('absolute');
+    await press('Salvar');
+    const framing = framingOfCropArea(FACE_AREA, PORTRAIT_IMAGE);
+    expect(sentForms()).toEqual([{ ...PORTRAIT_DWARF, frame: 'round', framing }, WOLF]);
+  });
+
+  it('"Cancelar" leaves the border on "Quadrada"', async () => {
+    renderDialog(lyra({ forms: [PORTRAIT_DWARF, WOLF], activeFormId: DWARF_ID }));
+    await userEvent.click(screen.getByRole('radio', { name: 'Redonda' }));
+
+    await press('Cancelar');
+
+    expect(screen.queryByRole('dialog', { name: 'Enquadrar na borda redonda' })).toBeNull();
+    expect(screen.getByRole('radio', { name: 'Quadrada' })).toBeChecked();
+  });
+
+  it('"Redonda" on a form without an image turns it round at once', async () => {
+    renderDialog(SHAPESHIFTER);
+
+    await userEvent.click(screen.getByRole('radio', { name: 'Redonda' }));
+
+    expect(screen.queryByRole('dialog', { name: 'Enquadrar na borda redonda' })).toBeNull();
+    expect(screen.getByRole('radio', { name: 'Redonda' })).toBeChecked();
+  });
+
+  it('"Ajustar enquadramento…" shows only on a round form with an image', async () => {
+    renderDialog(lyra({ forms: [PORTRAIT_DWARF, WOLF], activeFormId: DWARF_ID }));
+    expect(screen.queryByRole('button', { name: 'Ajustar enquadramento…' })).toBeNull();
+
+    await userEvent.click(card(/^Lobo atroz/));
+
+    expect(screen.queryByRole('button', { name: 'Ajustar enquadramento…' })).toBeNull();
+  });
+
+  it('"Ajustar enquadramento…" reframes a round form, and "Cancelar" keeps it round', async () => {
+    const round = { ...PORTRAIT_DWARF, frame: 'round' as const };
+    renderDialog(lyra({ forms: [round, WOLF], activeFormId: DWARF_ID }));
+
+    await press('Ajustar enquadramento…');
+    expect(framingDialog()).toBeInTheDocument();
+    await press('Cancelar');
+
+    expect(screen.getByRole('radio', { name: 'Redonda' })).toBeChecked();
+    await press('Ajustar enquadramento…');
+    await frameTheFace();
+    await press('Salvar');
+    const framing = framingOfCropArea(FACE_AREA, PORTRAIT_IMAGE);
+    expect(sentForms()).toEqual([{ ...round, framing }, WOLF]);
   });
 });

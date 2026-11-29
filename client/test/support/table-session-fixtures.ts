@@ -301,6 +301,7 @@ export function lyra(overrides: Partial<TokenDto> = {}): TokenDto {
     controllerIds: [BIA_AT_TABLE.userId],
     imageAssetId: null,
     frame: 'square',
+    framing: null,
     flipX: false,
     flipY: false,
     facing: 0,

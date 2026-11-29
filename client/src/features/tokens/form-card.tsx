@@ -44,6 +44,7 @@ export function FormCard(props: FormCardProps): React.JSX.Element {
             initials={initialsOf(form.name) || '?'}
             imageAssetId={form.imageAssetId}
             round={form.frame === 'round'}
+            framing={form.framing}
             className={cn(
               'size-full bg-muted text-[13px] text-foreground ring-2 ring-label',
               form.frame === 'square' && 'rounded-sm',
