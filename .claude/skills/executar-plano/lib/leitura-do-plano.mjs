@@ -50,6 +50,75 @@ function blocosDasFases(linhas) {
   return blocos;
 }
 
+// Plano em pasta: o arquivo da fase começa com "# Fase N — <título>" e o resto
+// dele é a fase. O número e o título do índice só valem se o título faltar.
+const TITULO_DO_ARQUIVO = /^#{1,3} Fase (\d+)\s*[—–-]\s*(.+?)\s*$/;
+const LINHA_DO_INDICE = /^- \[Fase (\d+)\s*[—–-]\s*(.+?)\]\(([^)]+)\)(.*)$/;
+
+/**
+ * Lê o arquivo de uma fase de plano em pasta com a mesma regra do arquivo único.
+ * Example: lerFaseDoArquivo('# Fase 2 — DAO\n\n1. ...', { numero: 2, titulo: 'DAO' }).numero // 2
+ */
+export function lerFaseDoArquivo(texto, doIndice) {
+  const linhas = texto.split(/\r?\n/);
+  const indiceDoTitulo = linhas.findIndex((linha) => TITULO_DO_ARQUIVO.test(linha));
+  const titulo = indiceDoTitulo === -1 ? null : TITULO_DO_ARQUIVO.exec(linhas[indiceDoTitulo]);
+  return lerFase({
+    numero: titulo ? Number(titulo[1]) : doIndice.numero,
+    titulo: titulo ? titulo[2] : doIndice.titulo,
+    linhas: linhas.filter((_, indice) => indice !== indiceDoTitulo),
+  });
+}
+
+/**
+ * O `**Arquivos:**` e o `**Depende de:**` como o arquivo da fase os escreve.
+ * Example: camposDoArquivo('**Arquivos:** `client/src/x.ts`').arquivos // ['client/src/x.ts']
+ */
+export function camposDoArquivo(texto) {
+  return camposDeclarados(texto.split(/\r?\n/));
+}
+
+/**
+ * As linhas de `## Fases` do README, na ordem: número, título, arquivo e o que a linha declara.
+ * Example: lerIndice('## Fases\n\n- [Fase 1 — DTO](fase-01-contracts-dto.md) · Depende de: nenhuma')[0].arquivo // 'fase-01-contracts-dto.md'
+ */
+export function lerIndice(readme) {
+  const linhas = (secaoDoMarkdown(readme, 'Fases') ?? '').split('\n');
+  return linhas.flatMap((linha) => {
+    const partes = LINHA_DO_INDICE.exec(linha.trim());
+    return partes ? [linhaDoIndice(partes)] : [];
+  });
+}
+
+function linhaDoIndice(partes) {
+  const campos = partes[4].split('·').map((campo) => campo.trim());
+  const campo = (nome) => campos.find((atual) => atual.startsWith(`${nome}:`));
+  const arquivos = campo('Arquivos');
+  return {
+    numero: Number(partes[1]),
+    titulo: partes[2],
+    arquivo: partes[3].replace(/^\.\//, ''),
+    dependeDe: dependenciaDe(campo('Depende de')),
+    arquivos: arquivos === undefined ? null : caminhosDe(arquivos),
+  };
+}
+
+/**
+ * O corpo da seção `## <prefixo>…` até a próxima `##`, ou null sem a seção.
+ * Example: secaoDoMarkdown('## Telas\n\nlink\n## Fases', 'Telas') // 'link'
+ */
+export function secaoDoMarkdown(texto, prefixo) {
+  const linhas = texto.split(/\r?\n/);
+  const inicio = linhas.findIndex((linha) => linha.startsWith(`## ${prefixo}`));
+  if (inicio === -1) return null;
+  const resto = linhas.slice(inicio + 1);
+  const fim = resto.findIndex((linha) => /^#{1,2} /.test(linha));
+  return resto
+    .slice(0, fim === -1 ? undefined : fim)
+    .join('\n')
+    .trim();
+}
+
 function lerFase(bloco) {
   const passos = passosDe(bloco.linhas);
   const declarados = camposDeclarados(bloco.linhas);

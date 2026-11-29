@@ -8,6 +8,7 @@ export const ORDEM_DAS_CATEGORIAS = [
   'codigo-morto',
   'nomes',
   'comentarios',
+  'interface',
 ];
 
 export function montarResumo(achados) {

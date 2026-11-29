@@ -5,11 +5,15 @@ import path from 'node:path';
 
 const TRAVA = 'node .claude/skills/executar-plano/trava.mjs';
 
+const INTERFACE = 'docs/context/client/interface.md';
+
 /**
- * Pasta de travas e notas da execução de um plano (dentro de docs/plans, fora do git).
+ * Pasta de travas e notas da execução de um plano (dentro de docs/plans, fora do git):
+ * a `.execucao/` mora dentro do plano em pasta, e ao lado do arquivo único.
  * Example: pastaDaExecucao('docs/plans/2026-11-26-tokens-salvos.md') // 'docs/plans/.execucao/2026-11-26-tokens-salvos'
  */
 export function pastaDaExecucao(plano) {
+  if (!plano.endsWith('.md')) return path.posix.join(plano, '.execucao');
   return path.posix.join(path.posix.dirname(plano), '.execucao', path.posix.basename(plano, '.md'));
 }
 
@@ -24,7 +28,7 @@ export function montarBrief(resultado, numero) {
   const onda = resultado.ondas.find((item) => item.includes(numero)) ?? [numero];
   return [
     abertura(resultado.plano, fase, onda),
-    secao('A fase, como está no plano', fase.texto),
+    ...secoesDaFase(resultado, fase),
     secao('Seus arquivos', listaDeDono(fase)),
     secao('Arquivos de outra sessão', listaDeOutras(resultado.fases, fase, onda)),
     secao('Travas', travas(pasta, fase)),
@@ -34,6 +38,25 @@ export function montarBrief(resultado, numero) {
   ]
     .filter((parte) => parte !== null)
     .join('\n\n');
+}
+
+// Arquivo único: a fase vai copiada. Pasta: a sessão lê o arquivo dela e o
+// README, e o brief soma as decisões e, em fase de client, as telas.
+function secoesDaFase(resultado, fase) {
+  if (!resultado.pasta) return [secao('A fase, como está no plano', fase.texto)];
+  const { readme, decisoes, telas } = resultado.pasta;
+  const leia = `Leia \`${fase.arquivoDaFase}\` (objetivo, **Depende de:**, **Arquivos:** e os passos) e \`${readme}\` (contexto, o que é reaproveitado, o que fica fora). Os arquivos das outras fases não são seus: não precisa abri-los.`;
+  const deClient = fase.arquivos.some((caminho) => caminho.startsWith('client/'));
+  return [
+    secao('A fase', leia),
+    decisoes ? secao('Decisões', decisoes) : null,
+    deClient ? secao('Telas', secaoDeTelas(telas)) : null,
+  ];
+}
+
+function secaoDeTelas(telas) {
+  const mockups = telas ?? 'O README não tem mockup para este plano.';
+  return `${mockups}\n\nAntes de mexer em tela, leia \`${INTERFACE}\`: os princípios de interface valem para toda tela desta fase.`;
 }
 
 function faixaDe(fases) {

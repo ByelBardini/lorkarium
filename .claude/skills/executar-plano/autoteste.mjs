@@ -10,9 +10,10 @@ import { AQUI, pastasTemporarias } from './casos/apoio.mjs';
 import { BRIEF } from './casos/brief.mjs';
 import { LEITURA } from './casos/leitura.mjs';
 import { ONDAS } from './casos/ondas.mjs';
+import { PASTA } from './casos/pasta-do-plano.mjs';
 import { DOC, TEMPLATE, TRAVAS } from './casos/travas-e-doc.mjs';
 
-const CASOS = [...LEITURA, ...ONDAS, ...BRIEF, ...TRAVAS, ...DOC, ...TEMPLATE];
+const CASOS = [...LEITURA, ...ONDAS, ...BRIEF, ...PASTA, ...TRAVAS, ...DOC, ...TEMPLATE];
 
 function conferir([descricao, obter, esperado]) {
   let obtido;

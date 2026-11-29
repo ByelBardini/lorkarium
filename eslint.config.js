@@ -7,7 +7,7 @@ import globals from 'globals';
 import tseslint from 'typescript-eslint';
 
 export default tseslint.config(
-  // As fixtures dos drivers de .claude/skills violam regras de propósito; docs/pages é mockup exportado (com runtime vendorizado), não código.
+  // As fixtures dos drivers de .claude/skills violam regras de propósito; docs/pages é mockup exportado (com runtime vendorizado), não código; docs/plans (fora do git) guarda planos e telas de rascunho.
   // O modelo de ficha do e2e são scripts clássicos de navegador que dividem um escopo só (um arquivo usa o que o outro declara).
   {
     ignores: [
@@ -20,6 +20,7 @@ export default tseslint.config(
       '.claude/skills/*/fixtures',
       '.claude/worktrees',
       'docs/pages',
+      'docs/plans',
       'desktop/src-tauri/target',
       'desktop/src-tauri/gen',
       'site/.astro',

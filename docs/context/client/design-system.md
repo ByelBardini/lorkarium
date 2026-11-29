@@ -1,6 +1,6 @@
 # Design system do client
 
-Identidade visual do Lorkarium, em tokens de `client/src/index.css` (variável CSS no `:root`, exposta ao Tailwind pelo `@theme inline`). Referência visual: `docs/pages/login/Main.dc.html` e `docs/pages/home/Home.dc.html`. Tema único, escuro (`color-scheme: dark`).
+Identidade visual do Lorkarium, em tokens de `client/src/index.css` (variável CSS no `:root`, exposta ao Tailwind pelo `@theme inline`). Referência visual: `docs/pages/login/Main.dc.html` e `docs/pages/home/Home.dc.html`. Tema único, escuro (`color-scheme: dark`). O que evitar, a interação, o texto e os estados que toda tela precisa ter: [`interface.md`](interface.md).
 
 ## Cores (classe Tailwind → valor)
 
