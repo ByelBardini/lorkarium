@@ -10,6 +10,7 @@
     "typecheck": "tsc",
     "icons:keys": "tsx scripts/generate-condition-icons.ts --keys",
     "icons": "tsx scripts/generate-condition-icons.ts",
+    "mockup": "tsx scripts/build-mockup.ts",
     "predev": "pnpm icons"
   },
   "dependencies": {
