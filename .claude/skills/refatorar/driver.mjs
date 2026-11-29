@@ -17,6 +17,7 @@ import { analisarUtilitarios } from './lib/utilitarios.mjs';
 import { analisarMonoliticos } from './lib/monoliticos.mjs';
 import { analisarCodigoMorto } from './lib/codigo-morto.mjs';
 import { analisarComentarios, analisarNomes } from './lib/nomes-e-comentarios.mjs';
+import { analisarInterface } from './lib/interface.mjs';
 import {
   ORDEM_DAS_CATEGORIAS,
   filtrarAchados,
@@ -32,6 +33,7 @@ const ANALISADORES = {
   'codigo-morto': analisarCodigoMorto,
   nomes: analisarNomes,
   comentarios: analisarComentarios,
+  interface: analisarInterface,
 };
 
 const USO = `uso: node .claude/skills/refatorar/driver.mjs <alvo> [opções]

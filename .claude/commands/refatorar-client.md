@@ -65,6 +65,13 @@ O fluxo é o da skill `refatorar`: driver → triagem no código → diagnóstic
 - Função pura exportada de um `.tsx` (`logica-exportada-de-componente`) vai para `src/lib/`, para o game-core ou para um `.ts` irmão, com spec sem DOM.
 - `process.env` não existe no browser (`process-env-no-client`): config pública é `import.meta.env.VITE_*`, lida num módulo só; segredo nunca vai para o client.
 
+### Interface
+
+- Antes da triagem de qualquer `.tsx`, leia `docs/context/client/interface.md`: os princípios (direção, anti-padrões, interação, texto, movimento, estados obrigatórios) e a lista de regras que a lente confere.
+- Rode a categoria no alvo: `node .claude/skills/refatorar/driver.mjs <alvo> --so interface --min aviso`. Cada `aviso` confirmado entra no diagnóstico; os `info` (dívida conhecida, como `text-[13px]` e `rounded-full`) entram só quando o arquivo já está no plano por outro motivo.
+- O que a lente não lê (interpolação em `className`, estado vazio, carregando e erro, teclado, texto) sai da seção "O que só a leitura confere" do mesmo doc, arquivo por arquivo.
+- Achado em `src/components/ui/` não se corrige à mão (regra 5): vira ajuste aos tokens depois do `shadcn add`, como diz a "Armadilhas" do `interface.md`.
+
 ### Testes
 
 - Vitest em `client/test/` espelhando `src/`, import via `@/`. Lógica sem DOM (`src/lib/`, stores, a conta do renderer) roda hoje.
@@ -79,7 +86,7 @@ pnpm exec vitest run <specs tocados>
 pnpm test && pnpm lint && pnpm typecheck
 ```
 
-Ao fim de cada fase, re-rode o driver no alvo com `--min aviso`: os achados tratados sumiram e nenhum novo apareceu.
+Ao fim de cada fase, re-rode o driver no alvo com `--min aviso` (a categoria `interface` vem junto): os achados tratados sumiram e nenhum novo apareceu.
 
 ## Docs
 

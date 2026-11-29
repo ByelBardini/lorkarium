@@ -115,6 +115,45 @@ const PROIBIDOS_NO_CLIENT = [
   ['utilitarios', 'utilitario-existente-ignorado', 'browser-url.ts'],
 ];
 
+// A lente de interface lê a fixture `features/interface-lente/`: um arquivo
+// por regra, com o caso que acusa e, no trecho da mensagem, o que não acusa.
+const ESPERADOS_DA_INTERFACE = [
+  ['interface', 'cor-crua', 'cor-crua.tsx', 'bg-[#C5A46D]'],
+  ['interface', 'cor-crua', 'cor-crua.tsx', "'#fff'"],
+  ['interface', 'raio-proibido', 'raio-proibido.tsx', 'rounded-full'],
+  ['interface', 'raio-proibido', 'raio-proibido.tsx', 'rounded-2xl'],
+  ['interface', 'transicao-total', 'transicao-total.tsx', 'transition-all'],
+  ['interface', 'icone-sem-nome', 'icone-sem-nome.tsx'],
+  ['interface', 'reticencias', 'reticencias.tsx', 'Carregando...'],
+  ['interface', 'valor-arbitrario', 'valor-arbitrario.tsx', 'text-[13px]'],
+  ['interface', 'valor-arbitrario', 'valor-arbitrario.tsx', 'p-[7px]'],
+  ['interface', 'estilo-inline', 'estilo-inline.tsx', 'marginTop'],
+];
+
+const PROIBIDOS_DA_INTERFACE = [
+  ['interface', 'cor-crua', 'cor-crua.tsx', 'bg-primary'],
+  ['interface', 'cor-crua', 'cor-crua.tsx', 'user.color'],
+  // O switch é exceção do design system: o trilho é redondo de propósito.
+  ['interface', 'raio-proibido', 'ui/switch.tsx'],
+  ['interface', 'raio-proibido', 'raio-proibido.tsx', 'rounded-sm'],
+  ['interface', 'transicao-total', 'transicao-total.tsx', 'transition-colors'],
+  ['interface', 'reticencias', 'reticencias.tsx', 'Carregando…'],
+  ['interface', 'reticencias', 'reticencias.tsx', 'props'],
+  ['interface', 'valor-arbitrario', 'valor-arbitrario.tsx', 'var(--x)'],
+  ['interface', 'valor-arbitrario', 'valor-arbitrario.tsx', 'grid-cols'],
+  ['interface', 'estilo-inline', 'estilo-inline.tsx', 'left'],
+  // A cor do style é `cor-crua`, não `estilo-inline` também.
+  ['interface', 'estilo-inline', 'cor-crua.tsx'],
+];
+
+// Fora do client a lente cala, mesmo com a classe numa string do server.
+const PROIBIDOS_DA_INTERFACE_NO_SERVER = [
+  'cor-crua',
+  'raio-proibido',
+  'transicao-total',
+  'valor-arbitrario',
+].map((regra) => ['interface', regra, 'session-badge.ts']);
+
 const ESPERADOS_NO_GAME_CORE = [
   ['arquitetura', 'game-core-com-dependencia', 'distance.ts', 'node:crypto'],
   ['arquitetura', 'game-core-com-dependencia', 'render-hint.ts', 'só tipo'],
@@ -148,6 +187,11 @@ const CONTAGENS_EXATAS = [
   // `refetch()` não é `fetch(`: a regra usa lookbehind, não grep cru.
   ['fetch-cru-em-componente', 'token-list.tsx', 1],
   ['socket-cru-em-componente', 'token-list.tsx', 2],
+  // Dos quatro botões de ícone, só o primeiro não tem nome.
+  ['icone-sem-nome', 'icone-sem-nome.tsx', 1],
+  ['raio-proibido', 'raio-proibido.tsx', 2],
+  ['reticencias', 'reticencias.tsx', 1],
+  ['estilo-inline', 'estilo-inline.tsx', 1],
 ];
 
 function bate(achados, [categoria, regra, sufixo, trecho]) {
@@ -201,8 +245,18 @@ function rodar(workspace) {
 }
 
 const rodadas = [
-  ['server', rodar('server'), ESPERADOS_NO_SERVER, PROIBIDOS_NO_SERVER],
-  ['client', rodar('client'), ESPERADOS_NO_CLIENT, PROIBIDOS_NO_CLIENT],
+  [
+    'server',
+    rodar('server'),
+    ESPERADOS_NO_SERVER,
+    [...PROIBIDOS_NO_SERVER, ...PROIBIDOS_DA_INTERFACE_NO_SERVER],
+  ],
+  [
+    'client',
+    rodar('client'),
+    [...ESPERADOS_NO_CLIENT, ...ESPERADOS_DA_INTERFACE],
+    [...PROIBIDOS_NO_CLIENT, ...PROIBIDOS_DA_INTERFACE],
+  ],
   [
     'game-core',
     rodar(path.join('packages', 'game-core')),
