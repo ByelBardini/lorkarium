@@ -317,7 +317,7 @@ describe('PixiFogLayer known area (the mask of the player wall lines)', () => {
     expect(renderer.bakes).toHaveLength(6);
   });
 
-  it('has no fade, and its openings grow by half a cell (a stroke one cell wide)', () => {
+  it('has no fade, and its openings grow only by half a wall line at the farthest zoom (6 px), short of the back face of a wall', () => {
     const fog = new PixiFogLayer();
     const renderer = new FogRendererFake();
     fog.sync(fogOf('eye at 3,4', 640, SAW_ONE_CELL), renderer);
@@ -327,7 +327,7 @@ describe('PixiFogLayer known area (the mask of the player wall lines)', () => {
     const known = renderer.bakes.at(-1);
     if (!known) throw new Error('expected the known area baked');
     expect(known.fade).toEqual([]);
-    expect(new Set(openingStrokeWidths(known))).toEqual(new Set([64]));
+    expect(new Set(openingStrokeWidths(known))).toEqual(new Set([12]));
   });
 
   it('without fog it is the empty texture, and nothing bakes', () => {
