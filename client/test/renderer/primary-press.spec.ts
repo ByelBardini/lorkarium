@@ -82,11 +82,13 @@ describe('PrimaryPress ping', () => {
     expect(parts.kinds()).toEqual(['pointerDown']);
   });
 
+  // The frame past the 500 ms pings: the one before it saw the deadline go by.
   it('Selecionar held still for 500 ms over the empty board pings and the release draws no marquee', () => {
     press.down(select, pointAt(8.5, 8.5));
     press.tick(select, T0 + 499);
-    const before = parts.kinds();
     press.tick(select, T0 + 500);
+    const before = parts.kinds();
+    press.tick(select, T0 + 516);
     press.move(select, pointAt(9.5, 8.5));
     press.up(select, pointAt(9.5, 8.5));
 
@@ -98,6 +100,7 @@ describe('PrimaryPress ping', () => {
   it('Selecionar held still for 500 ms over a token pings and the release neither picks nor drags', () => {
     press.down(select, pointAt(3.5, 4.5));
     press.tick(select, T0 + 500);
+    press.tick(select, T0 + 516);
     press.up(select, pointAt(3.5, 4.5));
 
     expect(parts.kinds()).toEqual(['pingRequested']);
@@ -108,6 +111,18 @@ describe('PrimaryPress ping', () => {
     press.down(select, pointAt(3.5, 4.5));
     press.move(select, pointAt(3.5 + 4 / CELL_WORLD_SIZE, 4.5));
     press.tick(select, T0 + 900);
+
+    expect(parts.kinds()).not.toContain('pingRequested');
+    expect(parts.log).toContain(`token:drag:${LYRA_ID}`);
+  });
+
+  // Regression: on a busy page the press is handled long after its timeStamp, and the first
+  // tick already saw 500 ms gone: the e2e drag of Lyra became a ping before its first move came.
+  it('the first tick after a press handled late never pings: the move still waiting drags', () => {
+    press.down(select, pointAt(3.5, 4.5));
+    press.tick(select, T0 + 700);
+    press.move(select, pointAt(5.5, 4.5));
+    press.tick(select, T0 + 1400);
 
     expect(parts.kinds()).not.toContain('pingRequested');
     expect(parts.log).toContain(`token:drag:${LYRA_ID}`);
