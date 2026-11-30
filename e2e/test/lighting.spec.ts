@@ -11,6 +11,7 @@ import {
   showRoomTab,
 } from './support/tables';
 import { cardOf, openCard, statusOf, chooseController, sceneTokensOf } from './support/token-cards';
+import { setVisionDark } from './support/scene-vision';
 
 // Runs in the page (the e2e workspace has no DOM types): decodes the PNG and averages each channel.
 const MEAN_CHANNELS_OF_PNG = `(async () => {
@@ -52,17 +53,6 @@ async function luminanceAt(page: Page, at: Readonly<{ x: number; y: number }>): 
 async function redOverBlueAt(page: Page, at: Readonly<{ x: number; y: number }>): Promise<number> {
   const { r, b } = await meanChannelsAt(page, at);
   return r - b;
-}
-
-async function setVisionDark(admin: Page): Promise<void> {
-  await admin.getByRole('button', { name: 'Configurar cena' }).click();
-  const dialog = admin.getByRole('dialog', { name: 'Configurar cena' });
-  await dialog
-    .getByRole('radiogroup', { name: 'Visão dos tokens' })
-    .getByRole('radio', { name: 'Escuro' })
-    .click();
-  await dialog.getByRole('button', { name: 'Salvar' }).click();
-  await expect(dialog).toBeHidden();
 }
 
 // Lyra for Bia, with no darkvision: she sees only what is lit. Born on the center, (10, 6).
@@ -121,7 +111,7 @@ test('lighting live: a torch on the map shows the ogre, put out it hides it, and
   await joinByCodeAndEnter(bia, code, admin);
   await enterFromTheList(admin, name);
 
-  await setVisionDark(admin);
+  await setVisionDark(admin, { remember: false });
   await createBlindLyra(admin);
   await createFarOgre(admin);
   await showRoomTab(bia, 'Combate');
@@ -179,7 +169,7 @@ test('colored light: an infernal torch tints the floor red for Bia, kept on F5, 
   await signIn(bia, BIA);
   await joinByCodeAndEnter(bia, code, admin);
   await enterFromTheList(admin, name);
-  await setVisionDark(admin);
+  await setVisionDark(admin, { remember: false });
   await createBlindLyra(admin);
 
   // The master chooses "Infernal" and puts the torch two cells right of Lyra, at (12, 6).
@@ -229,7 +219,7 @@ test('torch dragged live: the ogre shows before the drop, to Bia dragging and to
   await joinByCodeAndEnter(bia, code, admin);
   await enterFromTheList(admin, name);
 
-  await setVisionDark(admin);
+  await setVisionDark(admin, { remember: false });
   await createBlindLyra(admin);
   await createFarOgre(admin);
   await giveLyraATorch(admin);

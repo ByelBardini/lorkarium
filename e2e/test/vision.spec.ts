@@ -11,6 +11,7 @@ import {
   showRoomTab,
 } from './support/tables';
 import { cardOf, openCard, statusOf, chooseController, sceneTokensOf } from './support/token-cards';
+import { setVisionDark } from './support/scene-vision';
 
 const WALL_BLOCKS = 'Uma parede bloqueia o caminho.';
 
@@ -41,17 +42,6 @@ const MEAN_LUMINANCE_OF_PNG = `(async () => {
 async function luminanceAt(page: Page, at: Readonly<{ x: number; y: number }>): Promise<number> {
   const shot = await page.screenshot({ clip: { x: at.x - 4, y: at.y - 4, width: 8, height: 8 } });
   return page.evaluate<number>(MEAN_LUMINANCE_OF_PNG.replace('BASE64', shot.toString('base64')));
-}
-
-async function setVisionDark(admin: Page): Promise<void> {
-  await admin.getByRole('button', { name: 'Configurar cena' }).click();
-  const dialog = admin.getByRole('dialog', { name: 'Configurar cena' });
-  await dialog
-    .getByRole('radiogroup', { name: 'Visão dos tokens' })
-    .getByRole('radio', { name: 'Escuro' })
-    .click();
-  await dialog.getByRole('button', { name: 'Salvar' }).click();
-  await expect(dialog).toBeHidden();
 }
 
 // Lyra for Bia, seeing 3 m fully and dim until 6 m (2 + 2 cells of 1.5 m), at the center (10, 6).
@@ -124,7 +114,7 @@ test('vision, walls and doors live: the dark, a wall, a grate, a door opened, lo
   await joinByCodeAndEnter(bia, code, admin);
   await enterFromTheList(admin, name);
 
-  await setVisionDark(admin);
+  await setVisionDark(admin, { remember: false });
   await createSeeingLyra(admin);
   await createOgreBesideLyra(admin);
   await showSceneTokens(bia);

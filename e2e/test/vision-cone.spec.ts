@@ -11,6 +11,7 @@ import {
   showRoomTab,
 } from './support/tables';
 import { cardOf, chooseController, openCard, statusOf, sceneTokensOf } from './support/token-cards';
+import { setVisionDark } from './support/scene-vision';
 
 // Runs in the page (the e2e workspace has no DOM types): decodes the PNG and averages each channel.
 const MEAN_CHANNELS_OF_PNG = `(async () => {
@@ -50,17 +51,6 @@ async function luminanceAt(page: Page, cell: Cell): Promise<number> {
 async function redOverBlueAt(page: Page, cell: Cell): Promise<number> {
   const { r, b } = await channelsAt(page, cell);
   return r - b;
-}
-
-async function setVisionDark(admin: Page): Promise<void> {
-  await admin.getByRole('button', { name: 'Configurar cena' }).click();
-  const dialog = admin.getByRole('dialog', { name: 'Configurar cena' });
-  await dialog
-    .getByRole('radiogroup', { name: 'Visão dos tokens' })
-    .getByRole('radio', { name: 'Escuro' })
-    .click();
-  await dialog.getByRole('button', { name: 'Salvar' }).click();
-  await expect(dialog).toBeHidden();
 }
 
 type LyraLook = Readonly<{ darkvision: boolean; fieldOfView?: string; lantern?: string }>;
@@ -111,7 +101,7 @@ async function tableOfAnaAndBia(newPlayerPage: () => Promise<Page>, name: string
   await signIn(bia, BIA);
   await joinByCodeAndEnter(bia, code, admin);
   await enterFromTheList(admin, name);
-  await setVisionDark(admin);
+  await setVisionDark(admin, { remember: false });
   return { admin, bia };
 }
 

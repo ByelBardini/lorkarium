@@ -30,7 +30,20 @@ export async function meanChannelsAt(
   at: Readonly<{ x: number; y: number }>,
   size = 8,
 ): Promise<Channels> {
-  const clip = { x: at.x - size / 2, y: at.y - size / 2, width: size, height: size };
+  return meanChannelsIn(page, {
+    x: at.x - size / 2,
+    y: at.y - size / 2,
+    width: size,
+    height: size,
+  });
+}
+
+export type ScreenClip = Readonly<{ x: number; y: number; width: number; height: number }>;
+
+/** The mean of each channel (0–1) of a rectangle of the screen: a thin strip along a line.
+ *
+ *  Example: `const { r } = await meanChannelsIn(bia, { x: 600, y: 300, width: 64, height: 4 })` */
+export async function meanChannelsIn(page: Page, clip: ScreenClip): Promise<Channels> {
   const shot = await page.screenshot({ clip });
   return page.evaluate<Channels>(MEAN_CHANNELS_OF_PNG.replace('BASE64', shot.toString('base64')));
 }
