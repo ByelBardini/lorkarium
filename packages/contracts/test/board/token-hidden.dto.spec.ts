@@ -73,6 +73,7 @@ const STATE = {
     background: null,
     vision: 'off',
     freeMovement: false,
+    rememberExplored: true,
     planLocked: false,
   },
   tokens: [],
@@ -83,6 +84,7 @@ const STATE = {
   veiledLights: [TORCH],
   combat: null,
   conditionDefinitions: [],
+  explored: [],
 };
 
 describe('setTokensHiddenCommandDto', () => {

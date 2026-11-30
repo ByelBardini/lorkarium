@@ -238,6 +238,7 @@ export const VHARN_SCENE: SceneDto = {
   background: null,
   vision: 'off',
   freeMovement: false,
+  rememberExplored: true,
   planLocked: false,
 };
 
@@ -262,6 +263,7 @@ export function vharnBoard(overrides: Partial<BoardStateDto> = {}): BoardStateDt
     veiledLights: [],
     combat: null,
     conditionDefinitions: [],
+    explored: [],
     ...overrides,
   };
 }

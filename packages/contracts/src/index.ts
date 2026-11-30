@@ -73,6 +73,7 @@ export * from './board/condition.dto';
 export * from './board/combat.dto';
 export * from './board/round-cycle.dto';
 export * from './board/ping.dto';
+export * from './board/exploration.dto';
 export * from './assets/asset.dto';
 export * from './library/library.dto';
 export * from './dice/dice.dto';

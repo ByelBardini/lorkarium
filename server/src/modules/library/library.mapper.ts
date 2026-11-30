@@ -103,5 +103,6 @@ export function toSceneCopyPo(source: SceneRow, name: string): NewScenePo {
     backgroundAssetId: source.backgroundAssetId,
     visionMode: source.visionMode,
     freeMovement: source.freeMovement,
+    rememberExplored: source.rememberExplored,
   };
 }

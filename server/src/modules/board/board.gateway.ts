@@ -98,6 +98,7 @@ import {
   type ConditionCatalogCommandsDeps,
 } from './condition-catalog-commands';
 import { bindRoundCycleCommands, type RoundCycleCommandsDeps } from './round-cycle-commands';
+import { bindFogCommands, type FogCommandsDeps } from './fog-commands';
 import { unwatchGrid, watchGrid } from './grid-tabs';
 
 export type BoardGatewayDeps = Readonly<{
@@ -117,6 +118,7 @@ export type BoardGatewayDeps = Readonly<{
   tokenPatrol: Pick<TokenPatrolService, 'setPatrol' | 'setActiveMany'>;
   characters: CharacterCommandsDeps['characters'];
   pings: Pick<PingsService, 'ping'>;
+  explorations: FogCommandsDeps['explorations'];
   conditions: Pick<
     ConditionsService,
     'define' | 'apply' | 'applyMany' | 'remove' | 'setRounds' | 'setStacks'
@@ -223,6 +225,7 @@ export function createBoardGateway(deps: BoardGatewayDeps): (socket: RealtimeSoc
             backgroundAssetId: command.backgroundAssetId,
             vision: command.vision,
             freeMovement: command.freeMovement,
+            rememberExplored: command.rememberExplored,
             sceneId: command.sceneId,
           }),
         ),
@@ -254,6 +257,7 @@ export function createBoardGateway(deps: BoardGatewayDeps): (socket: RealtimeSoc
         return { ok: true } as const;
       }),
     );
+    bindFogCommands(socket, bind, deps);
     socket.on('token:setLayer', mutate(setTokenLayerCommandDto, tokens.setLayer.bind(tokens)));
     socket.on('token:faceMany', mutate(faceTokensCommandDto, appearance.faceMany.bind(appearance)));
     socket.on(

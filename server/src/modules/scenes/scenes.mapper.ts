@@ -21,6 +21,7 @@ export function toSceneDto(scene: SceneRow, planLocked: boolean): SceneDto {
     background: backgroundOfScene(scene),
     vision: scene.visionMode,
     freeMovement: scene.freeMovement,
+    rememberExplored: scene.rememberExplored,
     planLocked,
   };
 }

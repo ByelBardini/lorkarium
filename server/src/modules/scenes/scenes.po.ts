@@ -44,6 +44,8 @@ export const scenes = pgTable(
     visionMode: sceneVision('vision_mode').notNull().default('off'),
     // The token falls where it is dropped; only the client's gesture reads it (docs/context/tokens.md).
     freeMovement: boolean('free_movement').notNull().default(false),
+    // What each player already saw stays dimmed instead of black (docs/context/board.md).
+    rememberExplored: boolean('remember_explored').notNull().default(true),
     visibility: sceneVisibility('visibility').notNull().default('private'),
     folderId: uuid('folder_id'),
     // The board state version (spec §5.5): persisted, so it survives a server restart.
@@ -73,6 +75,7 @@ export type SceneGridPo = Pick<
 >;
 /** What the library edits on a scene: an absent key stays. */
 export type SceneLibraryChangesPo = Partial<Pick<ScenePo, 'name' | 'folderId' | 'visibility'>>;
-/** What `scene:configure` saves: the grid, the background, the vision and the movement mode. */
+/** What `scene:configure` saves: the grid, the background, the vision, the movement mode and
+ *  whether what was seen is remembered. */
 export type SceneConfigPo = SceneGridPo &
-  Pick<ScenePo, 'backgroundAssetId' | 'visionMode' | 'freeMovement'>;
+  Pick<ScenePo, 'backgroundAssetId' | 'visionMode' | 'freeMovement' | 'rememberExplored'>;

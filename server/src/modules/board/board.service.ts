@@ -5,6 +5,7 @@ import type {
   VeiledLightDto,
 } from '@lorkarium/contracts';
 import type { ClockPort } from '../auth/clock.port';
+import type { ExplorationsService } from '../explorations/explorations.service';
 import type { CampaignAccessBo } from '../campaigns/campaign-access.bo';
 import type { CampaignMembersDao } from '../campaigns/campaign-members.dao';
 import { toCampaignAccessBo } from '../campaigns/campaigns.mapper';
@@ -48,6 +49,8 @@ export type BoardSnapshotRunner = <T>(work: (daos: BoardReadDaos) => Promise<T>)
 export type BoardServiceDeps = Readonly<{
   members: Pick<CampaignMembersDao, 'findMembership'>;
   snapshot: BoardSnapshotRunner;
+  /** What each player explored of the grid, read once the snapshot transaction ended. */
+  explorations: Pick<ExplorationsService, 'exploredOfScene'>;
   clock: ClockPort;
 }>;
 
@@ -72,7 +75,7 @@ export class BoardService {
     // The spectator reads the board as a player does (no command of theirs is accepted).
     const role = access.requireViewer();
     const address = { campaignId, sceneId, access };
-    return this.deps.snapshot(async (daos) => {
+    const parts = await this.deps.snapshot(async (daos) => {
       const scene = reachedGridOf(
         address,
         await daos.scenes.findGridInCampaign(campaignId, sceneId),
@@ -88,8 +91,12 @@ export class BoardService {
       const { tokens, veiledLights } = seen;
       const pieces = { tokens, ...shared, veiledLights, combat, conditionDefinitions };
       const viewer = { userId, role };
-      return toBoardStateDto({ campaignId, viewer, scene, planLocked, ...pieces, at });
+      return { campaignId, viewer, scene, planLocked, ...pieces, at };
     });
+    // Outside the snapshot: holding its connection while asking the pool for another could starve
+    // it. A union or erase landing in between is harmless: the events that follow carry it.
+    const explored = await this.deps.explorations.exploredOfScene(campaignId, parts.scene);
+    return toBoardStateDto({ ...parts, explored });
   }
 }
 

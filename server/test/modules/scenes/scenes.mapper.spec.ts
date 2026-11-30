@@ -21,6 +21,7 @@ describe('scenes mapper', () => {
       background: null,
       vision: 'off',
       freeMovement: false,
+      rememberExplored: true,
       planLocked: false,
     });
   });
@@ -31,6 +32,10 @@ describe('scenes mapper', () => {
 
   it('a scene saved with free_movement carries freeMovement true', () => {
     expect(toSceneDto(sceneRow({ freeMovement: true }), false).freeMovement).toBe(true);
+  });
+
+  it('a scene saved with remember_explored false carries rememberExplored false', () => {
+    expect(toSceneDto(sceneRow({ rememberExplored: false }), false).rememberExplored).toBe(false);
   });
 
   it('a scene saved with vision_mode daylight carries vision daylight', () => {
