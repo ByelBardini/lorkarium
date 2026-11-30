@@ -101,6 +101,9 @@ export function doorIconsOf(input: WallViewInput): DoorIconView[] {
   });
 }
 
+/** The width of a wall line on screen, whatever the zoom. */
+export const WALL_LINE_SCREEN_PX = 3;
+
 /** The size of a door icon on screen, whatever the zoom. */
 export const DOOR_ICON_SCREEN_PX = 16;
 

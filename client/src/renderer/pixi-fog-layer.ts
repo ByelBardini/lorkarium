@@ -1,9 +1,10 @@
 import 'pixi.js/advanced-blend-modes';
 import { EXPLORED_SUBDIVISION, runsOfMap, type ExploredMap } from '@lorkarium/game-core';
 import { BlurFilter, Container, Graphics, Sprite, Texture, type RenderTexture } from 'pixi.js';
-import { CELL_WORLD_SIZE, type Point } from './camera';
+import { CELL_WORLD_SIZE, ZOOM_LIMITS, type Point } from './camera';
 import type { FogRect, FogView } from './fog-view';
 import { SceneRenderTexture } from './scene-render-texture';
+import { WALL_LINE_SCREEN_PX } from './wall-view';
 
 const FOG_COLOR = 0x000000;
 const PENUMBRA_ALPHA = 0.55;
@@ -12,6 +13,9 @@ const EXPLORED_ALPHA = 1 - 0.25 / (1 - PENUMBRA_ALPHA);
 // Every edge of the fog fades over half a cell (world px).
 const FADE_WORLD = CELL_WORLD_SIZE / 2;
 const SUBCELL_WORLD = CELL_WORLD_SIZE / EXPLORED_SUBDIVISION;
+// The known area grows by half a wall line at the farthest zoom: a line on the edge of sight is
+// not cut in half, and the back face of a wall (the next room's side) stays out of it.
+const KNOWN_GROW_WORLD = WALL_LINE_SCREEN_PX / 2 / ZOOM_LIMITS.min;
 
 type FogAreas = FogView['dim'];
 
@@ -39,7 +43,7 @@ export class PixiFogLayer {
   private readonly washed = new Sprite(Texture.EMPTY);
   private readonly dark = new FogSheet({ alpha: 1 });
   // Never shown: the mask of the player's wall lines, so a line on the edge is not cut in half.
-  private readonly known = new FogSheet({ alpha: 0, fade: false, grow: FADE_WORLD });
+  private readonly known = new FogSheet({ alpha: 0, fade: false, grow: KNOWN_GROW_WORLD });
   private readonly memory = new ExploredRects();
   private synced: Readonly<{ fog: FogView; renderer: FogRenderer }> | null = null;
 
@@ -63,7 +67,7 @@ export class PixiFogLayer {
   }
 
   /** What the viewer sees now or explored (white where known, clear elsewhere), grown by half a
-   *  cell and with no fade, for the last synced fog. Baked only when asked (the player's wall
+   *  wall line and with no fade, for the last synced fog. Baked only when asked (the player's wall
    *  lines), once per `key`; the empty texture without fog.
    *
    *  Example: `walls.draw(views, doors, zoom, fog.knownArea())` */

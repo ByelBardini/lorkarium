@@ -2,6 +2,7 @@ import type { DoorStateDto, WallKindDto } from '@lorkarium/contracts';
 import { Container, Graphics, Sprite, Texture } from 'pixi.js';
 import {
   DOOR_ICON_SCREEN_PX,
+  WALL_LINE_SCREEN_PX,
   dashesOf,
   showsPlayerLines,
   type DoorIconView,
@@ -18,7 +19,6 @@ const MOSS = 0x7f9a7a;
 const BONE = 0xeae5da;
 const PANEL = 0x0c0e11;
 
-const LINE_SCREEN_PX = 3;
 const HALO_SCREEN_PX = 9;
 const FAINT_ALPHA = 0.35;
 // [on, off] in screen px: Grade dashed, Cortina dotted, the others solid.
@@ -109,7 +109,7 @@ export class PixiWallLayer {
       for (const piece of dashesOf(stroke, pattern)) strokeOf(this.lines, piece);
     }
     const color = wallColor(wall.kind, wall.doorState);
-    this.lines.stroke({ width: LINE_SCREEN_PX / zoom, color, alpha, cap: 'round' });
+    this.lines.stroke({ width: WALL_LINE_SCREEN_PX / zoom, color, alpha, cap: 'round' });
   }
 }
 
