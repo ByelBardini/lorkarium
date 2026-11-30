@@ -14,7 +14,7 @@ O que cada jogador já viu de um grid fica salvo no server, por **grid × conta*
 
 ## Tabela `scene_explorations`
 
-PO em `server/src/modules/explorations/explorations.po.ts` (migração `0133`): PK (`scene_id`, `user_id`), as duas FK em cascade (apagar o grid ou a conta apaga a memória), `width`/`height` em subcasas (o tamanho na hora de gravar), `bits` (`bytea` ↔ `Uint8Array` por custom type: o drizzle 0.45 não tem `bytea`), `updated_at`. No máximo 400 × 400 subcasas = 20 KB.
+PO em `server/src/modules/explorations/explorations.po.ts` (migração `0133`): PK (`scene_id`, `user_id`), as duas FK em cascade (apagar o grid ou a conta apaga a memória), índice `scene_explorations_user_id_idx` em `user_id` (a PK começa pela cena; sem ele, apagar a conta varre a tabela, e o `foreign-key-indexes.spec.ts` recusa), `width`/`height` em subcasas (o tamanho na hora de gravar), `bits` (`bytea` ↔ `Uint8Array` por custom type: o drizzle 0.45 não tem `bytea`), `updated_at`. No máximo 400 × 400 subcasas = 20 KB.
 
 ## Estrutura (server)
 

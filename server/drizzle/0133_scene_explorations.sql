@@ -10,4 +10,5 @@ CREATE TABLE "scene_explorations" (
 --> statement-breakpoint
 ALTER TABLE "scenes" ADD COLUMN "remember_explored" boolean DEFAULT true NOT NULL;--> statement-breakpoint
 ALTER TABLE "scene_explorations" ADD CONSTRAINT "scene_explorations_scene_id_scenes_id_fk" FOREIGN KEY ("scene_id") REFERENCES "public"."scenes"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
-ALTER TABLE "scene_explorations" ADD CONSTRAINT "scene_explorations_user_id_users_id_fk" FOREIGN KEY ("user_id") REFERENCES "public"."users"("id") ON DELETE cascade ON UPDATE no action;
+ALTER TABLE "scene_explorations" ADD CONSTRAINT "scene_explorations_user_id_users_id_fk" FOREIGN KEY ("user_id") REFERENCES "public"."users"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
+CREATE INDEX "scene_explorations_user_id_idx" ON "scene_explorations" USING btree ("user_id");

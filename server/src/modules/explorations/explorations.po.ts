@@ -1,4 +1,12 @@
-import { customType, integer, pgTable, primaryKey, timestamp, uuid } from 'drizzle-orm/pg-core';
+import {
+  customType,
+  index,
+  integer,
+  pgTable,
+  primaryKey,
+  timestamp,
+  uuid,
+} from 'drizzle-orm/pg-core';
 import { users } from '../auth/users.po';
 import { scenes } from '../scenes/scenes.po';
 
@@ -24,7 +32,11 @@ export const sceneExplorations = pgTable(
     bits: exploredBits('bits').notNull(),
     updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
   },
-  (table) => [primaryKey({ columns: [table.sceneId, table.userId] })],
+  (table) => [
+    primaryKey({ columns: [table.sceneId, table.userId] }),
+    // The key leads by scene: deleting an account would scan every grid's memory without this.
+    index('scene_explorations_user_id_idx').on(table.userId),
+  ],
 );
 
 export type SceneExplorationPo = typeof sceneExplorations.$inferSelect;
