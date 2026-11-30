@@ -60,6 +60,21 @@ describe('resolveLinkedTokens', () => {
     expect(token?.aura).toEqual(fireAura({ radius: 3 }));
   });
 
+  // Regression: a linked token kept its snapshot framing after "Ajustar enquadramento…" (the
+  // server writes it on the character and tells only `character:changed`).
+  it("a linked token wears its character's framing, and the character's new framing replaces the old one", () => {
+    const own = linkedLyra({ frame: 'round', framing: { x: 0.4, y: 0.3, zoom: 1.3 } });
+    const framing = { x: 0.86, y: 0.1, zoom: 2.8 };
+    const [token] = resolveLinkedTokens([own], [lyraCharacter({ frame: 'round', framing })]);
+    expect(token?.framing).toEqual(framing);
+  });
+
+  it("a linked token loses its framing when its character's framing is cleared", () => {
+    const own = linkedLyra({ framing: { x: 0.4, y: 0.3, zoom: 1.3 } });
+    const [token] = resolveLinkedTokens([own], [lyraCharacter({ framing: null })]);
+    expect(token?.framing).toBeNull();
+  });
+
   it("a linked token loses its aura when its character's aura is taken away", () => {
     const [token] = resolveLinkedTokens([linkedLyra({ aura: goldAura() })], [lyraCharacter()]);
     expect(token?.aura).toBeNull();
