@@ -36,6 +36,8 @@ export type FogView = Readonly<{
   lit: Readonly<{ bright: FogAreas; dim: FogAreas }>;
   sightLines: FogAreas;
   blockerHoles: Readonly<{ bright: FogAreas; dim: FogAreas }>;
+  /** The walls the sight stops at, in cells: where the memory's known area stops too. */
+  walls: readonly Wall[];
   explored: ExploredMap | null;
   sightKey: string;
   key: string;
@@ -124,7 +126,7 @@ function fogGeometryOf(
   const width = geometry.size.widthCells * CELL_WORLD_SIZE;
   const height = geometry.size.heightCells * CELL_WORLD_SIZE;
   const blockerHoles = blockerHolesOf(sight, geometry.blockers);
-  return { width, height, ...own, holes, lit, sightLines, blockerHoles };
+  return { width, height, ...own, holes, lit, sightLines, blockerHoles, walls: geometry.walls };
 }
 
 // The viewer's own tokens (or the master's preview) in the pose they show: every one is an eye

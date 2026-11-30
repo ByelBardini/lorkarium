@@ -56,7 +56,7 @@ export function wallViewsOf(input: WallViewInput): WallView[] {
 /** Whether these are a player's lines (shown only where they see or explored): every view of
  *  one `wallViewsOf` shares its emphasis.
  *
- *  Example: `showsPlayerLines(view.walls) ? fog.knownArea() : Texture.EMPTY` */
+ *  Example: `showsPlayerLines(view.walls) ? fog.knownArea(zoom) : Texture.EMPTY` */
 export function showsPlayerLines(walls: readonly WallView[]): boolean {
   return walls[0]?.emphasis === 'player';
 }

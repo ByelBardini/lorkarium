@@ -15,7 +15,7 @@ export class SceneRenderTexture {
   of(width: number, height: number): RenderTexture {
     if (this.texture?.width === width && this.texture.height === height) return this.texture;
     this.texture?.destroy(true);
-    const resolution = Math.min(1, SCENE_TEXTURE_SIDE_MAX / Math.max(width, height));
+    const resolution = sceneTextureResolution(width, height);
     this.texture = RenderTexture.create({ width, height, resolution });
     return this.texture;
   }
@@ -24,4 +24,11 @@ export class SceneRenderTexture {
     this.texture?.destroy(true);
     this.texture = null;
   }
+}
+
+/** The resolution a scene texture of this size is drawn at: 1, or less on a scene past 2048 px.
+ *
+ *  Example: `1 / sceneTextureResolution(6400, 6400)` (world px per texel: 3.125) */
+export function sceneTextureResolution(width: number, height: number): number {
+  return Math.min(1, SCENE_TEXTURE_SIDE_MAX / Math.max(width, height));
 }

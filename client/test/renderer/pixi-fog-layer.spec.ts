@@ -42,6 +42,7 @@ function fogOf(sightKey: string, size = 640, explored: ExploredMap | null = null
     lit: { bright: [], dim: [] },
     sightLines: [],
     blockerHoles: { bright: [], dim: [] },
+    walls: [],
     explored,
     sightKey,
     key: `${sightKey}|${explored ? explored.bits.join() : ''}`,
@@ -297,9 +298,9 @@ describe('PixiFogLayer known area (the mask of the player wall lines)', () => {
     const renderer = new FogRendererFake();
     fog.sync(fogOf('eye at 3,4'), renderer);
 
-    const first = fog.knownArea();
+    const first = fog.knownArea(1);
     fog.sync(fogOf('eye at 3,4'), renderer);
-    const second = fog.knownArea();
+    const second = fog.knownArea(1);
 
     expect(renderer.bakes).toHaveLength(3);
     expect([first, second]).toEqual([renderer.bakes[2]?.target, renderer.bakes[2]?.target]);
@@ -309,25 +310,59 @@ describe('PixiFogLayer known area (the mask of the player wall lines)', () => {
     const fog = new PixiFogLayer();
     const renderer = new FogRendererFake();
     fog.sync(fogOf('eye at 3,4'), renderer);
-    fog.knownArea();
+    fog.knownArea(1);
 
     fog.sync(fogOf('eye at 4,4'), renderer);
-    fog.knownArea();
+    fog.knownArea(1);
 
     expect(renderer.bakes).toHaveLength(6);
   });
 
-  it('has no fade, and its openings grow only by half a wall line at the farthest zoom (6 px), short of the back face of a wall', () => {
+  it.each([
+    [0.25, 12],
+    [1, 3],
+    [1.1, 3 / 2 ** 0.25],
+  ])(
+    'has no fade, and at zoom %s its openings grow by half a wall line on screen (a stroke %s px wide): the back of a wall stays under the line',
+    (zoom, width) => {
+      const fog = new PixiFogLayer();
+      const renderer = new FogRendererFake();
+      fog.sync(fogOf('eye at 3,4', 640, SAW_ONE_CELL), renderer);
+
+      fog.knownArea(zoom);
+
+      const known = renderer.bakes.at(-1);
+      if (!known) throw new Error('expected the known area baked');
+      expect(known.fade).toEqual([]);
+      const widths = new Set(openingStrokeWidths(known));
+      expect(widths.size).toBe(1);
+      expect([...widths][0]).toBeCloseTo(width, 6);
+    },
+  );
+
+  it('close in (zoom 4) it still grows by half a texel of the scene texture (a stroke of 1 px)', () => {
     const fog = new PixiFogLayer();
     const renderer = new FogRendererFake();
-    fog.sync(fogOf('eye at 3,4', 640, SAW_ONE_CELL), renderer);
+    fog.sync(fogOf('eye at 3,4'), renderer);
 
-    fog.knownArea();
+    fog.knownArea(4);
 
     const known = renderer.bakes.at(-1);
     if (!known) throw new Error('expected the known area baked');
-    expect(known.fade).toEqual([]);
-    expect(new Set(openingStrokeWidths(known))).toEqual(new Set([12]));
+    expect(new Set(openingStrokeWidths(known))).toEqual(new Set([1]));
+  });
+
+  it('a zoom inside the same quarter octave does not bake it again; the next step does', () => {
+    const fog = new PixiFogLayer();
+    const renderer = new FogRendererFake();
+    fog.sync(fogOf('eye at 3,4'), renderer);
+
+    fog.knownArea(1.05);
+    fog.knownArea(1.15);
+    const sameStep = renderer.bakes.length;
+    fog.knownArea(1.25);
+
+    expect([sameStep, renderer.bakes.length]).toEqual([3, 4]);
   });
 
   it('without fog it is the empty texture, and nothing bakes', () => {
@@ -335,7 +370,7 @@ describe('PixiFogLayer known area (the mask of the player wall lines)', () => {
     const renderer = new FogRendererFake();
     fog.sync(null, renderer);
 
-    expect(fog.knownArea()).toBe(Texture.EMPTY);
+    expect(fog.knownArea(1)).toBe(Texture.EMPTY);
     expect(renderer.bakes).toEqual([]);
   });
 });

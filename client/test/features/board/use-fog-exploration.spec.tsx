@@ -38,6 +38,7 @@ function fogOpenAt(col: number, row: number): FogView {
     lit: { bright: [], dim: [] },
     sightLines: [],
     blockerHoles: { bright: [], dim: [] },
+    walls: [],
     explored: null,
     sightKey: `${col},${row}`,
     key: `${col},${row}`,

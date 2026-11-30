@@ -114,10 +114,12 @@ describe('PixiBoardOverlays, cut to the band', () => {
 /** The fog's known area without a GPU: counts how often it is asked for. */
 class KnownAreaFake implements KnownAreaSource {
   asked = 0;
+  zoom: number | null = null;
   readonly texture = Texture.WHITE;
 
-  knownArea(): Texture {
+  knownArea(zoom: number): Texture {
     this.asked += 1;
+    this.zoom = zoom;
     return this.texture;
   }
 }
@@ -133,15 +135,15 @@ describe('PixiBoardOverlays, the mask of the player wall lines', () => {
   });
   const viewWith = (wall: WallView) => ({ ...masterViewOf([]), walls: [wall] });
 
-  it("a player's lines are drawn with the fog's known area as their mask", () => {
+  it("a player's lines are drawn with the fog's known area at the zoom as their mask", () => {
     const known = new KnownAreaFake();
     const overlays = new PixiBoardOverlays(() => undefined, undefined, known);
     const drawWalls = vi.spyOn(overlays.walls, 'draw');
 
-    overlays.draw(viewWith(wallAs('player')), 1, BAND);
+    overlays.draw(viewWith(wallAs('player')), 2, BAND);
 
-    expect(known.asked).toBe(1);
-    expect(drawWalls).toHaveBeenCalledWith([wallAs('player')], [], 1, known.texture);
+    expect([known.asked, known.zoom]).toEqual([1, 2]);
+    expect(drawWalls).toHaveBeenCalledWith([wallAs('player')], [], 2, known.texture);
   });
 
   it("the master's lines never ask the fog for it (no bake)", () => {

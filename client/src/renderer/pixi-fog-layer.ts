@@ -1,9 +1,10 @@
 import 'pixi.js/advanced-blend-modes';
-import { EXPLORED_SUBDIVISION, runsOfMap, type ExploredMap } from '@lorkarium/game-core';
+import { EXPLORED_SUBDIVISION, runsOfMap, type ExploredMap, type Wall } from '@lorkarium/game-core';
 import { BlurFilter, Container, Graphics, Sprite, Texture, type RenderTexture } from 'pixi.js';
-import { CELL_WORLD_SIZE, ZOOM_LIMITS, type Point } from './camera';
+import { CELL_WORLD_SIZE, type Point } from './camera';
+import { exploredKnownAreaOf } from './explored-known-area';
 import type { FogRect, FogView } from './fog-view';
-import { SceneRenderTexture } from './scene-render-texture';
+import { SceneRenderTexture, sceneTextureResolution } from './scene-render-texture';
 import { WALL_LINE_SCREEN_PX } from './wall-view';
 
 const FOG_COLOR = 0x000000;
@@ -13,9 +14,8 @@ const EXPLORED_ALPHA = 1 - 0.25 / (1 - PENUMBRA_ALPHA);
 // Every edge of the fog fades over half a cell (world px).
 const FADE_WORLD = CELL_WORLD_SIZE / 2;
 const SUBCELL_WORLD = CELL_WORLD_SIZE / EXPLORED_SUBDIVISION;
-// The known area grows by half a wall line at the farthest zoom: a line on the edge of sight is
-// not cut in half, and the back face of a wall (the next room's side) stays out of it.
-const KNOWN_GROW_WORLD = WALL_LINE_SCREEN_PX / 2 / ZOOM_LIMITS.min;
+// The zoom of the known area goes in steps of a quarter octave: rebaked only when the step changes.
+const KNOWN_ZOOM_STEPS_PER_OCTAVE = 4;
 
 type FogAreas = FogView['dim'];
 
@@ -43,8 +43,9 @@ export class PixiFogLayer {
   private readonly washed = new Sprite(Texture.EMPTY);
   private readonly dark = new FogSheet({ alpha: 1 });
   // Never shown: the mask of the player's wall lines, so a line on the edge is not cut in half.
-  private readonly known = new FogSheet({ alpha: 0, fade: false, grow: KNOWN_GROW_WORLD });
+  private readonly known = new FogSheet({ alpha: 0, fade: false });
   private readonly memory = new ExploredRects();
+  private readonly knownMemory = new KnownMemory();
   private synced: Readonly<{ fog: FogView; renderer: FogRenderer }> | null = null;
 
   constructor() {
@@ -66,15 +67,20 @@ export class PixiFogLayer {
     this.dark.bake(renderer, fog, fog.key, this.knownOpeningsOf(fog));
   }
 
-  /** What the viewer sees now or explored (white where known, clear elsewhere), grown by half a
-   *  wall line and with no fade, for the last synced fog. Baked only when asked (the player's wall
-   *  lines), once per `key`; the empty texture without fog.
+  /** What the viewer sees now or explored (white where known, clear elsewhere), with no fade, for
+   *  the last synced fog. The explored subcells stop at the walls in them, and everything grows by
+   *  half a wall line at `zoom`: a line on the edge of sight shows whole, while the back face of a
+   *  wall and the end of a wall crossing it stay under the line itself. Baked only when asked (the
+   *  player's wall lines), once per `key` and zoom step; the empty texture without fog.
    *
-   *  Example: `walls.draw(views, doors, zoom, fog.knownArea())` */
-  knownArea(): Texture {
+   *  Example: `walls.draw(views, doors, zoom, fog.knownArea(zoom))` */
+  knownArea(zoom: number): Texture {
     if (!this.synced) return Texture.EMPTY;
     const { fog, renderer } = this.synced;
-    this.known.bake(renderer, fog, fog.key, this.knownOpeningsOf(fog));
+    const grow = knownGrowOf(zoom, sceneTextureResolution(fog.width, fog.height));
+    const memory = this.knownMemory.of(fog.explored, fog.walls);
+    const openings = { ...seenNowOf(fog), rects: memory.rects, pieces: memory.pieces, grow };
+    this.known.bake(renderer, fog, `${fog.key}|${grow}`, openings);
     return this.known.sprite.texture;
   }
 
@@ -102,15 +108,27 @@ function seenNowOf(fog: FogView): SheetOpenings {
   return { own: [fog.dim, fog.blockerHoles.dim], lit: fog.lit.dim };
 }
 
-/** A sheet's look: its fog `alpha` (0: clear, the openings drawn white on it), whether its
- *  openings fade (erased through the blur) and how far they `grow` (world px). */
-type SheetStyle = Readonly<{ alpha: number; fade?: boolean; grow?: number }>;
+// Half a wall line at `zoom` (rounded up to its step: a hair thinner, never past the line), and
+// never under half a texel of the scene texture, or the edge would not reach the line at all.
+function knownGrowOf(zoom: number, resolution: number): number {
+  const steps = Math.ceil(Math.log2(zoom) * KNOWN_ZOOM_STEPS_PER_OCTAVE);
+  const stepped = 2 ** (steps / KNOWN_ZOOM_STEPS_PER_OCTAVE);
+  return Math.max(WALL_LINE_SCREEN_PX / 2 / stepped, 0.5 / resolution);
+}
+
+/** A sheet's look: its fog `alpha` (0: clear, the openings drawn white on it) and whether its
+ *  openings fade (erased through the blur). */
+type SheetStyle = Readonly<{ alpha: number; fade?: boolean }>;
 
 type SheetOpenings = Readonly<{
   own: readonly FogAreas[];
   lit: FogAreas;
   /** Opened as they are, with the viewer's tokens (the explored subcells). */
   rects?: readonly FogRect[];
+  /** Opened as they are too (the explored subcells a wall crosses, cut at it). */
+  pieces?: FogAreas;
+  /** How far every opening grows (world px; absent: not at all). */
+  grow?: number;
 }>;
 
 // One sheet baked into a texture: the fog color with (own ∪ holes ∪ bodies ∪ rects) ∪
@@ -156,10 +174,10 @@ class FogSheet {
     this.fade.destroy();
   }
 
-  private drawOpenings(fog: FogView, { own, lit, rects = [] }: SheetOpenings): void {
-    const { grow = 0 } = this.style;
+  private drawOpenings(fog: FogView, openings: SheetOpenings): void {
+    const { own, lit, rects = [], pieces = [], grow = 0 } = openings;
     this.own.clear();
-    for (const areas of own) fillAreas(this.own, areas, grow);
+    for (const areas of [...own, pieces]) fillAreas(this.own, areas, grow);
     fillHoles(this.own, fog.holes, grow);
     fillHoles(this.own, rects, grow);
     fillAreas(this.lit.clear(), lit, grow);
@@ -177,6 +195,22 @@ class ExploredRects {
     this.map = map;
     this.rects = map ? runsOfMap(map).map(rectOfRun) : [];
     return this.rects;
+  }
+}
+
+type KnownMemoryArea = ReturnType<typeof exploredKnownAreaOf>;
+const NO_MEMORY: KnownMemoryArea = { rects: [], pieces: [] };
+
+// The explored subcells cut at the walls (the known area), worked out once per map and walls.
+class KnownMemory {
+  private read: Readonly<{ map: ExploredMap | null; walls: readonly Wall[] }> | null = null;
+  private area = NO_MEMORY;
+
+  of(map: ExploredMap | null, walls: readonly Wall[]): KnownMemoryArea {
+    if (this.read?.map === map && this.read.walls === walls) return this.area;
+    this.read = { map, walls };
+    this.area = map ? exploredKnownAreaOf(map, walls) : NO_MEMORY;
+    return this.area;
   }
 }
 
