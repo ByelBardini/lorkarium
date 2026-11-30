@@ -1,4 +1,5 @@
 import { SCENE_FOLDER_DEPTH_MAX } from '@lorkarium/contracts';
+import { folderPlacementOf } from '@lorkarium/game-core';
 import { searchText } from '@/lib/search-text';
 
 /** The least a folder needs to sit in the tree (`parentId: null` = the root). */
@@ -106,18 +107,6 @@ function chainOf<F extends TreeFolder>(folders: readonly F[], folderId: string |
   return chain;
 }
 
-// The level of each folder of the subtree, the root of it being level 1.
-function subtreeLevels(folders: readonly TreeFolder[], folderId: string): Map<string, number> {
-  const childrenOf = groupedBy(folders, ({ parentId }) => parentId);
-  const levels = new Map<string, number>([[folderId, 1]]);
-  for (const [id, level] of levels) {
-    for (const child of childrenOf.get(id) ?? []) {
-      if (!levels.has(child.id)) levels.set(child.id, level + 1);
-    }
-  }
-  return levels;
-}
-
 /** Whether the search or the filter is narrowing the library.
  *
  *  Example: `isFiltering({ query: ' ', visibility: 'all' }) // false` */
@@ -158,8 +147,6 @@ export function canDrop(
   maxFolderDepth: number = SCENE_FOLDER_DEPTH_MAX,
 ): boolean {
   if (dragged.kind === 'scene') return true;
-  const subtree = subtreeLevels(folders, dragged.id);
-  if (targetFolderId !== null && subtree.has(targetFolderId)) return false;
-  const height = Math.max(...subtree.values());
-  return chainOf(folders, targetFolderId).length + height <= maxFolderDepth;
+  const placing = { folderId: dragged.id, parentId: targetFolderId };
+  return folderPlacementOf(folders, placing, maxFolderDepth) === 'fits';
 }
