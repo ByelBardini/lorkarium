@@ -3,6 +3,7 @@ import type { CropperProps, MediaSize } from 'react-easy-crop';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import CropArea from '@/components/image-crop/crop-area';
 import type { CropAreaProps } from '@/components/image-crop/image-crop-dialog';
+import { FakeAnimation, runAnimations } from '../../support/fake-animation';
 
 // jsdom decodes no image, so the real react-easy-crop never measures nor reports: this fake keeps
 // the props it got, so the spec plays the cropper loading and moving.
@@ -34,8 +35,8 @@ function lastCropper(): Partial<CropperProps> {
   return cropper.last;
 }
 
-function renderArea(overrides: Partial<CropAreaProps> = {}) {
-  const props: CropAreaProps = {
+function areaProps(overrides: Partial<CropAreaProps> = {}): CropAreaProps {
+  return {
     image: 'https://lork.test/assets/kael.png',
     aspect: 1,
     zoom: 1,
@@ -45,6 +46,10 @@ function renderArea(overrides: Partial<CropAreaProps> = {}) {
     onAreaChange: vi.fn<CropAreaProps['onAreaChange']>(),
     ...overrides,
   };
+}
+
+function renderArea(overrides: Partial<CropAreaProps> = {}) {
+  const props = areaProps(overrides);
   render(<CropArea {...props} />);
   return props;
 }
@@ -75,6 +80,24 @@ describe('CropArea', () => {
 
     const image = screen.getByRole('img', { name: 'Imagem a recortar' });
     expect(image.getAttribute('src')).toBe('https://lork.test/assets/kael.png');
+  });
+
+  // Regression: measured while the dialog still scaled in, the circle came out 95% of the image
+  // drawn, stopped short of its edges and saved another spot.
+  it('shows the image only once the dialog around it stops scaling in', async () => {
+    const dialog = document.body.appendChild(document.createElement('div'));
+    const scaleIn = new FakeAnimation(dialog);
+    const stopAnimations = runAnimations([scaleIn]);
+    try {
+      render(<CropArea {...areaProps()} />, { container: dialog });
+      expect(screen.queryByRole('img', { name: 'Imagem a recortar' })).toBeNull();
+
+      await act(() => scaleIn.finish());
+
+      expect(screen.getByRole('img', { name: 'Imagem a recortar' })).toBeInTheDocument();
+    } finally {
+      stopAnimations();
+    }
   });
 
   it('frames in a rectangle unless asked for the circle', () => {

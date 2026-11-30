@@ -1,10 +1,11 @@
-import { useRef } from 'react';
+import { useLayoutEffect, useRef, useState } from 'react';
 import Cropper, {
   getInitialCropFromCroppedAreaPercentages,
   type Area,
   type MediaSize,
   type Size,
 } from 'react-easy-crop';
+import { whenAnimationsAroundSettle } from '@/lib/animations-around';
 import { useImageDataUrl } from '@/lib/use-image-data-url';
 import type { ImageCropRect } from '@/services/assets-api';
 import { CROP_ZOOM_RANGE, type CropPosition, type CropZoomRange } from './crop-zoom';
@@ -55,11 +56,12 @@ function FileCropFrame(props: CropAreaProps & Readonly<{ image: Blob }>): React.
 
 function CropFrame(props: CropFrameProps): React.JSX.Element {
   const cropSize = useRef<Size | null>(null);
+  const { frame, settled } = useSettledFrame();
   const scale = props.zoomScale ?? 1;
   const range = props.zoomRange ?? CROP_ZOOM_RANGE;
   return (
-    <div className="relative h-72 w-full overflow-hidden rounded-md bg-black">
-      {props.imageUrl && (
+    <div ref={frame} className="relative h-72 w-full overflow-hidden rounded-md bg-black">
+      {props.imageUrl && settled && (
         <Cropper
           image={props.imageUrl}
           aspect={props.aspect}
@@ -80,6 +82,19 @@ function CropFrame(props: CropFrameProps): React.JSX.Element {
       )}
     </div>
   );
+}
+
+// react-easy-crop measures the frame on screen (getBoundingClientRect) once, when the image loads:
+// inside a dialog still scaling in (zoom-in-95) the circle came out 95% of the image it drew, it
+// stopped short of the edges and framed another spot. A transform fires no resize to fix it later.
+function useSettledFrame(): Readonly<{
+  frame: React.RefObject<HTMLDivElement | null>;
+  settled: boolean;
+}> {
+  const frame = useRef<HTMLDivElement>(null);
+  const [settled, setSettled] = useState(false);
+  useLayoutEffect(() => whenAnimationsAroundSettle(frame.current, () => setSettled(true)), []);
+  return { frame, settled };
 }
 
 // react-easy-crop reads its own initial area before it tells the media size, so an area that
