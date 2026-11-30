@@ -1,7 +1,9 @@
 import type {
+  CreateSavedRollFolderRequestDto,
   CreateSavedRollRequestDto,
   SavedRollDto,
   SavedRollFolderDto,
+  UpdateSavedRollFolderRequestDto,
   UpdateSavedRollRequestDto,
 } from '@lorkarium/contracts';
 import type { SavedRollsApi, SavedRollsResult } from '@/services/saved-rolls-api';
@@ -19,7 +21,7 @@ type Answers = {
   remove: SavedRollsResult<null>;
   listFolders: SavedRollsResult<readonly SavedRollFolderDto[]>;
   createFolder: SavedRollsResult<SavedRollFolderDto>;
-  renameFolder: SavedRollsResult<SavedRollFolderDto>;
+  updateFolder: SavedRollsResult<SavedRollFolderDto>;
   removeFolder: SavedRollsResult<null>;
 };
 
@@ -79,35 +81,52 @@ export class SavedRollsApiFake implements SavedRollsApi {
     }));
   }
 
-  createFolder(campaignId: string, name: string): Promise<Answers['createFolder']> {
-    return this.answers.reply('createFolder', name, () => {
-      const created: SavedRollFolderDto = { id: CREATED_FOLDER_ID, name };
+  createFolder(
+    campaignId: string,
+    input: CreateSavedRollFolderRequestDto,
+  ): Promise<Answers['createFolder']> {
+    return this.answers.reply('createFolder', input, () => {
+      const id = this.foldersOf(campaignId).some((kept) => kept.id === CREATED_FOLDER_ID)
+        ? `folder-${this.foldersOf(campaignId).length + 1}`
+        : CREATED_FOLDER_ID;
+      const created: SavedRollFolderDto = {
+        id,
+        name: input.name,
+        parentId: input.parentId ?? null,
+      };
       this.folders.set(campaignId, [...this.foldersOf(campaignId), created]);
       return { ok: true, value: created };
     });
   }
 
-  renameFolder(
+  updateFolder(
     campaignId: string,
     folderId: string,
-    name: string,
-  ): Promise<Answers['renameFolder']> {
-    return this.answers.reply('renameFolder', { folderId, name }, () => {
-      const renamed: SavedRollFolderDto = { id: folderId, name };
+    changes: UpdateSavedRollFolderRequestDto,
+  ): Promise<Answers['updateFolder']> {
+    return this.answers.reply('updateFolder', { folderId, changes }, () => {
+      const current = this.foldersOf(campaignId).find(({ id }) => id === folderId);
+      if (!current) return { ok: false, failure: { kind: 'folder_not_found' } };
+      const updated: SavedRollFolderDto = { ...current, ...changes };
       const swapped = this.foldersOf(campaignId).map((kept) =>
-        kept.id === folderId ? renamed : kept,
+        kept.id === folderId ? updated : kept,
       );
       this.folders.set(campaignId, swapped);
-      return { ok: true, value: renamed };
+      return { ok: true, value: updated };
     });
   }
 
+  /** Lifts the subfolders and rolls to the parent, like the server. */
   removeFolder(campaignId: string, folderId: string): Promise<Answers['removeFolder']> {
     return this.answers.reply('removeFolder', folderId, () => {
-      const kept = this.foldersOf(campaignId).filter(({ id }) => id !== folderId);
+      const parentId = this.foldersOf(campaignId).find(({ id }) => id === folderId)?.parentId;
+      const lifted = parentId ?? null;
+      const kept = this.foldersOf(campaignId)
+        .filter(({ id }) => id !== folderId)
+        .map((kept) => (kept.parentId === folderId ? { ...kept, parentId: lifted } : kept));
       this.folders.set(campaignId, kept);
       this.replace(campaignId, (roll) =>
-        roll.folderId === folderId ? { ...roll, folderId: null } : roll,
+        roll.folderId === folderId ? { ...roll, folderId: lifted } : roll,
       );
       return { ok: true, value: null };
     });

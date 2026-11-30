@@ -2,6 +2,7 @@ import type {
   CreateSavedRollRequestDto,
   SavedRollDto,
   SavedRollFolderDto,
+  UpdateSavedRollFolderRequestDto,
 } from '@lorkarium/contracts';
 import { useStore } from 'zustand';
 import { createStore, type StoreApi } from 'zustand/vanilla';
@@ -23,9 +24,18 @@ export type SavedRollsStore = Readonly<{
   remove: (savedRollId: string) => Promise<SavedRollsResult<null>>;
   /** Puts the roll in a folder; `null` takes it out of any. */
   move: (savedRollId: string, folderId: string | null) => Promise<SavedRollsResult<SavedRollDto>>;
-  createFolder: (name: string) => Promise<SavedRollsResult<SavedRollFolderDto>>;
+  /** A new folder at the root, or under `parentId`. */
+  createFolder: (
+    name: string,
+    parentId?: string | null,
+  ) => Promise<SavedRollsResult<SavedRollFolderDto>>;
   renameFolder: (folderId: string, name: string) => Promise<SavedRollsResult<SavedRollFolderDto>>;
-  /** Deletes the folder; its rolls stay, out of any folder (the server's rule). */
+  /** Puts the folder, with its subtree, under `parentId` (`null` = the root). */
+  moveFolder: (
+    folderId: string,
+    parentId: string | null,
+  ) => Promise<SavedRollsResult<SavedRollFolderDto>>;
+  /** Deletes the folder; its subfolders and rolls go up to its parent (the server's rule). */
   removeFolder: (folderId: string) => Promise<SavedRollsResult<null>>;
 }>;
 
@@ -150,34 +160,47 @@ function rollCommandsOf(api: SavedRollsApi, id: string, tracked: ChangesTracker)
   };
 }
 
-type FolderCommands = Pick<SavedRollsStore, 'createFolder' | 'renameFolder' | 'removeFolder'>;
+type FolderCommands = Pick<
+  SavedRollsStore,
+  'createFolder' | 'renameFolder' | 'moveFolder' | 'removeFolder'
+>;
 
 function folderCommandsOf(api: SavedRollsApi, id: string, tracked: ChangesTracker): FolderCommands {
+  const updated = async (folderId: string, changes: UpdateSavedRollFolderRequestDto) => {
+    const result = await api.updateFolder(id, folderId, changes);
+    if (!result.ok) return result;
+    const changed = result.value;
+    tracked.folders((kept) => kept.map((folder) => (folder.id === folderId ? changed : folder)));
+    return result;
+  };
   return {
-    createFolder: async (name) => {
-      const result = await api.createFolder(id, name);
+    createFolder: async (name, parentId = null) => {
+      const result = await api.createFolder(id, { name, parentId });
       if (result.ok) tracked.folders((kept) => [...kept, result.value]);
       return result;
     },
-    renameFolder: async (folderId, name) => {
-      const result = await api.renameFolder(id, folderId, name);
-      if (!result.ok) return result;
-      const renamed = result.value;
-      tracked.folders((kept) => kept.map((folder) => (folder.id === folderId ? renamed : folder)));
-      return result;
-    },
+    renameFolder: (folderId, name) => updated(folderId, { name }),
+    moveFolder: (folderId, parentId) => updated(folderId, { parentId }),
     removeFolder: async (folderId) => {
       const result = await api.removeFolder(id, folderId);
-      if (!result.ok) return result;
-      tracked.folders((kept) => kept.filter((folder) => folder.id !== folderId));
-      tracked.rolls((kept) => kept.map((roll) => releasedRollOf(roll, folderId)));
+      if (result.ok) liftOutOf(tracked, folderId);
       return result;
     },
   };
 }
 
-function releasedRollOf(roll: SavedRollDto, folderId: string): SavedRollDto {
-  return roll.folderId === folderId ? { ...roll, folderId: null } : roll;
+// The server's rule, mirrored: what was in the deleted folder goes up to its parent.
+function liftOutOf(tracked: ChangesTracker, folderId: string): void {
+  let parentId: string | null = null;
+  tracked.folders((kept) => {
+    parentId = kept.find((folder) => folder.id === folderId)?.parentId ?? null;
+    return kept
+      .filter((folder) => folder.id !== folderId)
+      .map((folder) => (folder.parentId === folderId ? { ...folder, parentId } : folder));
+  });
+  tracked.rolls((kept) =>
+    kept.map((roll) => (roll.folderId === folderId ? { ...roll, folderId: parentId } : roll)),
+  );
 }
 
 /** Subscribes a component to a part of one table's saved rolls.

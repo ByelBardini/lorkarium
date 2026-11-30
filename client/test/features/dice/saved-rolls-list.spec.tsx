@@ -17,7 +17,7 @@ let api: SavedRollsApiFake;
 
 beforeEach(() => {
   api = new SavedRollsApiFake();
-  api.folders.set(VHARN.id, [{ id: CREATED_FOLDER_ID, name: 'Combate' }]);
+  api.folders.set(VHARN.id, [{ id: CREATED_FOLDER_ID, name: 'Combate', parentId: null }]);
 });
 
 function ListHarness() {

@@ -3,9 +3,11 @@ import {
   savedRollFolderDto,
   savedRollFoldersResponseDto,
   savedRollsResponseDto,
+  type CreateSavedRollFolderRequestDto,
   type CreateSavedRollRequestDto,
   type SavedRollDto,
   type SavedRollFolderDto,
+  type UpdateSavedRollFolderRequestDto,
   type UpdateSavedRollRequestDto,
 } from '@lorkarium/contracts';
 import type { z } from 'zod';
@@ -29,6 +31,8 @@ export type SavedRollsFailure =
         | 'folder_name_taken'
         | 'folder_limit'
         | 'folder_not_found'
+        | 'folder_cycle'
+        | 'folder_too_deep'
         | 'invalid_expression'
         | 'not_found'
         | 'forbidden'
@@ -62,11 +66,15 @@ export interface SavedRollsApi {
   ): Promise<SavedRollsResult<SavedRollDto>>;
   remove(campaignId: string, savedRollId: string): Promise<SavedRollsResult<null>>;
   listFolders(campaignId: string): Promise<SavedRollsResult<readonly SavedRollFolderDto[]>>;
-  createFolder(campaignId: string, name: string): Promise<SavedRollsResult<SavedRollFolderDto>>;
-  renameFolder(
+  createFolder(
+    campaignId: string,
+    input: CreateSavedRollFolderRequestDto,
+  ): Promise<SavedRollsResult<SavedRollFolderDto>>;
+  /** Renames and/or moves the folder (`parentId: null` = the root, with its subtree). */
+  updateFolder(
     campaignId: string,
     folderId: string,
-    name: string,
+    changes: UpdateSavedRollFolderRequestDto,
   ): Promise<SavedRollsResult<SavedRollFolderDto>>;
   removeFolder(campaignId: string, folderId: string): Promise<SavedRollsResult<null>>;
 }
@@ -78,6 +86,8 @@ const FAILURE_BY_CODE: Readonly<Record<string, SavedRollsFailure>> = {
   SAVED_ROLL_FOLDER_NAME_TAKEN: { kind: 'folder_name_taken' },
   SAVED_ROLL_FOLDERS_LIMIT: { kind: 'folder_limit' },
   SAVED_ROLL_FOLDER_NOT_FOUND: { kind: 'folder_not_found' },
+  SAVED_ROLL_FOLDER_CYCLE: { kind: 'folder_cycle' },
+  SAVED_ROLL_FOLDER_TOO_DEEP: { kind: 'folder_too_deep' },
   INVALID_DICE_EXPRESSION: { kind: 'invalid_expression' },
 };
 
@@ -126,17 +136,20 @@ export class HttpSavedRollsApi implements SavedRollsApi {
     return parseOk(savedRollFoldersResponseDto, call.body, (body) => body.folders);
   }
 
-  createFolder(campaignId: string, name: string): Promise<SavedRollsResult<SavedRollFolderDto>> {
-    return this.answer('POST', foldersPath(campaignId), savedRollFolderDto, { name });
+  createFolder(
+    campaignId: string,
+    input: CreateSavedRollFolderRequestDto,
+  ): Promise<SavedRollsResult<SavedRollFolderDto>> {
+    return this.answer('POST', foldersPath(campaignId), savedRollFolderDto, input);
   }
 
-  renameFolder(
+  updateFolder(
     campaignId: string,
     folderId: string,
-    name: string,
+    changes: UpdateSavedRollFolderRequestDto,
   ): Promise<SavedRollsResult<SavedRollFolderDto>> {
     const path = folderPath(campaignId, folderId);
-    return this.answer('PATCH', path, savedRollFolderDto, { name });
+    return this.answer('PATCH', path, savedRollFolderDto, changes);
   }
 
   async removeFolder(campaignId: string, folderId: string): Promise<SavedRollsResult<null>> {

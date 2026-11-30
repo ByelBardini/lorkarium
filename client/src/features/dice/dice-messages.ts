@@ -1,4 +1,8 @@
-import { SAVED_ROLL_FOLDERS_MAX, SAVED_ROLLS_MAX } from '@lorkarium/contracts';
+import {
+  SAVED_ROLL_FOLDER_DEPTH_MAX,
+  SAVED_ROLL_FOLDERS_MAX,
+  SAVED_ROLLS_MAX,
+} from '@lorkarium/contracts';
 import type { DiceRollFailure } from '@/services/dice-commands';
 import { planLimitMessage } from '@/lib/plan-limit-message';
 import type { SavedRollsFailure } from '@/services/saved-rolls-api';
@@ -81,6 +85,8 @@ const SAVED_ROLL_FAILURES: Readonly<
   folder_name_taken: 'Já existe uma pasta com esse nome.',
   folder_limit: `Você já tem ${SAVED_ROLL_FOLDERS_MAX} pastas. Apague uma para criar outra.`,
   folder_not_found: 'Essa pasta não existe mais.',
+  folder_cycle: 'Uma pasta não pode ir para dentro dela mesma.',
+  folder_too_deep: `As pastas vão até ${SAVED_ROLL_FOLDER_DEPTH_MAX} níveis.`,
 };
 
 /** The refusal of a saved-roll call, in pt-BR.
