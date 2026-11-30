@@ -71,6 +71,7 @@ export class PrimaryPress {
   private hold: Readonly<{ hold: PingHold; world: Point }> | null = null;
   // Once a hold became a ping, the rest of that press (moves and the release) means nothing.
   private pinged = false;
+  private lastTickAt: number | null = null;
 
   constructor(private readonly parts: PressParts) {}
 
@@ -85,9 +86,15 @@ export class PrimaryPress {
   }
 
   /** Called every frame: a hold that lasted 500 ms in place becomes a ping, and what the press
-   *  had started (a token press, a marquee) is dropped without a pick or a selection. */
+   *  had started (a token press, a marquee) is dropped without a pick or a selection.
+   *
+   *  Example: `press.tick(context, performance.now())` */
   tick(context: PressContext, now: number): void {
-    if (!this.hold || !pingHoldDue(this.hold.hold, now)) return;
+    // Judged at the previous frame: the moves queued during a slow frame are handled before this
+    // one, and a press handled late (its timeStamp long gone) is not a ping on its first frame.
+    const settledAt = this.lastTickAt;
+    this.lastTickAt = now;
+    if (!this.hold || settledAt === null || !pingHoldDue(this.hold.hold, settledAt)) return;
     const { world } = this.hold;
     this.hold = null;
     this.pinged = true;
