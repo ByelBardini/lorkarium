@@ -63,21 +63,26 @@ export function WorkspaceSheet({
       deps.sheetViews,
     ],
   );
+  // Parked (another tab of the room) the sheet runs no frame: a hidden one lays out in the
+  // browser's default iframe box, and its scroll events overwrote the view kept for the visible
+  // one (back on the tab, the sheet sat at its end). Mounting again reads the sheet anew.
   return (
     <WorkspaceItemSurface deps={deps} item={entry} detachedLabel="Ficha aberta em outra janela.">
-      {(surface) => (
-        <SheetPanel
-          campaignId={entry.campaign.id}
-          title={workspaceItemTitle(entry)}
-          store={entry.store}
-          tokens={tokens}
-          services={services}
-          diceTray={diceTray}
-          compact={surface.detached}
-          onOpenWindow={surface.openWindow}
-          onClose={surface.close}
-        />
-      )}
+      {(surface) =>
+        surface.visible && (
+          <SheetPanel
+            campaignId={entry.campaign.id}
+            title={workspaceItemTitle(entry)}
+            store={entry.store}
+            tokens={tokens}
+            services={services}
+            diceTray={diceTray}
+            compact={surface.detached}
+            onOpenWindow={surface.openWindow}
+            onClose={surface.close}
+          />
+        )
+      }
     </WorkspaceItemSurface>
   );
 }
