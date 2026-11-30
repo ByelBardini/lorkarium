@@ -6,6 +6,7 @@ import type { SceneDto } from '@lorkarium/contracts';
 import { ConfigureSceneDialog } from '@/features/board/configure-scene-dialog';
 import { AssetsApiFake, VHARN_MAP } from '../../support/assets-api-fake';
 import { TableBoardCommandsFake } from '../../support/table-board-commands-fake';
+import { BIA_ID } from '../../support/exploration-fixtures';
 import { VHARN_SCENE, VHARN_GRID } from '../../support/table-session-fixtures';
 import { onTablePlan } from '../../support/table-plan';
 import { PLAN_LIMITS } from '@lorkarium/contracts';
@@ -29,6 +30,7 @@ describe('ConfigureSceneDialog', () => {
         scene={scene}
         commands={commands}
         assets={assets}
+        explorers={[]}
         connected={connected}
         onClose={() => {
           closed += 1;
@@ -74,6 +76,7 @@ describe('ConfigureSceneDialog', () => {
           backgroundAssetId: null,
           vision: 'off',
           freeMovement: false,
+          rememberExplored: true,
         },
       },
     ]);
@@ -280,6 +283,7 @@ describe('ConfigureSceneDialog vision', () => {
         scene={VHARN_SCENE}
         commands={commands}
         assets={new AssetsApiFake()}
+        explorers={[]}
         connected
         onClose={() => undefined}
       />,
@@ -324,6 +328,7 @@ describe('ConfigureSceneDialog on a grid past the plan', () => {
           scene={{ ...VHARN_SCENE, planLocked }}
           commands={commands}
           assets={new AssetsApiFake()}
+          explorers={[]}
           connected
           onClose={() => undefined}
         />,
@@ -366,5 +371,84 @@ describe('ConfigureSceneDialog on a grid past the plan', () => {
 
     expect(screen.getByLabelText(label)).toBeEnabled();
     expect(screen.queryByRole('img', { name: 'Só leitura' })).not.toBeInTheDocument();
+  });
+});
+
+describe('ConfigureSceneDialog "Lembrar o que foi visto"', () => {
+  const DARK_SCENE: SceneDto = { ...VHARN_SCENE, vision: 'dark' };
+  const BIA_EXPLORED = [{ userId: BIA_ID, name: 'Bia' }] as const;
+  let commands: TableBoardCommandsFake;
+
+  beforeEach(() => {
+    commands = new TableBoardCommandsFake();
+  });
+
+  function renderOn(scene: SceneDto = DARK_SCENE): void {
+    render(
+      <ConfigureSceneDialog
+        scope={VHARN_GRID}
+        scene={scene}
+        commands={commands}
+        assets={new AssetsApiFake()}
+        explorers={BIA_EXPLORED}
+        connected
+        onClose={() => undefined}
+      />,
+    );
+  }
+
+  const rememberBox = () => screen.getByRole('checkbox', { name: 'Lembrar o que foi visto' });
+  const eraseButton = () => screen.getByRole('button', { name: 'Apagar o que foi visto…' });
+
+  it('opens with the setting of the scene and says what it does', () => {
+    renderOn();
+    expect(rememberBox()).toBeChecked();
+    expect(rememberBox()).toHaveAccessibleDescription(
+      'O que cada jogador já viu fica escurecido em vez de preto.',
+    );
+  });
+
+  it('turned off and saved, the command carries rememberExplored: false', async () => {
+    renderOn();
+    await userEvent.click(rememberBox());
+    await userEvent.click(screen.getByRole('button', { name: 'Salvar' }));
+    expect(commands.sentAs('configureScene')[0]?.fields).toMatchObject({ rememberExplored: false });
+  });
+
+  it('a scene that does not remember opens unchecked', () => {
+    renderOn({ ...DARK_SCENE, rememberExplored: false });
+    expect(rememberBox()).not.toBeChecked();
+  });
+
+  it('with the vision Desligada, the setting and the erase are disabled, with the hint', () => {
+    renderOn(VHARN_SCENE);
+    expect(rememberBox()).toBeDisabled();
+    expect(rememberBox()).toHaveAccessibleDescription(
+      'Ligue a visão dos tokens para lembrar o que foi visto.',
+    );
+    expect(eraseButton()).toBeDisabled();
+  });
+
+  it('choosing Escuro enables them while the dialog is open', async () => {
+    renderOn(VHARN_SCENE);
+    await userEvent.click(screen.getByRole('radio', { name: 'Escuro' }));
+    expect(rememberBox()).toBeEnabled();
+    expect(eraseButton()).toBeEnabled();
+  });
+
+  it('the erase opens the confirmation and acts at once, without "Salvar"', async () => {
+    renderOn();
+    await userEvent.click(eraseButton());
+    expect(
+      screen.getByRole('alertdialog', { name: 'Apagar o que foi visto?' }),
+    ).toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole('button', { name: 'Apagar' }));
+
+    expect(commands.sent).toEqual([
+      { name: 'resetExplored', ...VHARN_GRID, fields: { userId: null } },
+    ]);
+    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
+    expect(screen.getByRole('dialog', { name: 'Configurar cena' })).toBeInTheDocument();
   });
 });

@@ -14,6 +14,8 @@ import type {
   DiceRolledDto,
   DiceRolledSecretlyDto,
   DocumentTabChangedDto,
+  FogExplorationResetEventDto,
+  FogExploredEventDto,
   SessionCampaignDeletedDto,
   SessionRemovedFromTableDto,
   SessionCampaignUpdatedDto,
@@ -67,6 +69,11 @@ export type TableSessionUpdate =
   /** The lights of the hidden tokens this viewer does not receive, the whole list: unversioned
    *  like a drag, it replaces the one the board has. */
   | Readonly<{ kind: 'veiledLights'; event: VeiledLightsChangedDto }>
+  /** One player saw more of the grid: unversioned (the union is idempotent), it joins the memory
+   *  beside the board. */
+  | Readonly<{ kind: 'fogExplored'; event: FogExploredEventDto }>
+  /** The master erased one player's memory of the grid, or everyone's. */
+  | Readonly<{ kind: 'fogExplorationReset'; event: FogExplorationResetEventDto }>
   /** A roll of the table this viewer may see (the result and the throw); nothing is saved, so
    *  no version. */
   | Readonly<{ kind: 'diceRolled'; event: DiceRolledDto }>
@@ -99,7 +106,15 @@ export type TableSessionUpdate =
 export type GridUpdate = Extract<
   TableSessionUpdate,
   Readonly<{
-    kind: 'board' | 'boardEvent' | 'tokensDragged' | 'veiledLights' | 'pinged' | 'boardFailed';
+    kind:
+      | 'board'
+      | 'boardEvent'
+      | 'tokensDragged'
+      | 'veiledLights'
+      | 'fogExplored'
+      | 'fogExplorationReset'
+      | 'pinged'
+      | 'boardFailed';
   }>
 >;
 

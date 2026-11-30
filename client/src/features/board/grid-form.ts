@@ -20,14 +20,18 @@ export type GridForm = Readonly<{
   gridVisible: boolean;
   gridOpacity: string;
   freeMovement: boolean;
+  rememberExplored: boolean;
 }>;
 
-export type GridFormField = Exclude<keyof GridForm, 'gridVisible' | 'freeMovement'>;
+export type GridFormField = Exclude<
+  keyof GridForm,
+  'gridVisible' | 'freeMovement' | 'rememberExplored'
+>;
 
 export type GridFormErrors = Partial<Record<GridFormField, string>>;
 
 export type GridFormResult =
-  | Readonly<{ ok: true; grid: SceneGridDto; freeMovement: boolean }>
+  | Readonly<{ ok: true; grid: SceneGridDto; freeMovement: boolean; rememberExplored: boolean }>
   | Readonly<{ ok: false; errors: GridFormErrors }>;
 
 const FIELD_ERROR: Readonly<Record<GridFormField, string>> = {
@@ -50,6 +54,11 @@ export const VISION_HINT =
   'Escuro: cada token vê até o seu alcance. Luz do dia: só as paredes escondem.';
 
 export const FREE_MOVEMENT_HINT = 'Os tokens ficam onde forem soltos, sem encaixar nas casas.';
+
+export const REMEMBER_EXPLORED_HINT = 'O que cada jogador já viu fica escurecido em vez de preto.';
+
+/** With the vision off there is no dark to remember: the setting waits for the vision. */
+export const REMEMBER_EXPLORED_OFF_HINT = 'Ligue a visão dos tokens para lembrar o que foi visto.';
 
 /** The units offered in "Unidade". */
 export const CELL_UNITS: readonly string[] = ['cm', 'm', 'km'];
@@ -76,6 +85,7 @@ export function gridFormOf(scene: SceneDto): GridForm {
     gridVisible: scene.gridVisible,
     gridOpacity: String(scene.gridOpacity),
     freeMovement: scene.freeMovement,
+    rememberExplored: scene.rememberExplored,
   };
 }
 
@@ -91,7 +101,10 @@ export function parseGridForm(form: GridForm): GridFormResult {
     gridVisible: form.gridVisible,
     gridOpacity: numberOf(form.gridOpacity),
   });
-  if (parsed.success) return { ok: true, grid: parsed.data, freeMovement: form.freeMovement };
+  if (parsed.success) {
+    const { freeMovement, rememberExplored } = form;
+    return { ok: true, grid: parsed.data, freeMovement, rememberExplored };
+  }
   const errors: GridFormErrors = {};
   for (const issue of parsed.error.issues) {
     const field = issue.path[0];

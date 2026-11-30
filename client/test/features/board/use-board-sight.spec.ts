@@ -1,9 +1,13 @@
 import type { BoardStateDto, TokenDto, VeiledLightDto } from '@lorkarium/contracts';
-import { cell } from '@lorkarium/game-core';
+import { cell, exploredMapOf, mapWithRuns } from '@lorkarium/game-core';
 import { describe, expect, it } from 'vitest';
 import { levelOf } from '@/lib/board-sight';
 import { startRoute } from '@/lib/token-route';
-import { sightNowOf, type SightInteraction } from '@/features/board/use-board-sight';
+import {
+  shownExploredNowOf,
+  sightNowOf,
+  type SightInteraction,
+} from '@/features/board/use-board-sight';
 import { NO_SIGHT_OUTLINES } from '@/lib/sight-geometry';
 import type { PatrolClock, PatrolPoses } from '@/lib/patrol-poses';
 import { playerIdsOf } from '@/lib/table-role';
@@ -396,5 +400,24 @@ describe('sightNowOf with patrols', () => {
     );
 
     expect(next.eyes).toBe(first.eyes);
+  });
+});
+
+describe('shownExploredNowOf', () => {
+  const BIA_SAW = mapWithRuns(exploredMapOf(VHARN_SCENE.widthCells, VHARN_SCENE.heightCells), [
+    [0, 0, 4],
+  ]);
+  const EXPLORED = new Map([[BIA_AT_TABLE.userId, BIA_SAW]]);
+
+  it("Bia's board shows her memory under the fog", () => {
+    const sight = sightNowOf({ board: BOARD, dragged: {} }, IDLE, NO_PLAYERS, NO_SIGHT_OUTLINES);
+
+    expect(shownExploredNowOf({ board: BOARD, explored: EXPLORED }, sight)).toBe(BIA_SAW);
+  });
+
+  it('before the first snapshot there is nothing to show', () => {
+    const sight = sightNowOf({ board: null, dragged: {} }, IDLE, NO_PLAYERS, NO_SIGHT_OUTLINES);
+
+    expect(shownExploredNowOf({ board: null, explored: EXPLORED }, sight)).toBeNull();
   });
 });

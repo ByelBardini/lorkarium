@@ -31,7 +31,8 @@ import { styleOf, type DrawingStyleStore } from '@/stores/drawing-style-store';
 import { effectAreaStyleOf, type EffectAreaStyleStore } from '@/stores/effect-area-style-store';
 import { wallStyleOf, type WallStyleStore } from '@/stores/wall-style-store';
 import { useTableSightOutlines } from './table-sight-outlines';
-import { useBoardSight } from './use-board-sight';
+import { useBoardSight, useShownExplored } from './use-board-sight';
+import { useFogExploration } from './use-fog-exploration';
 import { useMountedRenderer } from './use-mounted-renderer';
 import { useTabCamera } from './use-tab-camera';
 import { usePatrolPoses } from './use-patrol-poses';
@@ -40,6 +41,7 @@ import type { PatrolDraftView } from '@/renderer/patrol-path-view';
 import { createSpawnAimStore, type SpawnAimStore } from '@/stores/spawn-aim-flow';
 import { carriesSavedToken, dropWorldOf, savedTokenIdOf } from '@/lib/saved-token-drag';
 import type { Point } from '@/renderer/camera';
+import type { FogCommands } from '@/services/fog-commands';
 import { useStore } from 'zustand';
 import { useShallow } from 'zustand/react/shallow';
 
@@ -70,6 +72,10 @@ export type BoardCanvasProps = Readonly<{
   onSavedTokenDrop?: (savedTokenId: string, world: Point) => void;
   /** The grid tab shown: another key resets the same renderer to that tab's camera. */
   tabKey?: string;
+  /** Where a player's fog records what their tokens saw (absent: nothing is recorded). */
+  fogCommands?: Pick<FogCommands, 'explore'>;
+  /** Whether the table's connection is live, for the explored batches (absent: always). */
+  connected?: () => boolean;
 }>;
 
 const NO_TOKENS: readonly TokenDto[] = [];
@@ -112,6 +118,13 @@ export function BoardCanvas(props: BoardCanvasProps): React.JSX.Element {
     if (renderer && view) renderer.draw(view);
   }, [renderer, view]);
   useCenterOnSelection(props, renderer);
+  useFogExploration({
+    board: props.board,
+    fog: view?.fog ?? null,
+    commands: props.fogCommands,
+    clock: props.clock ?? browserClock,
+    connected: props.connected,
+  });
   if (failed) return <MountFailure onRetry={retry} />;
   const label = scene
     ? `Tabuleiro: ${scene.name}, ${scene.widthCells} × ${scene.heightCells} casas`
@@ -174,6 +187,7 @@ function useBoardView({
   const areaStyle = useStore(effectAreaStyle, useShallow(effectAreaStyleOf));
   const nextWall = useStore(wallStyle, useShallow(wallStyleOf));
   const sight = useBoardSight(board, interaction);
+  const explored = useShownExplored(board, sight);
   const sightOutlines = useTableSightOutlines();
   return useMemo(() => {
     if (!scene) return null;
@@ -189,6 +203,7 @@ function useBoardView({
       veiledLights,
       sight,
       sightOutlines,
+      explored,
     };
     return buildBoardView({ scene, ...extra, ...aimed, drawingStyle: style, ...areas, ...local });
   }, [
@@ -212,6 +227,7 @@ function useBoardView({
     nextWall,
     sight,
     sightOutlines,
+    explored,
   ]);
 }
 

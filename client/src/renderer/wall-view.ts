@@ -14,13 +14,14 @@ export type WallTarget = Readonly<{ wallId: string; segmentIndex: number }>;
 /** A straight piece of a wall in world px. */
 export type WallStroke = Readonly<{ from: Point; to: Point }>;
 
-/** A wall line as the master sees it: `full` with the walls tool, `faint` with any other. */
+/** A wall line: the master's `full` with the walls tool and `faint` with any other; a player's
+ *  (`player`) opaque, shown only where they see or explored. */
 export type WallView = Readonly<{
   id: string;
   kind: WallKindDto;
   doorState: DoorStateDto | null;
   segments: readonly WallStroke[];
-  emphasis: 'full' | 'faint';
+  emphasis: 'full' | 'faint' | 'player';
   selected: boolean;
 }>;
 
@@ -38,23 +39,48 @@ export type WallViewInput = Readonly<{
   previewing: boolean;
 }>;
 
-/** The lines of the walls, for the master only: a player never sees a wall drawn, only what it
- *  hides (the fog) and the doors they see. Previewing a player, the master sees it that way too,
- *  except with the walls tool on.
+/** The lines of the walls. The master gets every one (`full` with the walls tool, `faint`
+ *  without). A player gets the walls, grates and doors as `player` lines, cut by the renderer to
+ *  where they see or explored; never a curtain (it would give the veil away), and none with sight
+ *  off, where nothing hides. Previewing a player, the master sees it that way too, except with
+ *  the walls tool on.
  *
  *  Example: `wallViewsOf({ walls, viewer, tool, selectedWallIds, seenDoorIds, previewing })` */
 export function wallViewsOf(input: WallViewInput): WallView[] {
-  if (!input.viewer.isMaster) return [];
-  if (input.previewing && input.tool !== 'walls') return [];
+  const asPlayer = !input.viewer.isMaster || (input.previewing && input.tool !== 'walls');
+  if (asPlayer) return playerWallViewsOf(input);
   const emphasis = input.tool === 'walls' ? 'full' : 'faint';
-  return input.walls.map((wall) => ({
+  return input.walls.map((wall) => viewOfWall(wall, emphasis, input.selectedWallIds));
+}
+
+/** Whether these are a player's lines (shown only where they see or explored): every view of
+ *  one `wallViewsOf` shares its emphasis.
+ *
+ *  Example: `showsPlayerLines(view.walls) ? fog.knownArea() : Texture.EMPTY` */
+export function showsPlayerLines(walls: readonly WallView[]): boolean {
+  return walls[0]?.emphasis === 'player';
+}
+
+// `seenDoorIds` is `null` when sight is off (or the preview has no eye): nothing is hidden.
+function playerWallViewsOf(input: WallViewInput): WallView[] {
+  if (input.seenDoorIds === null) return [];
+  const shown = input.walls.filter(({ kind }) => kind !== 'curtain');
+  return shown.map((wall) => viewOfWall(wall, 'player', []));
+}
+
+function viewOfWall(
+  wall: WallDto,
+  emphasis: WallView['emphasis'],
+  selectedWallIds: readonly string[],
+): WallView {
+  return {
     id: wall.id,
     kind: wall.kind,
     doorState: wall.doorState,
     segments: strokesOf(wall),
     emphasis,
-    selected: input.selectedWallIds.includes(wall.id),
-  }));
+    selected: selectedWallIds.includes(wall.id),
+  };
 }
 
 /** The icon of each door this viewer may click: every door for the master (and with sight off),

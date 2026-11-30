@@ -4,6 +4,7 @@ import type {
   CombatEntryInput,
   DrawingShapeInput,
   CharacterChangesInput,
+  ExploredRunDto,
   SceneGridDto,
   SceneVisionDto,
   TokenLayerDto,
@@ -54,6 +55,8 @@ import type {
 import type { RegroupTarget } from '@/services/combat-commands';
 import type { AddPlayersResult } from '@/services/token-link-commands';
 import type { PatrolRoute } from '@/services/token-patrol-commands';
+import type { FogCommandResult } from '@/services/fog-commands';
+import { sceneFieldsOf } from '@/services/scene-commands';
 
 /** `sceneId` is absent for a command of the table itself (the condition list's). */
 export type SentBoardCommand = Readonly<{
@@ -105,11 +108,18 @@ export class TableBoardCommandsFake implements TableBoardCommands {
     backgroundAssetId?: string | null,
     vision?: SceneVisionDto,
     freeMovement?: boolean,
+    rememberExplored?: boolean,
   ): Promise<BoardCommandResult> {
-    const background = backgroundAssetId === undefined ? {} : { backgroundAssetId };
-    const mode = vision === undefined ? {} : { vision };
-    const movement = freeMovement === undefined ? {} : { freeMovement };
-    return this.record('configureScene', scope, { ...grid, ...background, ...mode, ...movement });
+    const settings = { backgroundAssetId, vision, freeMovement, rememberExplored };
+    return this.record('configureScene', scope, sceneFieldsOf(grid, settings));
+  }
+
+  async explore(scope: BoardScope, runs: readonly ExploredRunDto[]): Promise<FogCommandResult> {
+    return unversioned(await this.record('explore', scope, { runs: [...runs] }));
+  }
+
+  async resetExplored(scope: BoardScope, userId: string | null): Promise<FogCommandResult> {
+    return unversioned(await this.record('resetExplored', scope, { userId }));
   }
 
   createToken(scope: BoardScope, token: NewToken): Promise<BoardCommandResult> {
@@ -571,4 +581,9 @@ export class TableBoardCommandsFake implements TableBoardCommands {
       this.held = resolve;
     });
   }
+}
+
+// The fog commands answer no version: the `answerWith` ok is a bare ok.
+function unversioned(result: BoardCommandResult): FogCommandResult {
+  return result.ok ? { ok: true } : result;
 }

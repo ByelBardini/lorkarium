@@ -1,6 +1,7 @@
 import type { LightDto, SceneDto, TokenDto, VeiledLightDto, WallDto } from '@lorkarium/contracts';
 import {
   type Eye,
+  type ExploredMap,
   type LightSource,
   type SceneSize,
   type SightBlocker,
@@ -22,8 +23,10 @@ type FogAreas = readonly (readonly Point[])[];
  *  (`lit`, cut by the walls) opens the fog too, but only inside some eye's line of sight
  *  (`sightLines`, unlimited, cut by the walls): (∪ sight) ∩ (∪ light). A blocker the viewer sees
  *  shows its own body (`blockerHoles`), which is behind its own outline: on both sheets when seen,
- *  on the opaque one (`dim`) alone as a silhouette. `key` changes only when any of it does, so the
- *  canvas redraws it only then. */
+ *  on the opaque one (`dim`) alone as a silhouette. `explored` is the memory shown dimmed (what
+ *  the viewer already saw, `shownExploredOf`; `null`: none). `sightKey` changes only when the sight
+ *  does, `key` when the sight or the memory does, so the canvas redraws only then (the memory
+ *  alone, only the opaque sheet). */
 export type FogView = Readonly<{
   width: number;
   height: number;
@@ -33,6 +36,8 @@ export type FogView = Readonly<{
   lit: Readonly<{ bright: FogAreas; dim: FogAreas }>;
   sightLines: FogAreas;
   blockerHoles: Readonly<{ bright: FogAreas; dim: FogAreas }>;
+  explored: ExploredMap | null;
+  sightKey: string;
   key: string;
 }>;
 
@@ -48,6 +53,8 @@ export type FogViewInput = Readonly<{
   landing: TokenLanding;
   /** The sight walls and the blockers of the board (absent: `walls`). */
   geometry?: SightGeometry;
+  /** What this viewer already saw, shown dimmed (absent: nothing). */
+  explored?: ExploredMap | null;
 }>;
 
 type PlacedEye = Readonly<{ eye: Eye; hole: FogRect }>;
@@ -76,10 +83,31 @@ export function fogViewOf(input: FogViewInput): FogView | null {
   const placed = placedEyesOf(input, geometry.blockers);
   const sources =
     sight.mode === 'dark' ? lightSourcesOf(input, input.landing, geometry.blockers) : [];
-  const key = keyOf(sight, placed, geometry, sources);
+  const sightKey = keyOf(sight, placed, geometry, sources);
+  const explored = input.explored ?? null;
+  const key = `${sightKey}|${exploredIdOf(explored)}`;
   if (lastFog?.key === key) return lastFog;
-  lastFog = fogGeometryOf(sight, placed, geometry, sources, key);
+  // A new memory under the same sight keeps the areas: only the opaque sheet changes.
+  const areas = lastFog?.sightKey === sightKey ? lastFog : null;
+  lastFog = {
+    ...(areas ?? fogGeometryOf(sight, placed, geometry, sources)),
+    explored,
+    sightKey,
+    key,
+  };
   return lastFog;
+}
+
+// The memory goes in by identity: the store keeps the instance while nothing new is explored.
+const exploredIds = new WeakMap<ExploredMap, number>();
+let nextExploredId = 1;
+
+function exploredIdOf(explored: ExploredMap | null): number {
+  if (!explored) return 0;
+  const known = exploredIds.get(explored);
+  if (known !== undefined) return known;
+  exploredIds.set(explored, nextExploredId);
+  return nextExploredId++;
 }
 
 function fogGeometryOf(
@@ -87,8 +115,7 @@ function fogGeometryOf(
   placed: readonly PlacedEye[],
   geometry: FogGeometry,
   sources: readonly LightSource[],
-  key: string,
-): FogView {
+): Omit<FogView, 'explored' | 'sightKey' | 'key'> {
   const own = ownAreasOf(placed, geometry, sight.mode === 'daylight');
   const lit = litAreasOf(sources, geometry);
   const sightLines =
@@ -97,7 +124,7 @@ function fogGeometryOf(
   const width = geometry.size.widthCells * CELL_WORLD_SIZE;
   const height = geometry.size.heightCells * CELL_WORLD_SIZE;
   const blockerHoles = blockerHolesOf(sight, geometry.blockers);
-  return { width, height, ...own, holes, lit, sightLines, blockerHoles, key };
+  return { width, height, ...own, holes, lit, sightLines, blockerHoles };
 }
 
 // The viewer's own tokens (or the master's preview) in the pose they show: every one is an eye

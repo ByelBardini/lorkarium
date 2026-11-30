@@ -34,7 +34,13 @@ import {
   type TokensDraggedDto,
 } from '@lorkarium/contracts';
 import type { z } from 'zod';
-import { BOARD_EVENT_SPECS, parseBoardEvent, parseVeiledLights } from './board-events';
+import {
+  BOARD_EVENT_SPECS,
+  parseBoardEvent,
+  parseFogExplorationReset,
+  parseFogExplored,
+  parseVeiledLights,
+} from './board-events';
 import type { RealtimeLifecycle, RealtimeTransport, Unsubscribe } from './realtime-transport';
 import { CharacterFollow } from './character-follow';
 import { syncFailureOf, type AckOutcome } from './sync-failure';
@@ -100,6 +106,7 @@ export class TableVisit {
       this.transport.on(BOARD_EVENTS.veiledLightsChanged, (payload) =>
         this.onVeiledLights(payload),
       ),
+      ...this.fogSubscriptions(),
       ...Object.keys(BOARD_EVENT_SPECS).map((name) =>
         this.transport.on(name, (payload) => this.onBoardEvent(name, payload)),
       ),
@@ -338,6 +345,20 @@ export class TableVisit {
   private onVeiledLights(payload: unknown): void {
     const event = parseVeiledLights(payload, this.campaignId);
     if (event) this.route(event.sceneId, { kind: 'veiledLights', event });
+  }
+
+  // Like the veiled lights: unversioned and idempotent, so a malformed one is dropped.
+  private fogSubscriptions(): Unsubscribe[] {
+    return [
+      this.transport.on(BOARD_EVENTS.explored, (payload) => {
+        const event = parseFogExplored(payload, this.campaignId);
+        if (event) this.route(event.sceneId, { kind: 'fogExplored', event });
+      }),
+      this.transport.on(BOARD_EVENTS.explorationReset, (payload) => {
+        const event = parseFogExplorationReset(payload, this.campaignId);
+        if (event) this.route(event.sceneId, { kind: 'fogExplorationReset', event });
+      }),
+    ];
   }
 
   private onBoardEvent(name: string, payload: unknown): void {

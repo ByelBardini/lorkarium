@@ -3,6 +3,7 @@ import {
   dashesOf,
   doorIconsOf,
   doorsInBand,
+  showsPlayerLines,
   topWallAt,
   wallTargetAt,
   erasedStrokesOf,
@@ -15,6 +16,7 @@ import {
 } from '@/renderer/wall-view';
 import {
   CELL_DOOR_ID,
+  GRATE_BOX_ID,
   NORTH_WALL_ID,
   cellDoor,
   grateBox,
@@ -33,11 +35,70 @@ function input(overrides: Partial<WallViewInput> = {}): WallViewInput {
   };
 }
 
-describe('wallViewsOf', () => {
-  it('a player gets no wall lines at all', () => {
-    expect(wallViewsOf(input({ viewer: { isMaster: false } }))).toEqual([]);
+const CURTAIN_ID = 'f6a7b8c9-d0e1-4f2a-8b3c-4d5e6f7a8b9c';
+const curtain = () => northWall({ id: CURTAIN_ID, kind: 'curtain', y: 8 });
+
+describe('wallViewsOf for a player', () => {
+  // Bia in a dark scene: her tokens see no door yet, but sight is on (a set, not `null`).
+  const bia = (overrides: Partial<WallViewInput> = {}) =>
+    input({
+      walls: [northWall(), grateBox(), cellDoor(), curtain()],
+      viewer: { isMaster: false },
+      seenDoorIds: new Set<string>(),
+      ...overrides,
+    });
+
+  it('Bia in a dark scene gets the wall, the grate and the door as player views, never the curtain', () => {
+    const views = wallViewsOf(bia());
+
+    expect(views.map(({ id, emphasis }) => [id, emphasis])).toEqual([
+      [NORTH_WALL_ID, 'player'],
+      [GRATE_BOX_ID, 'player'],
+      [CELL_DOOR_ID, 'player'],
+    ]);
   });
 
+  it('a player view keeps the kind and the door state, for the master colors', () => {
+    const [, grate, door] = wallViewsOf(bia());
+
+    expect(grate).toMatchObject({ kind: 'grate', doorState: null, selected: false });
+    expect(door).toMatchObject({ kind: 'door', doorState: 'closed' });
+  });
+
+  it('Bia in a scene with sight off (no set of seen doors) gets no lines, as before', () => {
+    expect(wallViewsOf(bia({ seenDoorIds: null }))).toEqual([]);
+  });
+
+  it('the master previewing a player gets the player views, without the curtain', () => {
+    const views = wallViewsOf(bia({ viewer: { isMaster: true }, previewing: true }));
+
+    expect(views.map(({ emphasis }) => emphasis)).toEqual(['player', 'player', 'player']);
+  });
+
+  it('the master previewing with the walls tool still gets every line full, to draw them', () => {
+    const views = wallViewsOf(bia({ viewer: { isMaster: true }, previewing: true, tool: 'walls' }));
+
+    expect(views.map(({ emphasis }) => emphasis)).toEqual(['full', 'full', 'full', 'full']);
+  });
+
+  it('the master not previewing still gets every wall, the curtain too', () => {
+    const views = wallViewsOf(bia({ viewer: { isMaster: true } }));
+
+    expect(views.map(({ emphasis }) => emphasis)).toEqual(['faint', 'faint', 'faint', 'faint']);
+  });
+});
+
+describe('showsPlayerLines', () => {
+  it("a player's views are player lines; the master's and none are not", () => {
+    const player = input({ viewer: { isMaster: false }, seenDoorIds: new Set<string>() });
+
+    expect(showsPlayerLines(wallViewsOf(player))).toBe(true);
+    expect(showsPlayerLines(wallViewsOf(input()))).toBe(false);
+    expect(showsPlayerLines([])).toBe(false);
+  });
+});
+
+describe('wallViewsOf', () => {
   it('the master gets one view per wall, the line (2, 2)–(6, 2) at (128, 128)–(384, 128) in world px', () => {
     const [north] = wallViewsOf(input());
 
@@ -46,14 +107,6 @@ describe('wallViewsOf', () => {
       kind: 'wall',
       segments: [{ from: { x: 128, y: 128 }, to: { x: 384, y: 128 } }],
     });
-  });
-
-  it('the master previewing a player sees no lines, as the player would', () => {
-    expect(wallViewsOf(input({ previewing: true }))).toEqual([]);
-  });
-
-  it('the master previewing still sees the lines with the walls tool, to draw them', () => {
-    expect(wallViewsOf(input({ previewing: true, tool: 'walls' }))).toHaveLength(2);
   });
 
   it('the lines are full with the walls tool and faint with any other', () => {

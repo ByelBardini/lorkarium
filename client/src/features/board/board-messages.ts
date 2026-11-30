@@ -78,6 +78,7 @@ const COMMAND_FAILURE_MESSAGE: Readonly<Record<BoardFailureCode, string>> = {
   cycle_member_not_player: 'Só jogadores da mesa podem ver ou escolher um ciclo.',
   cycle_holder_not_found: 'Esse personagem ou token não está nesta mesa.',
   name_taken: 'Já há uma condição com esse nome.',
+  exploration_off: 'Esta cena não lembra o que foi visto.',
   invalid_stacks: 'Essa condição não acumula tanto.',
   out_of_scene: OUT_OF_SCENE_TEXT,
   drawing_not_found: 'Esse desenho não está mais na mesa.',
@@ -107,6 +108,17 @@ const COMMAND_FAILURE_MESSAGE: Readonly<Record<BoardFailureCode, string>> = {
 };
 
 export const DISCONNECTED_COMMAND = 'Sem conexão. Aguarde reconectar.';
+
+/** An erase that waits for nothing: there is no queue, so it says the table is coming back. */
+export const RECONNECTING_TABLE = 'Sem conexão com a mesa. Reconectando…';
+
+/** Why the server refused "Apagar o que foi visto": "not allowed" means only the master erases.
+ *
+ *  Example: `eraseExploredFailureMessage('forbidden') // 'Só o mestre pode apagar o que foi visto.'` */
+export function eraseExploredFailureMessage(failure: BoardCommandFailure): string {
+  if (failure === 'forbidden') return 'Só o mestre pode apagar o que foi visto.';
+  return boardCommandFailureMessage(failure);
+}
 
 /** "Adicionar jogadores" with the middle of the view off the grid. */
 export const VIEW_OFF_GRID = 'Traga o grid para a vista primeiro.';

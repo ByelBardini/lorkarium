@@ -1,6 +1,10 @@
 import {
   BOARD_EVENTS,
   boardAdvancedDto,
+  fogExplorationResetEventDto,
+  fogExploredEventDto,
+  type FogExplorationResetEventDto,
+  type FogExploredEventDto,
   tokensHiddenChangedDto,
   tokenPatrolsChangedDto,
   type TokenPatrolsChangedDto,
@@ -244,7 +248,31 @@ export function parseVeiledLights(
   payload: unknown,
   campaignId: string,
 ): VeiledLightsChangedDto | null {
+  return unversionedOf(veiledLightsChangedDto, payload, campaignId);
+}
+
+/** The runs one player just explored, for the table `campaignId`, or `null`: another table's, or
+ *  outside the DTO. Unversioned like the veiled lights, so a malformed one is dropped with no
+ *  resync (the union is idempotent; the next snapshot brings the whole memory).
+ *
+ *  Example: `parseFogExplored(payload, campaignId)?.runs.length` */
+export function parseFogExplored(payload: unknown, campaignId: string): FogExploredEventDto | null {
+  return unversionedOf(fogExploredEventDto, payload, campaignId);
+}
+
+/** Whose memory the master erased (`userId`, `null` = everyone's), for the table `campaignId`, or
+ *  `null`: another table's, or outside the DTO (dropped, like `parseFogExplored`).
+ *
+ *  Example: `parseFogExplorationReset(payload, campaignId)?.userId` */
+export function parseFogExplorationReset(
+  payload: unknown,
+  campaignId: string,
+): FogExplorationResetEventDto | null {
+  return unversionedOf(fogExplorationResetEventDto, payload, campaignId);
+}
+
+function unversionedOf<T>(dto: z.ZodType<T>, payload: unknown, campaignId: string): T | null {
   if (!namesTable(payload, campaignId)) return null;
-  const parsed = veiledLightsChangedDto.safeParse(payload);
+  const parsed = dto.safeParse(payload);
   return parsed.success ? parsed.data : null;
 }

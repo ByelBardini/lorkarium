@@ -1,4 +1,4 @@
-import type { Container } from 'pixi.js';
+import { Texture, type Container } from 'pixi.js';
 import type { BoardIntentListener } from './board-renderer';
 import type { BoardView } from './board-view';
 import type { Point } from './camera';
@@ -15,12 +15,19 @@ import { PixiSightConeLayer } from './pixi-sight-cone-layer';
 import { PixiSpawnGhost } from './pixi-spawn-ghost';
 import type { PixiTextureCache } from './pixi-texture-cache';
 
-type SpawnTextures = Pick<PixiTextureCache, 'textureOf'>;
 import { PixiWallLayer } from './pixi-wall-layer';
-import { doorsInBand, wallsInBand } from './wall-view';
+import { doorsInBand, showsPlayerLines, wallsInBand } from './wall-view';
+
+type SpawnTextures = Pick<PixiTextureCache, 'textureOf'>;
+
+/** Where the mask of a player's wall lines comes from: the fog's known area. */
+export type KnownAreaSource = Readonly<{ knownArea(): Texture }>;
+
+const NO_KNOWN_AREA: KnownAreaSource = { knownArea: () => Texture.EMPTY };
 
 /** What the board draws above the fog, in drawing order: what the master's lights light, the
- *  outline of the field of view and the line of the blocker selected alone, the walls,
+ *  outline of the field of view and the line of the blocker selected alone, the walls (a
+ *  player's masked by the area they know),
  *  the light icons and the doors, the master's patrol line, the ghost of the saved token armed
  *  to spawn, the handles of
  *  the selected token, the sketches of the tools (passed in), the ruler and the marquee. Redrawn
@@ -42,10 +49,12 @@ export class PixiBoardOverlays {
   readonly spawnGhost: PixiSpawnGhost;
   readonly marquee: PixiMarquee;
 
-  /** `textures`: where the spawn preview's image comes from (read when it draws). */
+  /** `textures`: where the spawn preview's image comes from (read when it draws). `known`: the
+   *  fog, baking the area a player knows only when their wall lines show. */
   constructor(
     onIntent: BoardIntentListener,
     textures: () => SpawnTextures | undefined = () => undefined,
+    private readonly known: KnownAreaSource = NO_KNOWN_AREA,
   ) {
     this.spawnGhost = new PixiSpawnGhost(textures);
     this.facingHandle = new PixiFacingHandle(onIntent);
@@ -61,6 +70,7 @@ export class PixiBoardOverlays {
       lights.areas,
       sightCone.shape,
       sightBlocker.shape,
+      walls.knownMask,
       walls.lines,
       lights.icons,
       walls.doors,
@@ -78,7 +88,9 @@ export class PixiBoardOverlays {
    *
    *  Example: `overlays.draw(view, camera.zoom, grid.bandWorld() ?? visible)` */
   draw(view: BoardView, zoom: number, band: WorldRect): void {
-    this.walls.draw(wallsInBand(view.walls, band), doorsInBand(view.doors, band), zoom);
+    const walls = wallsInBand(view.walls, band);
+    const known = showsPlayerLines(walls) ? this.known.knownArea() : Texture.EMPTY;
+    this.walls.draw(walls, doorsInBand(view.doors, band), zoom, known);
     this.lights.draw(lightsInBand(view.lights, band), zoom);
     this.sightCone.draw(view.sightCone, zoom);
     this.sightBlocker.draw(view.sightBlockerOutline, zoom);

@@ -1,20 +1,30 @@
 import { act, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createMemoryRouter, RouterProvider } from 'react-router';
+import type { BoardStateDto } from '@lorkarium/contracts';
 import { describe, expect, it } from 'vitest';
 import { buildRoutes } from '@/app/router';
 import { testDependencies, type TestDependencies } from '../../support/app-dependencies';
 import { ANA } from '../../support/auth-api-fake';
 import { VHARN, detailOf } from '../../support/campaigns-api-fake';
-import { BIA_AT_TABLE, vharnBoard, vharnState } from '../../support/table-session-fixtures';
-import { northWall } from '../../support/wall-fixtures';
+import {
+  BIA_AT_TABLE,
+  VHARN_SCENE,
+  lyra,
+  vharnBoard,
+  vharnState,
+} from '../../support/table-session-fixtures';
+import { GRATE_BOX_ID, NORTH_WALL_ID, grateBox, northWall } from '../../support/wall-fixtures';
 
 const DRAG = [
   { x: 9, y: 3 },
   { x: 9, y: 7 },
 ];
 
-async function openRoom(asPlayer = false): Promise<TestDependencies> {
+async function openRoom(
+  asPlayer = false,
+  board: Partial<BoardStateDto> = {},
+): Promise<TestDependencies> {
   const deps = testDependencies();
   deps.authApi.answerMeWith(ANA);
   if (asPlayer) {
@@ -32,7 +42,10 @@ async function openRoom(asPlayer = false): Promise<TestDependencies> {
   deps.tableSessionApi.emit(
     { kind: 'state', state: vharnState() },
     { kind: 'status', status: 'live' },
-    { kind: 'board', state: vharnBoard({ walls: [northWall()], ...(viewer && { viewer }) }) },
+    {
+      kind: 'board',
+      state: vharnBoard({ walls: [northWall()], ...board, ...(viewer && { viewer }) }),
+    },
   );
   await act(() => Promise.resolve());
   return deps;
@@ -90,6 +103,20 @@ describe('play room: the walls tool', () => {
 
     expect(screen.queryByRole('button', { name: 'Paredes (P)' })).not.toBeInTheDocument();
     expect(screen.queryByRole('region', { name: 'Estilo da parede' })).not.toBeInTheDocument();
+  });
+
+  it('a player in a dark scene sees the line of the wall and the one of the grate, opaque', async () => {
+    const deps = await openRoom(true, {
+      scene: { ...VHARN_SCENE, vision: 'dark' },
+      tokens: [lyra()],
+      walls: [northWall(), grateBox()],
+    });
+
+    const walls = deps.boardRenderers.latest().lastView?.walls ?? [];
+    expect(walls.map(({ id, emphasis }) => [id, emphasis])).toEqual([
+      [NORTH_WALL_ID, 'player'],
+      [GRATE_BOX_ID, 'player'],
+    ]);
   });
 });
 

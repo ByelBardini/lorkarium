@@ -8,6 +8,14 @@ import { IDLE_PATROLS, patrolClockOf, type PatrolClock } from '@/lib/patrol-pose
 import { lowerOffsetOf, serverNowOf, serverOffsetOf } from '@/lib/server-time';
 import { changedPatchOf } from '@/lib/state-patch';
 import { applyBoardEvent } from './board-reducer';
+import {
+  EMPTY_EXPLORED,
+  exploredOfSnapshot,
+  fittedExplored,
+  withExplored,
+  withoutExplored,
+  type ExploredState,
+} from './explored-reducer';
 import type { CharactersStore } from './characters-store';
 
 export type BoardStatus = 'loading' | 'ready' | 'failed';
@@ -35,6 +43,9 @@ export type BoardStoreState = Readonly<{
   /** The running patrols at the last step (`patrolClockOf`): where they show, the veiled lights
    *  where they shine (the board's own array when none walks) and when the next step falls. */
   patrol: PatrolClock;
+  /** What each player of the grid has seen so far (`explored-reducer`): from the snapshot, then
+   *  `fog:explored` and `fog:explorationReset`, outside the version rule. */
+  explored: ExploredState;
 }>;
 
 export type BoardStore = BoardStoreState &
@@ -107,9 +118,13 @@ export function createBoardStore(
       dragged: {},
       serverOffsetMs: null,
       patrol: IDLE_PATROLS,
+      explored: EMPTY_EXPLORED,
       apply: (update) => {
         const serverOffsetMs = offsetAfter(get(), update, wallClock());
-        const next = withLinks(nextState(get(), update, resyncOnce), linksOf);
+        const next = withFittedExplored(
+          get(),
+          withLinks(nextState(get(), update, resyncOnce), linksOf),
+        );
         const patch = changedPatchOf(get(), settled({ ...next, serverOffsetMs }));
         if (patch) set(patch);
       },
@@ -150,6 +165,9 @@ function nextState(
   if (update.kind === 'boardFailed') return failedState(state, update.failure);
   if (update.kind === 'tokensDragged') return groupDraggedState(state, update.drag);
   if (update.kind === 'veiledLights') return veiledLightsState(state, update.event);
+  if (update.kind === 'fogExplored' || update.kind === 'fogExplorationReset') {
+    return exploredState(state, update);
+  }
   if (update.kind !== 'boardEvent') return {};
   if (update.event.payload.campaignId !== state.campaignId) return {};
   // An event of another grid is the group grid moving there: it waits for that grid's snapshot.
@@ -238,6 +256,32 @@ function veiledLightsState(
   return { board: { ...board, veiledLights: event.lights } };
 }
 
+function exploredState(
+  state: BoardStoreState,
+  update: Extract<TableSessionUpdate, { kind: 'fogExplored' | 'fogExplorationReset' }>,
+): Partial<BoardStoreState> {
+  const { board } = state;
+  const { event } = update;
+  if (!board || event.campaignId !== state.campaignId || event.sceneId !== board.scene.id) {
+    return {};
+  }
+  if (update.kind === 'fogExplored') {
+    return { explored: withExplored(state.explored, update.event, board.scene) };
+  }
+  return { explored: withoutExplored(state.explored, update.event.userId) };
+}
+
+// A resized scene (its event, or a snapshot replayed over held events) cuts the maps to it.
+function withFittedExplored(
+  state: BoardStoreState,
+  next: Partial<BoardStoreState>,
+): Partial<BoardStoreState> {
+  const scene = next.board?.scene;
+  if (!scene || scene === state.board?.scene) return next;
+  const explored = fittedExplored(next.explored ?? state.explored, scene);
+  return explored === state.explored ? next : { ...next, explored };
+}
+
 // The confirmed move (or the token's end) closes its drag, whatever its version did.
 function withoutDragOf(dragged: DraggedCells, event: BoardEvent): DraggedCells {
   if (event.type === 'tokensMoved') {
@@ -265,7 +309,8 @@ function snapshotState(
   snapshot: BoardStateDto,
   resyncOnce: () => Partial<BoardStoreState>,
 ): Partial<BoardStoreState> {
-  const fresh = { ...state, board: snapshot, held: [], resyncAsked: false, dragged: {} };
+  const explored = exploredOfSnapshot(snapshot.explored, snapshot.scene);
+  const fresh = { ...state, board: snapshot, held: [], resyncAsked: false, dragged: {}, explored };
   const ofThisGrid = state.held.filter(({ payload }) => payload.sceneId === snapshot.scene.id);
   const replayed = ofThisGrid.reduce<BoardStoreState>((current, event) => {
     if (!current.board) return current;
