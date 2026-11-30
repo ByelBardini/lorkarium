@@ -12,6 +12,9 @@ const IMMUTABLE = 'public, max-age=31536000, immutable';
 // The index (and the rest of the root) is revalidated on every load, or a deploy would leave
 // players on an index that points at hashed files the new image no longer has.
 const REVALIDATE = 'no-cache';
+// In the rolling update a new chunk can reach the old container for a few seconds: without a
+// header the CDN kept that 404 at the edge and told the browser to keep it for 4 h.
+const NEVER_STORE = 'no-store';
 const SPA_METHODS: ReadonlySet<string> = new Set(['GET', 'HEAD']);
 const RESERVED_PREFIXES = ['/api/', `/${HASHED_FOLDER}/`, `/${ICONS_FOLDER}/`];
 
@@ -39,7 +42,9 @@ function cacheControlOf(dir: string, file: string): string {
 }
 
 async function answerNotFound(request: FastifyRequest, reply: FastifyReply): Promise<unknown> {
-  if (!fallsBackToIndex(request)) return reply.code(404).send(routeNotFound(request));
+  if (!fallsBackToIndex(request)) {
+    return reply.code(404).header('cache-control', NEVER_STORE).send(routeNotFound(request));
+  }
   reply.header('cache-control', REVALIDATE);
   return reply.type('text/html; charset=utf-8').sendFile('index.html');
 }
