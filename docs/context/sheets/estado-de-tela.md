@@ -1,6 +1,6 @@
 # Fichas — estado de tela (`lorkarium.view`)
 
-O frame da ficha remonta a cada troca de aba ou janela (o `createPortal` ↔ `<div hidden>` de [`../client/sheets.md`](../client/sheets.md), Armadilhas), então tudo o que não está nos `values` se perdia: o jogador estava na aba "Origem" da ficha, ia ao grid, voltava e caía em "Perfil", no topo. O frame é isolado (origem opaca, sem `localStorage`) e gravar a aba nos `values` mudaria a tela de todo mundo que olha a ficha. O estado de tela é **de quem olha**, como a rolagem do navegador: o app o guarda em memória e o devolve ao frame novo. Hub: [`../sheets.md`](../sheets.md).
+O frame da ficha remonta a cada troca de aba ou janela (a ficha fora da aba não tem frame; ver [`../client/sheets.md`](../client/sheets.md), Armadilhas), então tudo o que não está nos `values` se perdia: o jogador estava na aba "Origem" da ficha, ia ao grid, voltava e caía em "Perfil", no topo. O frame é isolado (origem opaca, sem `localStorage`) e gravar a aba nos `values` mudaria a tela de todo mundo que olha a ficha. O estado de tela é **de quem olha**, como a rolagem do navegador: o app o guarda em memória e o devolve ao frame novo. Hub: [`../sheets.md`](../sheets.md).
 
 ## Regras
 

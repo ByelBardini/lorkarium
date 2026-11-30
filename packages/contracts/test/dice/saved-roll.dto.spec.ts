@@ -1,8 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import {
+  createSavedRollFolderRequestDto,
   createSavedRollRequestDto,
   savedRollDto,
+  savedRollFolderDto,
   savedRollNameKey,
+  updateSavedRollFolderRequestDto,
   updateSavedRollRequestDto,
 } from '../../src/dice/saved-roll.dto';
 
@@ -96,5 +99,38 @@ describe('savedRollDto', () => {
 
     expect(savedRollDto.parse(acerto).planLocked).toBe(true);
     expect(savedRollDto.safeParse(withoutLock).success).toBe(false);
+  });
+});
+
+describe('saved roll folders', () => {
+  const RACA_ID = '6f2c1d4e-8a7b-4c3d-9e1f-2a3b4c5d6e7f';
+
+  it('a folder says its parent, null at the root, and refuses one without it', () => {
+    const folder = { id: RACA_ID, name: 'Raça', parentId: null };
+    expect(savedRollFolderDto.parse(folder)).toEqual(folder);
+    expect(savedRollFolderDto.safeParse({ id: RACA_ID, name: 'Raça' }).success).toBe(false);
+  });
+
+  it('a new folder goes to the root without parentId and under a folder with it', () => {
+    expect(createSavedRollFolderRequestDto.parse({ name: ' Elfo ' })).toEqual({ name: 'Elfo' });
+    const nested = createSavedRollFolderRequestDto.parse({ name: 'Elfo', parentId: RACA_ID });
+    expect(nested.parentId).toBe(RACA_ID);
+  });
+
+  it('a malformed parent is refused', () => {
+    const body = { name: 'Elfo', parentId: 'raca' };
+    expect(createSavedRollFolderRequestDto.safeParse(body).success).toBe(false);
+  });
+
+  it('the edit takes a rename, a move to the root, or both', () => {
+    expect(updateSavedRollFolderRequestDto.parse({ parentId: null })).toEqual({ parentId: null });
+    const both = { name: 'Elfos', parentId: RACA_ID };
+    expect(updateSavedRollFolderRequestDto.parse(both)).toEqual(both);
+  });
+
+  it('an empty edit names what it expected', () => {
+    expect(issuesOf(updateSavedRollFolderRequestDto.safeParse({}))).toEqual([
+      'changes is empty; expected at least one of name, parentId',
+    ]);
   });
 });

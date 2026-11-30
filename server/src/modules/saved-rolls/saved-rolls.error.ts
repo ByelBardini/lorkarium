@@ -5,6 +5,8 @@ export type SavedRollsErrorCode =
   | 'SAVED_ROLL_FOLDER_NOT_FOUND'
   | 'SAVED_ROLL_FOLDER_NAME_TAKEN'
   | 'SAVED_ROLL_FOLDERS_LIMIT'
+  | 'SAVED_ROLL_FOLDER_CYCLE'
+  | 'SAVED_ROLL_FOLDER_TOO_DEEP'
   | 'RATE_LIMITED';
 
 /** Every refusal of the saved rolls of their own; the edge turns `code` into the HTTP status. */
@@ -84,6 +86,30 @@ export class SavedRollFoldersLimitError extends SavedRollsError {
     super(
       'SAVED_ROLL_FOLDERS_LIMIT',
       `saving would keep ${wanted} of ${limit} saved roll folders; expected at most ${limit} per member`,
+    );
+  }
+}
+
+export class SavedRollFolderCycleError extends SavedRollsError {
+  constructor(
+    readonly folderId: string,
+    readonly parentId: string,
+  ) {
+    super(
+      'SAVED_ROLL_FOLDER_CYCLE',
+      `saved roll folder ${folderId} cannot go under ${parentId}; expected a parent outside its own subtree`,
+    );
+  }
+}
+
+export class SavedRollFolderTooDeepError extends SavedRollsError {
+  constructor(
+    readonly parentId: string | null,
+    readonly limit: number,
+  ) {
+    super(
+      'SAVED_ROLL_FOLDER_TOO_DEEP',
+      `a saved roll folder under ${parentId ?? 'the root'} would pass ${limit} levels; expected at most ${limit}`,
     );
   }
 }

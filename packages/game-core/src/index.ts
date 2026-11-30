@@ -322,3 +322,10 @@ export {
   ROUND_CYCLES_PER_TABLE_MAX,
   roundCyclePhases,
 } from './round-cycle-phases.vo';
+export {
+  folderLevelOf,
+  folderPlacementOf,
+  type FolderLink,
+  type FolderPlacement,
+  type FolderPlacing,
+} from './folder-tree';

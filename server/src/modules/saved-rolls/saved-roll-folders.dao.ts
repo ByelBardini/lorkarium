@@ -3,6 +3,7 @@ import type { DatabaseExecutor } from '../../database/transaction';
 import {
   savedRollFolders,
   type NewSavedRollFolderPo,
+  type SavedRollFolderChangesPo,
   type SavedRollFolderPo,
 } from './saved-rolls.po';
 
@@ -54,24 +55,40 @@ export class SavedRollFoldersDao {
     return inserted;
   }
 
-  /** `undefined` when the folder is not the owner's.
+  /** Writes only the keys in `changes` (a rename, a new parent); `undefined` when the folder is
+   *  not the owner's.
    *
-   *  Example: `await dao.rename(vharnId, biaId, folderId, { name: 'Magias', nameKey: 'magias' })` */
-  async rename(
+   *  Example: `await dao.update(vharnId, biaId, folderId, { parentId: racaId })` */
+  async update(
     campaignId: string,
     userId: string,
     folderId: string,
-    named: Pick<SavedRollFolderPo, 'name' | 'nameKey'>,
+    changes: SavedRollFolderChangesPo,
   ): Promise<SavedRollFolderPo | undefined> {
     const [row] = await this.db
       .update(savedRollFolders)
-      .set(named)
+      .set(changes)
       .where(and(ownedBy(campaignId, userId), eq(savedRollFolders.id, folderId)))
       .returning();
     return row;
   }
 
-  /** `false` when the folder is not the owner's; its rolls stay, out of any folder (set null).
+  /** Moves the owner's subfolders of `folderId` under `parentId` (`null` = the root).
+   *
+   *  Example: `await dao.liftChildren(vharnId, biaId, elfoId, racaId)` */
+  async liftChildren(
+    campaignId: string,
+    userId: string,
+    folderId: string,
+    parentId: string | null,
+  ): Promise<void> {
+    await this.db
+      .update(savedRollFolders)
+      .set({ parentId })
+      .where(and(ownedBy(campaignId, userId), eq(savedRollFolders.parentId, folderId)));
+  }
+
+  /** `false` when the folder is not the owner's; what was still inside falls to the root (set null).
    *
    *  Example: `await dao.remove(vharnId, biaId, folderId) // true` */
   async remove(campaignId: string, userId: string, folderId: string): Promise<boolean> {

@@ -1,4 +1,8 @@
-import { SAVED_ROLL_FOLDERS_MAX, SAVED_ROLLS_MAX } from '@lorkarium/contracts';
+import {
+  SAVED_ROLL_FOLDER_DEPTH_MAX,
+  SAVED_ROLL_FOLDERS_MAX,
+  SAVED_ROLLS_MAX,
+} from '@lorkarium/contracts';
 import type { FastifyInstance } from 'fastify';
 import type { Database } from '../../database/database';
 import { runInTransaction } from '../../database/transaction';
@@ -35,6 +39,7 @@ export function createSavedRollsModule(options: SavedRollsModuleOptions): SavedR
     folders,
     transaction,
     maxFolders: SAVED_ROLL_FOLDERS_MAX,
+    maxDepth: SAVED_ROLL_FOLDER_DEPTH_MAX,
   });
   return { plugin: savedRollsRoutes(service, folderService) };
 }

@@ -42,6 +42,7 @@ function fogOpen(...cells: readonly (readonly [number, number])[]): FogView {
     lit: { bright: [], dim: [] },
     sightLines: [],
     blockerHoles: { bright: [], dim: [] },
+    walls: [],
     explored: null,
     sightKey: JSON.stringify(cells),
     key: JSON.stringify(cells),

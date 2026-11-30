@@ -1,6 +1,13 @@
+import { folderPlacementOf, type FolderLink } from '@lorkarium/game-core';
 import { requireReadableDice } from '../dice/dice-roll.bo';
 import { PlanLimitsBo, type MemberSavedRollLimits } from '../plans/plan-limits.bo';
-import { SavedRollFoldersLimitError, SavedRollsLimitError } from './saved-rolls.error';
+import {
+  SavedRollFolderCycleError,
+  SavedRollFolderNotFoundError,
+  SavedRollFoldersLimitError,
+  SavedRollFolderTooDeepError,
+  SavedRollsLimitError,
+} from './saved-rolls.error';
 
 /** The rules of one member's saved rolls: every piece reads as dice notation (the game-core's,
  *  the same the roll uses) and a member keeps at most what the greater of the table owner's plan
@@ -61,4 +68,37 @@ export function requireFolderRoom(
   const wanted = keptCount + 1;
   if (wanted <= maxFolders) return;
   throw new SavedRollFoldersLimitError(wanted, maxFolders);
+}
+
+/** Where a folder goes: `folderId: null` is a new one; `parentId: null` is the root. */
+export type SavedRollFolderPlacing = Readonly<{
+  campaignId: string;
+  userId: string;
+  folderId: string | null;
+  parentId: string | null;
+}>;
+
+/** Throws when the folder (new, or moved with its subtree) does not fit under `parentId` among
+ *  the owner's `folders`: an unknown folder or parent → `SAVED_ROLL_FOLDER_NOT_FOUND`, the parent
+ *  inside the folder → `SAVED_ROLL_FOLDER_CYCLE`, past `maxDepth` levels → `SAVED_ROLL_FOLDER_TOO_DEEP`.
+ *
+ *  Example: `requireFolderPlacement(folders, { campaignId, userId, folderId: null, parentId: racaId }, 5)` */
+export function requireFolderPlacement(
+  folders: readonly FolderLink[],
+  placing: SavedRollFolderPlacing,
+  maxDepth: number,
+): void {
+  const { campaignId, userId, folderId, parentId } = placing;
+  const placement = folderPlacementOf(folders, { folderId, parentId }, maxDepth);
+  if (placement === 'fits') return;
+  if (placement === 'tooDeep') throw new SavedRollFolderTooDeepError(parentId, maxDepth);
+  if (placement === 'cycle' && folderId !== null && parentId !== null) {
+    throw new SavedRollFolderCycleError(folderId, parentId);
+  }
+  const folderKnown = folderId === null || folders.some(({ id }) => id === folderId);
+  throw new SavedRollFolderNotFoundError(
+    campaignId,
+    userId,
+    String(folderKnown ? parentId : folderId),
+  );
 }

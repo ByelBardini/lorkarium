@@ -1,6 +1,6 @@
 import type { SavedRollDto, SavedRollFolderDto } from '@lorkarium/contracts';
-import { FolderInputIcon, FolderPlusIcon, PlusIcon, XIcon } from 'lucide-react';
-import { useId, useState } from 'react';
+import { FolderPlusIcon } from 'lucide-react';
+import { useState } from 'react';
 import {
   AlertDialog,
   AlertDialogCancel,
@@ -11,18 +11,16 @@ import {
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog';
 import { Button } from '@/components/ui/button';
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from '@/components/ui/dropdown-menu';
-import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
-import { PlanLockSeal } from '@/features/plans/plan-lock-seal';
-import { usePlanLock } from '@/features/plans/use-plan-limits';
+import { TooltipProvider } from '@/components/ui/tooltip';
 import { savedRollFailureMessage, savedRollProblemOf } from './dice-messages';
-import { DeleteFolderDialog, FolderNameForm, SavedRollFolderRow } from './saved-roll-folders';
+import { DeleteFolderDialog, FolderNameForm } from './saved-roll-folders';
+import { savedRollShelvesOf } from './saved-roll-shelves';
+import { SavedRollTags, type SavedRollTagActions } from './saved-roll-tags';
+import { SavedRollFoldersTree } from './saved-roll-tree';
+import { useSavedRollDrag } from './use-saved-roll-drag';
 import type { SavedRollsView } from './use-saved-rolls';
+
+type SavedRollOutcome = Parameters<typeof savedRollProblemOf>[0];
 
 export type SavedRollsListProps = Readonly<{
   saved: SavedRollsView;
@@ -35,11 +33,12 @@ export type SavedRollsListProps = Readonly<{
   fitsInTray: (roll: SavedRollDto) => boolean;
 }>;
 
-/** The viewer's saved rolls at this table: the folders first, closed until clicked, then the rolls
- *  out of any folder. Each roll is a tag: a click rolls it (name + formula, the whole formula in
- *  the tooltip), its "+" sums it to the tray, its folder icon moves it and its "×" asks before
- *  deleting. A roll past the plan's ceiling carries the lock (its name and pieces are read only;
- *  everything here stays).
+/** The viewer's saved rolls at this table: the folders first (subfolders inside them, up to five
+ *  levels), closed until clicked, then the rolls out of any folder. Each roll is a tag: a click
+ *  rolls it (name + formula, the whole formula in the tooltip), its "+" sums it to the tray, its
+ *  folder icon moves it and its "×" asks before deleting. Rolls and folders also move by
+ *  dragging them onto a folder, or onto the list's area to leave every folder. A roll past the
+ *  plan's ceiling carries the lock (its name and pieces are read only; everything here stays).
  *
  *  Example: `<SavedRollsList saved={saved} onRoll={rollSaved} rollDisabled={false} onAddToTray={add} fitsInTray={fits} />` */
 export function SavedRollsList(props: SavedRollsListProps): React.JSX.Element {
@@ -48,16 +47,34 @@ export function SavedRollsList(props: SavedRollsListProps): React.JSX.Element {
   const [doomedFolder, setDoomedFolder] = useState<SavedRollFolderDto | null>(null);
   const [naming, setNaming] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
-  const remove = async (roll: SavedRollDto) => {
+  const report = async (pending: Promise<SavedRollOutcome>) => {
+    setProblem(savedRollProblemOf(await pending));
+  };
+  const moveRoll = (rollId: string, folderId: string | null) => {
+    const roll = saved.rolls?.find(({ id }) => id === rollId);
+    if (roll && roll.folderId !== folderId) void report(saved.move(rollId, folderId));
+  };
+  const moveFolder = (folderId: string, parentId: string | null) =>
+    void report(saved.moveFolder(folderId, parentId));
+  const drag = useSavedRollDrag({
+    folders: saved.folders,
+    onMoveRoll: moveRoll,
+    onMoveFolder: moveFolder,
+  });
+  const remove = (roll: SavedRollDto) => {
     setDoomed(null);
-    setProblem(savedRollProblemOf(await saved.remove(roll.id)));
+    void report(saved.remove(roll.id));
   };
-  const removeFolder = async (folder: SavedRollFolderDto) => {
+  const removeFolder = (folder: SavedRollFolderDto) => {
     setDoomedFolder(null);
-    setProblem(savedRollProblemOf(await saved.removeFolder(folder.id)));
+    void report(saved.removeFolder(folder.id));
   };
-  const onMove = async (roll: SavedRollDto, folderId: string | null) => {
-    setProblem(savedRollProblemOf(await saved.move(roll.id, folderId)));
+  const actions: SavedRollTagActions = {
+    ...props,
+    folders: saved.folders,
+    drag,
+    onDelete: setDoomed,
+    onMove: (roll, folderId) => moveRoll(roll.id, folderId),
   };
   return (
     <section aria-labelledby="saved-rolls-title" className="flex flex-col gap-2.5">
@@ -82,16 +99,21 @@ export function SavedRollsList(props: SavedRollsListProps): React.JSX.Element {
         <FolderNameForm
           initialName=""
           submitLabel="Criar"
-          onSubmit={saved.createFolder}
+          onSubmit={(name) => saved.createFolder(name)}
           onDone={() => setNaming(false)}
         />
       )}
-      <SavedRollsBody
-        {...props}
-        onDelete={setDoomed}
-        onDeleteFolder={setDoomedFolder}
-        onMove={(roll, folderId) => void onMove(roll, folderId)}
-      />
+      <div
+        {...drag.targetProps(null)}
+        className={`flex flex-col gap-2.5 rounded-sm ${drag.isOver(null) ? 'bg-primary/10 outline-1 outline-primary' : ''}`}
+      >
+        <SavedRollsBody
+          saved={saved}
+          actions={actions}
+          onDeleteFolder={setDoomedFolder}
+          onMoveFolder={(folder, parentId) => moveFolder(folder.id, parentId)}
+        />
+      </div>
       {problem !== null && <p className="text-xs text-destructive-text">{problem}</p>}
       <DeleteSavedRollDialog roll={doomed} onCancel={() => setDoomed(null)} onConfirm={remove} />
       <DeleteFolderDialog
@@ -103,189 +125,39 @@ export function SavedRollsList(props: SavedRollsListProps): React.JSX.Element {
   );
 }
 
-type BodyProps = SavedRollsListProps &
-  Readonly<{
-    onDelete: (roll: SavedRollDto) => void;
-    onDeleteFolder: (folder: SavedRollFolderDto) => void;
-    onMove: (roll: SavedRollDto, folderId: string | null) => void;
-  }>;
+type BodyProps = Readonly<{
+  saved: SavedRollsView;
+  actions: SavedRollTagActions;
+  onDeleteFolder: (folder: SavedRollFolderDto) => void;
+  onMoveFolder: (folder: SavedRollFolderDto, parentId: string | null) => void;
+}>;
 
-function SavedRollsBody({ saved, onDeleteFolder, ...actions }: BodyProps): React.JSX.Element {
+function SavedRollsBody({ saved, actions, ...folderActions }: BodyProps): React.JSX.Element {
   if (saved.loadFailure !== null) {
     return (
       <p className="text-sm text-destructive-text">{savedRollFailureMessage(saved.loadFailure)}</p>
     );
   }
   if (saved.rolls === null) return <p className="text-sm text-muted-foreground">Carregando…</p>;
-  const { folders } = saved;
-  if (saved.rolls.length === 0 && folders.length === 0) {
+  if (saved.rolls.length === 0 && saved.folders.length === 0) {
     return (
       <p className="text-sm text-muted-foreground">
         Nenhuma rolagem salva. Monte uma e toque no marcador ao lado de Rolar.
       </p>
     );
   }
-  const shelves = shelvesOf(saved.rolls, folders);
-  const tagProps = { ...actions, folders };
+  const tree = savedRollShelvesOf(saved.folders, saved.rolls);
   return (
     <TooltipProvider>
-      {folders.length > 0 && (
-        <ul aria-label="Pastas de rolagens" className="flex flex-col gap-1">
-          {folders.map((folder) => {
-            const rolls = shelves.get(folder.id) ?? [];
-            return (
-              <SavedRollFolderRow
-                key={folder.id}
-                folder={folder}
-                rollCount={rolls.length}
-                onRename={(name) => saved.renameFolder(folder.id, name)}
-                onDelete={() => onDeleteFolder(folder)}
-              >
-                <SavedRollTags label={`Rolagens em ${folder.name}`} rolls={rolls} {...tagProps} />
-              </SavedRollFolderRow>
-            );
-          })}
-        </ul>
-      )}
-      <SavedRollTags label="Rolagens salvas" rolls={shelves.get(null) ?? []} {...tagProps} />
+      <SavedRollFoldersTree
+        label="Pastas de rolagens"
+        shelves={tree.roots}
+        saved={saved}
+        {...folderActions}
+        {...actions}
+      />
+      <SavedRollTags label="Rolagens salvas" rolls={tree.loose} {...actions} />
     </TooltipProvider>
-  );
-}
-
-// A roll whose folder is not listed (the folders still on their way) stays visible, out of any.
-function shelvesOf(
-  rolls: readonly SavedRollDto[],
-  folders: readonly SavedRollFolderDto[],
-): ReadonlyMap<string | null, readonly SavedRollDto[]> {
-  const known = new Set(folders.map(({ id }) => id));
-  const shelves = new Map<string | null, SavedRollDto[]>();
-  for (const roll of rolls) {
-    const shelf = roll.folderId !== null && known.has(roll.folderId) ? roll.folderId : null;
-    shelves.set(shelf, [...(shelves.get(shelf) ?? []), roll]);
-  }
-  return shelves;
-}
-
-type TagsProps = Omit<BodyProps, 'saved' | 'onDeleteFolder'> &
-  Readonly<{
-    label: string;
-    rolls: readonly SavedRollDto[];
-    folders: readonly SavedRollFolderDto[];
-  }>;
-
-function SavedRollTags({ label, rolls, ...actions }: TagsProps): React.JSX.Element | null {
-  if (rolls.length === 0) return null;
-  return (
-    <ul aria-label={label} className="flex flex-wrap gap-1.5">
-      {rolls.map((roll) => (
-        <SavedRollTag key={roll.id} roll={roll} {...actions} />
-      ))}
-    </ul>
-  );
-}
-
-type TagProps = Omit<TagsProps, 'label' | 'rolls'> & Readonly<{ roll: SavedRollDto }>;
-
-function SavedRollTag(props: TagProps) {
-  const { roll, onRoll, onDelete, rollDisabled, onAddToTray, fitsInTray, ...move } = props;
-  const formula = roll.parts.map((part) => part.expression).join(' + ');
-  const lock = usePlanLock('savedRolls', roll);
-  return (
-    <li className="flex max-w-full items-center rounded-sm border border-input bg-card transition-colors hover:border-primary motion-reduce:transition-none">
-      <Tooltip>
-        <TooltipTrigger asChild>
-          <button
-            type="button"
-            aria-label={`Rolar ${roll.name}`}
-            disabled={rollDisabled}
-            onClick={() => onRoll(roll)}
-            className="flex min-w-0 items-center gap-1.5 rounded-sm py-1.5 pr-1 pl-2.5 text-sm font-medium text-foreground outline-offset-2 focus-visible:outline-2 focus-visible:outline-ring disabled:opacity-50"
-          >
-            <span className="truncate">{roll.name}</span>
-            <span className="truncate font-mono text-xs font-normal text-muted-foreground">
-              {formula}
-            </span>
-          </button>
-        </TooltipTrigger>
-        <TooltipContent>{formula}</TooltipContent>
-      </Tooltip>
-      <PlanLockSeal gate={lock} className="px-0.5 [&_svg]:size-3.5" />
-      <AddToTrayButton roll={roll} fits={fitsInTray(roll)} onAdd={() => onAddToTray(roll)} />
-      <MoveRollMenu roll={roll} {...move} />
-      <Button
-        variant="ghost"
-        size="icon-xs"
-        aria-label={`Apagar ${roll.name}`}
-        onClick={() => onDelete(roll)}
-        className="mr-0.5 text-muted-foreground hover:text-destructive-text"
-      >
-        <XIcon aria-hidden="true" />
-      </Button>
-    </li>
-  );
-}
-
-type AddToTrayProps = Readonly<{ roll: SavedRollDto; fits: boolean; onAdd: () => void }>;
-
-// A sibling of the tag's button, like the "×": the main click keeps rolling at once.
-function AddToTrayButton({ roll, fits, onAdd }: AddToTrayProps): React.JSX.Element {
-  const reasonId = useId();
-  return (
-    <>
-      <Button
-        variant="ghost"
-        size="icon-xs"
-        aria-label={`Adicionar ${roll.name} à rolagem`}
-        aria-describedby={fits ? undefined : reasonId}
-        title={fits ? undefined : TRAY_FULL_REASON}
-        disabled={!fits}
-        onClick={onAdd}
-        className="text-muted-foreground hover:text-primary"
-      >
-        <PlusIcon aria-hidden="true" />
-      </Button>
-      {!fits && (
-        <span id={reasonId} className="sr-only">
-          {TRAY_FULL_REASON}
-        </span>
-      )}
-    </>
-  );
-}
-
-const TRAY_FULL_REASON = 'Até 10 partes por rolagem.';
-
-type MoveMenuProps = Pick<TagsProps, 'folders' | 'onMove'> & Readonly<{ roll: SavedRollDto }>;
-
-function MoveRollMenu({ roll, folders, onMove }: MoveMenuProps): React.JSX.Element | null {
-  if (folders.length === 0) return null;
-  return (
-    <DropdownMenu>
-      <DropdownMenuTrigger asChild>
-        <Button
-          variant="ghost"
-          size="icon-xs"
-          aria-label={`Mover ${roll.name}`}
-          className="text-muted-foreground"
-        >
-          <FolderInputIcon aria-hidden="true" />
-        </Button>
-      </DropdownMenuTrigger>
-      <DropdownMenuContent>
-        <DropdownMenuItem disabled={roll.folderId === null} onSelect={() => onMove(roll, null)}>
-          Sem pasta
-        </DropdownMenuItem>
-        {folders.map((folder) => (
-          <DropdownMenuItem
-            key={folder.id}
-            disabled={roll.folderId === folder.id}
-            onSelect={() => onMove(roll, folder.id)}
-          >
-            {folder.name}
-          </DropdownMenuItem>
-        ))}
-      </DropdownMenuContent>
-    </DropdownMenu>
   );
 }
 

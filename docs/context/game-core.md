@@ -12,6 +12,7 @@ Regra de jogo pura, calculada igual no server e no client. Vive em `packages/gam
 - `src/token-patrol.vo.ts` — a patrulha do token (rota, circuito ou ida e volta, velocidade, virar) e os limites (VO); `src/token-patrol.ts` — o ciclo casa a casa, a pose no instante e a rota na cena. Detalhe em [`game-core/patrulha.md`](game-core/patrulha.md)
 - `src/token-form.ts` — `formBoxIn(cena, caixa, tamanho)`: a caixa do token ao trocar de forma; o canto de cima à esquerda fica e recua para dentro da cena só o que o tamanho novo pede (sem paredes nem colisão, §12); tamanho fora dos passos → `RangeError` do `tokenSize`; maior que a cena → `RangeError` citando "3×3" e "scene 2×2"
 - `src/token-initials.ts` — `initialsOf(nome)`: as iniciais do token (primeira letra das duas primeiras palavras que não são conectivo, ou as duas primeiras letras de uma palavra só; "Ogro das Cinzas" → "OC"). O server a usa no personagem criado ao virar jogador; o client (avatar, chat, formulário do token) importa a mesma daqui (não há cópia no client)
+- `src/folder-tree.ts` — `folderPlacementOf(pastas, { folderId, parentId }, máximo)` (`fits`/`unknown`/`cycle`/`tooDeep`; a subárvore inteira conta) e `folderLevelOf`: a regra das pastas aninhadas (salvas no server e `canDrop` do client)
 - `src/drawing-box.vo.ts` — a caixa do desenho em casas fracionárias (VO)
 - `src/map-region.vo.ts` — a geometria de uma região de mapa da biblioteca (VO), os limites do mapa, a área, o ponto de foco e a ordem de pintura
 - `src/bar.ts` — ajuste de barra (PV e qualquer outra) e débito de várias de uma vez

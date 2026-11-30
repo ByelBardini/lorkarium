@@ -328,6 +328,19 @@ describe('a sheet in the room', () => {
     act(() => deps.documentWorkspace.getState().clear());
   });
 
+  // A parked frame lays out in the browser's default iframe box and its scroll events overwrote
+  // the view kept for the visible one: back on the tab, the sheet sat at its end.
+  it('leaving the tab for the board keeps no hidden frame, and coming back mounts one', async () => {
+    const deps = await roomWithLyraSheet();
+    const key = deps.documentWorkspace.getState().sheets[0]!.key;
+    const tabTarget = deps.documentWorkspace.getState().sheets[0]!.target;
+    act(() => deps.documentWorkspace.getState().setTarget(key, null));
+    expect(screen.queryByTitle(TITLE)).not.toBeInTheDocument();
+    act(() => deps.documentWorkspace.getState().setTarget(key, tabTarget));
+    expect(await screen.findByTitle(TITLE)).toBeInTheDocument();
+    act(() => deps.documentWorkspace.getState().clear());
+  });
+
   it('the master taking Bia off her character closes its `controllers` sheet and says so', async () => {
     const deps = await roomWithLyraSheet();
     deps.sheetsApi.detailResult = { ok: false, failure: { kind: 'not_found' } };

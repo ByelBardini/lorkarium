@@ -9,12 +9,15 @@ Detalhe de [`../dice.md`](../dice.md). A combinação de peças da bandeja que a
 - **Único** `saved_rolls_member_name_unique` em `(campaign_id, user_id, name_key)`. `name_key` é o nome sem caixa, sem acento e sem espaço nas pontas, calculado no app por `savedRollNameKey` (contracts), porque o `unaccent` do Postgres exige extensão. "Acerto" e " ACÉRTO" repetem para a Bia; o Caio pode usar o mesmo nome. O índice também serve à lista (prefixo `campaign_id, user_id`). `saved_rolls_folder_idx` (`folder_id` parcial, `0102_saved_roll_folder_index`): apagar uma pasta zera o `folder_id` sem varrer as salvas de todas as mesas.
 - `truncateAllTables` (`server/test/support/test-database.ts`) inclui `saved_rolls`.
 
-## Pastas (`saved_roll_folders`, migração `0077_saved_roll_folders`)
+## Pastas (`saved_roll_folders`, migrações `0077_saved_roll_folders` e `0134_saved_roll_subfolders`)
 
-- Um nível só, do membro e da mesa, como as rolagens: `id`, `campaign_id`, `user_id`, `name`, `name_key`, `created_at`, a mesma FK composta `on delete cascade`, único `saved_roll_folders_member_name_unique` e `CHECK` de 1 a 40. Até `SAVED_ROLL_FOLDERS_MAX` (50) por membro.
-- `saved_rolls.folder_id` → pasta, **set null**: apagar a pasta deixa as rolagens fora de pastas. O FK só diz que a pasta existe; a posse é conferida no service (`requireOwnFolder`, `findOf` pelo dono), e pasta de outro → `SAVED_ROLL_FOLDER_NOT_FOUND`.
+- Do membro e da mesa, como as rolagens: `id`, `campaign_id`, `user_id`, `name`, `name_key`, `parent_id`, `created_at`, a mesma FK composta `on delete cascade`, único `saved_roll_folders_member_name_unique` e `CHECK` de 1 a 40. Até `SAVED_ROLL_FOLDERS_MAX` (50) por membro, **subpastas incluídas** (o teto do plano conta toda pasta, em qualquer nível).
+- **Aninhadas** até `SAVED_ROLL_FOLDER_DEPTH_MAX` (5) níveis: `parent_id` → `saved_roll_folders.id` (FK simples, **set null**, índice parcial `saved_roll_folders_parent_idx`). A regra é o `folderPlacementOf` do game-core, pelo `requireFolderPlacement` do `saved-roll.bo.ts`: pai de outro ou sumido → `SAVED_ROLL_FOLDER_NOT_FOUND` (404); pai dentro da própria subárvore → `SAVED_ROLL_FOLDER_CYCLE` (409, "A folder cannot go inside itself"); a subárvore movida passando de 5 → `SAVED_ROLL_FOLDER_TOO_DEEP` (422, "Folders go at most 5 levels deep", pela constante).
+- **Apagar sobe ao pai**: o service move as subpastas (`liftChildren`) e as rolagens (`SavedRollsDao.moveOutOf`) para o pai da apagada (a raiz quando não há) antes do `remove`. O `set null` dos dois FKs só cobre o que escapasse disso.
+- Toda escrita de pasta (criar, renomear/mover, apagar) roda sob o `lockPlans` do membro: dois movimentos ao mesmo tempo não formam ciclo, porque o segundo lê a árvore depois do primeiro.
+- `saved_rolls.folder_id` → pasta, **set null**. O FK só diz que a pasta existe; a posse é conferida no service (`requireOwnFolder`, `findOf` pelo dono), e pasta de outro → `SAVED_ROLL_FOLDER_NOT_FOUND`.
 - **O nome da rolagem continua único por membro entre todas as pastas**, de propósito: os comandos do chat acham a salva pelo nome (`savedRollSlugOf`) e não sabem de pasta. A pasta é só organização.
-- `SavedRollFoldersDao` e `SavedRollFoldersService` (`list`, `create` sob o `lockOwner`, `rename`, `remove`). O mesmo limitador de 30 escritas por minuto soma as rotas de pasta.
+- `SavedRollFoldersDao` (`listOf`, `findOf`, `countOf`, `insert`, `update` com `SavedRollFolderChangesPo`, `liftChildren`, `remove`) e `SavedRollFoldersService({ members, folders, transaction, maxFolders, maxDepth })`: `list`, `create(dono, { name, parentId? })` (`lock → count → requireFolderRoom → listOf + requireFolderPlacement se houver pai → insert`), `update(dono, id, { name?, parentId? })` (`lock → listOf + requireFolderPlacement se vier pai → update`), `remove` (`lock → findOf → liftChildren → moveOutOf → remove`). O mesmo limitador de 30 escritas por minuto soma as rotas de pasta.
 
 | Rota                                                   | Resposta                             |
 | ------------------------------------------------------ | ------------------------------------ |
@@ -23,7 +26,7 @@ Detalhe de [`../dice.md`](../dice.md). A combinação de peças da bandeja que a
 | `PATCH /campaigns/:campaignId/saved-roll-folders/:id`  | 200 `savedRollFolderDto` · 404 · 409 |
 | `DELETE /campaigns/:campaignId/saved-roll-folders/:id` | 204 · 404                            |
 
-Códigos: `SAVED_ROLL_FOLDER_NOT_FOUND` (404), `SAVED_ROLL_FOLDER_NAME_TAKEN` (409), `PLAN_LIMIT` (403, `savedRollFolders`), `SAVED_ROLL_FOLDERS_LIMIT` (422, "You already keep <`limit`> folders at this table"). Testes: `saved-roll-folders.service.spec.ts`, o `describe` de pastas em `saved-rolls.service.spec.ts` e na integração `saved-rolls.spec.ts`; fake `SavedRollFoldersDaoFake`.
+O `POST` leva `{ name, parentId? }`; o `PATCH`, `{ name?, parentId? }` (renomear e/ou mover com a subárvore; `parentId: null` = raiz). Códigos: `SAVED_ROLL_FOLDER_NOT_FOUND` (404), `SAVED_ROLL_FOLDER_NAME_TAKEN` (409), `SAVED_ROLL_FOLDER_CYCLE` (409), `SAVED_ROLL_FOLDER_TOO_DEEP` (422), `PLAN_LIMIT` (403, `savedRollFolders`), `SAVED_ROLL_FOLDERS_LIMIT` (422, "You already keep <`limit`> folders at this table"). Testes: `saved-roll-folders.service.spec.ts`, o `describe` de pastas em `saved-rolls.service.spec.ts` e na integração `saved-rolls.spec.ts`; fake `SavedRollFoldersDaoFake`.
 
 ## DAO (`saved-rolls.dao.ts`)
 

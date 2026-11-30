@@ -11,6 +11,7 @@ import {
   SelectValue,
 } from '@/components/ui/select';
 import { savedRollFailureMessage } from './dice-messages';
+import { folderChoicesOf } from './saved-roll-shelves';
 import type { SavedRollsView } from './use-saved-rolls';
 
 const NO_FOLDER = 'no-folder';
@@ -75,9 +76,13 @@ export function SaveRollForm({ parts, saved, onDone }: SaveRollFormProps): React
           </SelectTrigger>
           <SelectContent>
             <SelectItem value={NO_FOLDER}>Sem pasta</SelectItem>
-            {saved.folders.map(({ id: folderId, name: folderName }) => (
-              <SelectItem key={folderId} value={folderId}>
-                {folderName}
+            {folderChoicesOf(saved.folders).map(({ folder: choice, depth }) => (
+              <SelectItem
+                key={choice.id}
+                value={choice.id}
+                style={{ paddingLeft: `${depth * 0.75}rem` }}
+              >
+                {choice.name}
               </SelectItem>
             ))}
           </SelectContent>

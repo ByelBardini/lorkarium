@@ -528,7 +528,7 @@ describe('DicePanel — spectator', () => {
 });
 
 describe('DicePanel — folders of saved rolls', () => {
-  const MAGIAS = { id: '3b5d7f91-2c4e-4a6b-8d9f-0e1a2b3c4d5e', name: 'Magias' };
+  const MAGIAS = { id: '3b5d7f91-2c4e-4a6b-8d9f-0e1a2b3c4d5e', name: 'Magias', parentId: null };
   let deps: TestDependencies;
   let user: UserEvent;
 
@@ -564,7 +564,9 @@ describe('DicePanel — folders of saved rolls', () => {
     await user.click(screen.getByRole('button', { name: 'Nova pasta' }));
     await user.type(screen.getByRole('textbox', { name: 'Nome da pasta' }), 'Ataques{Enter}');
 
-    expect(deps.savedRolls.answers.callsOf('createFolder')).toEqual(['Ataques']);
+    expect(deps.savedRolls.answers.callsOf('createFolder')).toEqual([
+      { name: 'Ataques', parentId: null },
+    ]);
     expect(await screen.findByRole('button', { name: 'Pasta Ataques, 0 rolagens' })).toBeVisible();
   });
 

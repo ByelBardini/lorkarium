@@ -21,7 +21,7 @@ import { doorsInBand, showsPlayerLines, wallsInBand } from './wall-view';
 type SpawnTextures = Pick<PixiTextureCache, 'textureOf'>;
 
 /** Where the mask of a player's wall lines comes from: the fog's known area. */
-export type KnownAreaSource = Readonly<{ knownArea(): Texture }>;
+export type KnownAreaSource = Readonly<{ knownArea(zoom: number): Texture }>;
 
 const NO_KNOWN_AREA: KnownAreaSource = { knownArea: () => Texture.EMPTY };
 
@@ -89,7 +89,7 @@ export class PixiBoardOverlays {
    *  Example: `overlays.draw(view, camera.zoom, grid.bandWorld() ?? visible)` */
   draw(view: BoardView, zoom: number, band: WorldRect): void {
     const walls = wallsInBand(view.walls, band);
-    const known = showsPlayerLines(walls) ? this.known.knownArea() : Texture.EMPTY;
+    const known = showsPlayerLines(walls) ? this.known.knownArea(zoom) : Texture.EMPTY;
     this.walls.draw(walls, doorsInBand(view.doors, band), zoom, known);
     this.lights.draw(lightsInBand(view.lights, band), zoom);
     this.sightCone.draw(view.sightCone, zoom);

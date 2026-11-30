@@ -30,6 +30,7 @@ function fogOf(overrides: Partial<FogView> = {}): FogView {
     lit: { bright: [], dim: [] },
     sightLines: [],
     blockerHoles: { bright: [], dim: [] },
+    walls: [],
     explored: null,
     sightKey: `sight ${++fogsMade}`,
     key: `fog ${fogsMade}`,

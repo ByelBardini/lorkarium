@@ -272,6 +272,85 @@ describe('the folders of saved rolls over HTTP', () => {
     expect(gone.statusCode).toBe(404);
   });
 
+  async function subfolderOf(user: SignedInUser, name: string, parentId: string) {
+    const payload = { name, parentId };
+    const response = await live.http(user, { method: 'POST', url: foldersUrl(), payload });
+    if (response.statusCode !== 201) throw new Error(`subfolder answered ${response.body}`);
+    return savedRollFolderDto.parse(response.json());
+  }
+
+  function patchFolder(user: SignedInUser, folderId: string, payload: object) {
+    const url = `${foldersUrl()}/${folderId}`;
+    return live.http(user, { method: 'PATCH', url, payload });
+  }
+
+  it('Bia nests Raça > Elfo, moves Elfo to the root and back, and the list says each parent', async () => {
+    const raca = await folderOf(live.bia, 'Raça');
+    const elfo = await subfolderOf(live.bia, 'Elfo', raca.id);
+
+    const atRoot = await patchFolder(live.bia, elfo.id, { parentId: null });
+    const back = await patchFolder(live.bia, elfo.id, { parentId: raca.id });
+    const list = await live.http(live.bia, { method: 'GET', url: foldersUrl() });
+
+    expect(savedRollFolderDto.parse(atRoot.json()).parentId).toBeNull();
+    expect(back.statusCode).toBe(200);
+    expect(savedRollFoldersResponseDto.parse(list.json()).folders).toEqual([
+      { id: raca.id, name: 'Raça', parentId: null },
+      { id: elfo.id, name: 'Elfo', parentId: raca.id },
+    ]);
+  });
+
+  it('a folder inside its own subfolder is 409 and the sixth level is 422', async () => {
+    const levels = [await folderOf(live.bia, 'Nível 1')];
+    for (const level of [2, 3, 4, 5]) {
+      const parent = levels.at(-1)?.id ?? '';
+      levels.push(await subfolderOf(live.bia, `Nível ${level}`, parent));
+    }
+    const [first, , , , fifth] = levels;
+
+    const cycle = await patchFolder(live.bia, first?.id ?? '', { parentId: fifth?.id });
+    const payload = { name: 'Nível 6', parentId: fifth?.id };
+    const deep = await live.http(live.bia, { method: 'POST', url: foldersUrl(), payload });
+
+    expect(cycle.statusCode).toBe(409);
+    expect(errorOf(cycle)).toEqual({
+      code: 'SAVED_ROLL_FOLDER_CYCLE',
+      message: 'A folder cannot go inside itself',
+    });
+    expect(deep.statusCode).toBe(422);
+    expect(errorOf(deep).code).toBe('SAVED_ROLL_FOLDER_TOO_DEEP');
+  });
+
+  it('deleting Elfo lifts its subfolder and its roll to Raça', async () => {
+    const raca = await folderOf(live.bia, 'Raça');
+    const elfo = await subfolderOf(live.bia, 'Elfo', raca.id);
+    const alto = await subfolderOf(live.bia, 'Alto-elfo', elfo.id);
+    const acerto = await saved(live.bia, 'Acerto');
+    await patch(live.bia, acerto.id, { folderId: elfo.id });
+
+    const url = `${foldersUrl()}/${elfo.id}`;
+    const gone = await live.http(live.bia, { method: 'DELETE', url });
+    const list = await live.http(live.bia, { method: 'GET', url: foldersUrl() });
+
+    expect(gone.statusCode).toBe(204);
+    expect(savedRollFoldersResponseDto.parse(list.json()).folders).toEqual([
+      { id: raca.id, name: 'Raça', parentId: null },
+      { id: alto.id, name: 'Alto-elfo', parentId: raca.id },
+    ]);
+    expect(await listOf(live.bia)).toEqual([{ ...acerto, folderId: raca.id }]);
+  });
+
+  it("Caio cannot nest under Bia's folder nor move Bia's folder", async () => {
+    const raca = await folderOf(live.bia, 'Raça');
+    const payload = { name: 'Minha', parentId: raca.id };
+    const nested = await live.http(live.caio, { method: 'POST', url: foldersUrl(), payload });
+    const moved = await patchFolder(live.caio, raca.id, { parentId: null });
+
+    expect(nested.statusCode).toBe(404);
+    expect(errorOf(nested).code).toBe('SAVED_ROLL_FOLDER_NOT_FOUND');
+    expect(moved.statusCode).toBe(404);
+  });
+
   it('a repeated folder name is 409, and a spectator is 403', async () => {
     await folderOf(live.bia, 'Magias');
     const repeated = await postFolder(live.bia, 'MÁGIAS');

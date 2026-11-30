@@ -5,8 +5,10 @@ import { DICE_ROLL_LABEL_MAX_LENGTH, DICE_ROLL_PARTS_MAX, diceRollPartDto } from
 export const SAVED_ROLL_NAME_MAX_LENGTH = DICE_ROLL_LABEL_MAX_LENGTH;
 /** Saved rolls one member keeps at one table. */
 export const SAVED_ROLLS_MAX = 50;
-/** Folders one member keeps at one table: one level, no folder inside a folder. */
+/** Folders one member keeps at one table, subfolders included. */
 export const SAVED_ROLL_FOLDERS_MAX = 50;
+/** Levels of saved roll folders: a root folder is level 1. */
+export const SAVED_ROLL_FOLDER_DEPTH_MAX = 5;
 
 /** The identity of a saved roll name: no accent, no case, no outer spaces, so "Acerto" and
  *  " acérto" repeat for the same member.
@@ -77,10 +79,14 @@ export type UpdateSavedRollRequestDto = z.infer<typeof updateSavedRollRequestDto
 /** Params of the routes of one saved roll. */
 export const savedRollParamsDto = z.strictObject({ campaignId: z.uuid(), savedRollId: z.uuid() });
 
-/** A folder of saved rolls as its owner reads it.
+/** A folder of saved rolls as its owner reads it (`parentId: null` = at the root).
  *
- *  Example: `savedRollFolderDto.parse({ id, name: 'Magias' })` */
-export const savedRollFolderDto = z.strictObject({ id: z.uuid(), name: z.string() });
+ *  Example: `savedRollFolderDto.parse({ id, name: 'Magias', parentId: null })` */
+export const savedRollFolderDto = z.strictObject({
+  id: z.uuid(),
+  name: z.string(),
+  parentId: z.uuid().nullable(),
+});
 export type SavedRollFolderDto = z.infer<typeof savedRollFolderDto>;
 
 /** Answer of `GET /campaigns/:campaignId/saved-roll-folders`: only the session's own, oldest first. */
@@ -88,11 +94,32 @@ export const savedRollFoldersResponseDto = z.strictObject({
   folders: z.array(savedRollFolderDto),
 });
 
-/** Body of `POST /campaigns/:campaignId/saved-roll-folders` and of the `PATCH` of one folder.
+/** Body of `POST /campaigns/:campaignId/saved-roll-folders`; no `parentId` (or `null`) = the root.
  *
- *  Example: `savedRollFolderRequestDto.parse({ name: ' Magias ' })` */
-export const savedRollFolderRequestDto = z.strictObject({ name: savedRollNameDto });
-export type SavedRollFolderRequestDto = z.infer<typeof savedRollFolderRequestDto>;
+ *  Example: `createSavedRollFolderRequestDto.parse({ name: ' Elfo ', parentId: racaId })` */
+export const createSavedRollFolderRequestDto = z.strictObject({
+  name: savedRollNameDto,
+  parentId: z.uuid().nullable().optional(),
+});
+export type CreateSavedRollFolderRequestDto = z.infer<typeof createSavedRollFolderRequestDto>;
+
+/** Body of the `PATCH` of one folder: rename and/or move under another (`null` = the root, with
+ *  its whole subtree); at least one key.
+ *
+ *  Example: `updateSavedRollFolderRequestDto.parse({ parentId: null })` */
+export const updateSavedRollFolderRequestDto = z
+  .strictObject({
+    name: savedRollNameDto.optional(),
+    parentId: z.uuid().nullable().optional(),
+  })
+  .superRefine((changes, context) => {
+    if (changes.name !== undefined || changes.parentId !== undefined) return;
+    context.addIssue({
+      code: 'custom',
+      message: 'changes is empty; expected at least one of name, parentId',
+    });
+  });
+export type UpdateSavedRollFolderRequestDto = z.infer<typeof updateSavedRollFolderRequestDto>;
 
 /** Params of the routes of one folder. */
 export const savedRollFolderParamsDto = z.strictObject({

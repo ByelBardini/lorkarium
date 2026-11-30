@@ -28,8 +28,14 @@ import {
 const NAME_UNIQUE_INDEX = 'saved_rolls_member_name_unique';
 
 export type SavedRollWriteDaos = Readonly<{
-  rolls: Pick<SavedRollsDao, 'lockPlans' | 'countOf' | 'insert' | 'rankOf' | 'update'>;
-  folders: Pick<SavedRollFoldersDao, 'findOf' | 'countOf' | 'insert'>;
+  rolls: Pick<
+    SavedRollsDao,
+    'lockPlans' | 'countOf' | 'insert' | 'rankOf' | 'update' | 'moveOutOf'
+  >;
+  folders: Pick<
+    SavedRollFoldersDao,
+    'listOf' | 'findOf' | 'countOf' | 'insert' | 'update' | 'liftChildren' | 'remove'
+  >;
 }>;
 
 export type SavedRollsTransactionRunner = <T>(

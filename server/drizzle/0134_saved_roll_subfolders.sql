@@ -1,0 +1,3 @@
+ALTER TABLE "saved_roll_folders" ADD COLUMN "parent_id" uuid;--> statement-breakpoint
+ALTER TABLE "saved_roll_folders" ADD CONSTRAINT "saved_roll_folders_parent_id_saved_roll_folders_id_fk" FOREIGN KEY ("parent_id") REFERENCES "public"."saved_roll_folders"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
+CREATE INDEX "saved_roll_folders_parent_idx" ON "saved_roll_folders" USING btree ("parent_id") WHERE "saved_roll_folders"."parent_id" IS NOT NULL;

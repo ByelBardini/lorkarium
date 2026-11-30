@@ -42,7 +42,7 @@ describe('createSavedRollsStore', () => {
   it('is null until the first list arrives, then holds the rolls and the folders', async () => {
     const api = new SavedRollsApiFake();
     api.rolls.set(VHARN.id, [ACERTO, BENCAO]);
-    api.folders.set(VHARN.id, [{ id: 'folder-1', name: 'Combate' }]);
+    api.folders.set(VHARN.id, [{ id: 'folder-1', name: 'Combate', parentId: null }]);
     const store = createSavedRollsStore(api, VHARN.id);
 
     store.getState().load();
@@ -50,7 +50,7 @@ describe('createSavedRollsStore', () => {
     await settled();
 
     expect(store.getState().rolls).toEqual([ACERTO, BENCAO]);
-    expect(store.getState().folders).toEqual([{ id: 'folder-1', name: 'Combate' }]);
+    expect(store.getState().folders).toEqual([{ id: 'folder-1', name: 'Combate', parentId: null }]);
   });
 
   it('a list asked before a confirmed create is asked again, so neither roll is lost', async () => {
@@ -86,7 +86,7 @@ describe('createSavedRollsStore', () => {
   it('removing a folder keeps its rolls, out of any folder', async () => {
     const api = new SavedRollsApiFake();
     api.rolls.set(VHARN.id, [{ ...ACERTO, folderId: 'folder-1' }, BENCAO]);
-    api.folders.set(VHARN.id, [{ id: 'folder-1', name: 'Combate' }]);
+    api.folders.set(VHARN.id, [{ id: 'folder-1', name: 'Combate', parentId: null }]);
     const store = createSavedRollsStore(api, VHARN.id);
     store.getState().load();
     await settled();
@@ -95,6 +95,59 @@ describe('createSavedRollsStore', () => {
 
     expect(store.getState().folders).toEqual([]);
     expect(store.getState().rolls).toEqual([ACERTO, BENCAO]);
+  });
+
+  it('removing a subfolder lifts its subfolders and rolls to its parent', async () => {
+    const api = new SavedRollsApiFake();
+    api.rolls.set(VHARN.id, [{ ...ACERTO, folderId: 'elfo' }, BENCAO]);
+    api.folders.set(VHARN.id, [
+      { id: 'raca', name: 'Raça', parentId: null },
+      { id: 'elfo', name: 'Elfo', parentId: 'raca' },
+      { id: 'alto', name: 'Alto-elfo', parentId: 'elfo' },
+    ]);
+    const store = createSavedRollsStore(api, VHARN.id);
+    store.getState().load();
+    await settled();
+
+    await store.getState().removeFolder('elfo');
+
+    expect(store.getState().folders).toEqual([
+      { id: 'raca', name: 'Raça', parentId: null },
+      { id: 'alto', name: 'Alto-elfo', parentId: 'raca' },
+    ]);
+    expect(store.getState().rolls).toEqual([{ ...ACERTO, folderId: 'raca' }, BENCAO]);
+  });
+
+  it('creates a subfolder and moves a folder to the root as the server confirmed', async () => {
+    const api = new SavedRollsApiFake();
+    api.folders.set(VHARN.id, [{ id: 'raca', name: 'Raça', parentId: null }]);
+    const store = createSavedRollsStore(api, VHARN.id);
+    store.getState().load();
+    await settled();
+
+    await store.getState().createFolder('Elfo', 'raca');
+    const created = store.getState().folders.at(-1);
+    await store.getState().moveFolder(created?.id ?? '', null);
+
+    expect(store.getState().folders.map(({ name, parentId }) => [name, parentId])).toEqual([
+      ['Raça', null],
+      ['Elfo', null],
+    ]);
+  });
+
+  it('a refused move leaves the folders as they were', async () => {
+    const api = new SavedRollsApiFake();
+    const folders = [{ id: 'raca', name: 'Raça', parentId: null }];
+    api.folders.set(VHARN.id, folders);
+    const store = createSavedRollsStore(api, VHARN.id);
+    store.getState().load();
+    await settled();
+    api.answers.answer('updateFolder', { ok: false, failure: { kind: 'folder_cycle' } });
+
+    const result = await store.getState().moveFolder('raca', 'raca');
+
+    expect(result).toEqual({ ok: false, failure: { kind: 'folder_cycle' } });
+    expect(store.getState().folders).toEqual(folders);
   });
 
   it('a refused create leaves the list as it was', async () => {
