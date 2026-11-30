@@ -103,6 +103,21 @@ export class SavedRollsDao {
     return row;
   }
 
+  /** Moves the owner's rolls in `folderId` to `targetFolderId` (`null` = out of any folder).
+   *
+   *  Example: `await dao.moveOutOf(vharnId, biaId, elfoId, racaId)` */
+  async moveOutOf(
+    campaignId: string,
+    userId: string,
+    folderId: string,
+    targetFolderId: string | null,
+  ): Promise<void> {
+    await this.db
+      .update(savedRolls)
+      .set({ folderId: targetFolderId })
+      .where(and(ownedBy(campaignId, userId), eq(savedRolls.folderId, folderId)));
+  }
+
   /** `false` when the roll is not the owner's (or is already gone).
    *
    *  Example: `await dao.remove(vharnId, biaId, rollId) // true` */

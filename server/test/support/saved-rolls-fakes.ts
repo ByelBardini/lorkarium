@@ -7,6 +7,7 @@ import type {
   NewSavedRollFolderPo,
   NewSavedRollPo,
   SavedRollChangesPo,
+  SavedRollFolderChangesPo,
   SavedRollFolderPo,
   SavedRollPo,
 } from '../../src/modules/saved-rolls/saved-rolls.po';
@@ -51,6 +52,7 @@ export function savedRollFolderPo(overrides: Partial<SavedRollFolderPo> = {}): S
     userId: BIA_ID,
     name: 'Magias',
     nameKey: 'magias',
+    parentId: null,
     createdAt: FAKE_DATE,
     ...overrides,
   };
@@ -62,11 +64,11 @@ export class SavedRollFolderNameViolationFake extends Error {
 }
 
 /** In-memory folders; a repeated name key of the same owner throws like the unique index. Writes
- *  `folder:find`, `folder:count`, `folder:insert:<name>`, `folder:rename:<id>` and
- *  `folder:remove:<id>` in the journal. */
+ *  `folder:list`, `folder:find`, `folder:count`, `folder:insert:<name>`, `folder:update:<id>`,
+ *  `folder:lift:<id>→<parent>` and `folder:remove:<id>` in the journal. */
 export class SavedRollFoldersDaoFake implements Pick<
   SavedRollFoldersDao,
-  'listOf' | 'findOf' | 'countOf' | 'insert' | 'rename' | 'remove'
+  'listOf' | 'findOf' | 'countOf' | 'insert' | 'update' | 'liftChildren' | 'remove'
 > {
   constructor(
     private readonly journal: string[],
@@ -74,6 +76,7 @@ export class SavedRollFoldersDaoFake implements Pick<
   ) {}
 
   async listOf(campaignId: string, userId: string): Promise<SavedRollFolderPo[]> {
+    this.journal.push('folder:list');
     return this.ownedBy(campaignId, userId);
   }
 
@@ -94,23 +97,36 @@ export class SavedRollFoldersDaoFake implements Pick<
   async insert(row: NewSavedRollFolderPo): Promise<SavedRollFolderPo> {
     this.requireFreeName(row.campaignId, row.userId, row.nameKey, null);
     this.journal.push(`folder:insert:${row.name}`);
-    const inserted = savedRollFolderPo({ ...row, id: `folder-${this.rows.length + 1}` });
+    const id = `folder-${this.rows.length + 1}`;
+    const inserted = savedRollFolderPo({ ...row, id, parentId: row.parentId ?? null });
     this.rows.push(inserted);
     return inserted;
   }
 
-  async rename(
+  async update(
     campaignId: string,
     userId: string,
     folderId: string,
-    named: Pick<SavedRollFolderPo, 'name' | 'nameKey'>,
+    changes: SavedRollFolderChangesPo,
   ): Promise<SavedRollFolderPo | undefined> {
     const found = this.ownedBy(campaignId, userId).find((row) => row.id === folderId);
     if (!found) return undefined;
-    this.requireFreeName(campaignId, userId, named.nameKey, folderId);
-    this.journal.push(`folder:rename:${folderId}`);
-    Object.assign(found, named);
+    if (changes.nameKey) this.requireFreeName(campaignId, userId, changes.nameKey, folderId);
+    this.journal.push(`folder:update:${folderId}`);
+    Object.assign(found, changes);
     return found;
+  }
+
+  async liftChildren(
+    campaignId: string,
+    userId: string,
+    folderId: string,
+    parentId: string | null,
+  ): Promise<void> {
+    this.journal.push(`folder:lift:${folderId}→${parentId ?? 'root'}`);
+    for (const row of this.ownedBy(campaignId, userId)) {
+      if (row.parentId === folderId) row.parentId = parentId;
+    }
   }
 
   async remove(campaignId: string, userId: string, folderId: string): Promise<boolean> {
@@ -144,11 +160,19 @@ export class SavedRollNameViolationFake extends Error {
 }
 
 /** In-memory saved rolls; a repeated name key of the same owner throws like the unique index.
- *  Writes `lock`, `count`, `rank`, `insert:<name>`, `update:<id>` and `remove:<id>` in the
- *  journal. */
+ *  Writes `lock`, `count`, `rank`, `insert:<name>`, `update:<id>`, `move-out:<id>→<target>` and
+ *  `remove:<id>` in the journal. */
 export class SavedRollsDaoFake implements Pick<
   SavedRollsDao,
-  'listOf' | 'countOf' | 'rankOf' | 'lockPlans' | 'findPlans' | 'insert' | 'update' | 'remove'
+  | 'listOf'
+  | 'countOf'
+  | 'rankOf'
+  | 'lockPlans'
+  | 'findPlans'
+  | 'insert'
+  | 'update'
+  | 'moveOutOf'
+  | 'remove'
 > {
   /** Owners (`<campaign>:<user>`) still at the table; `lockPlans` answers from it. */
   readonly owners = new Set<string>([`${VHARN_ID}:${BIA_ID}`]);
@@ -215,6 +239,19 @@ export class SavedRollsDaoFake implements Pick<
     const updated = { ...(this.rows[index] as SavedRollPo), ...changes };
     this.rows[index] = updated;
     return updated;
+  }
+
+  async moveOutOf(
+    campaignId: string,
+    userId: string,
+    folderId: string,
+    targetFolderId: string | null,
+  ): Promise<void> {
+    this.journal.push(`move-out:${folderId}→${targetFolderId ?? 'root'}`);
+    this.rows.forEach((row, index) => {
+      if (row.campaignId !== campaignId || row.userId !== userId) return;
+      if (row.folderId === folderId) this.rows[index] = { ...row, folderId: targetFolderId };
+    });
   }
 
   async remove(campaignId: string, userId: string, savedRollId: string): Promise<boolean> {

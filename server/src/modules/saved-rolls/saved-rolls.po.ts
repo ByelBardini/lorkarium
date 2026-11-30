@@ -1,5 +1,6 @@
 import { sql } from 'drizzle-orm';
 import {
+  type AnyPgColumn,
   check,
   foreignKey,
   index,
@@ -15,8 +16,9 @@ import { campaignMembers } from '../campaigns/campaign-members.po';
 /** One piece of a saved roll as the `parts` column keeps it. */
 export type SavedRollPartPo = Readonly<{ label: string | null; expression: string }>;
 
-// The folders a member keeps at one table (one level), owned like the rolls. Deleting one leaves
-// its rolls out of any folder (`saved_rolls.folder_id` set null).
+// The folders a member keeps at one table, nested up to SAVED_ROLL_FOLDER_DEPTH_MAX levels, owned
+// like the rolls. Deleting one lifts its subfolders and rolls to its parent (the service's rule);
+// the set null of both keys is only the fallback.
 export const savedRollFolders = pgTable(
   'saved_roll_folders',
   {
@@ -25,6 +27,9 @@ export const savedRollFolders = pgTable(
     userId: uuid('user_id').notNull(),
     name: text('name').notNull(),
     nameKey: text('name_key').notNull(),
+    parentId: uuid('parent_id').references((): AnyPgColumn => savedRollFolders.id, {
+      onDelete: 'set null',
+    }),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   },
   (table) => [
@@ -38,6 +43,10 @@ export const savedRollFolders = pgTable(
       table.userId,
       table.nameKey,
     ),
+    // Deleting a folder nulls this: without it the FK action scans the folders of every table.
+    index('saved_roll_folders_parent_idx')
+      .on(table.parentId)
+      .where(sql`${table.parentId} IS NOT NULL`),
     check('saved_roll_folders_name_length', sql`char_length(${table.name}) BETWEEN 1 AND 40`),
   ],
 );
@@ -83,3 +92,7 @@ export type SavedRollChangesPo = Partial<
 
 export type SavedRollFolderPo = typeof savedRollFolders.$inferSelect;
 export type NewSavedRollFolderPo = typeof savedRollFolders.$inferInsert;
+/** What a folder edit saves: an absent key stays; the name always travels with its key. */
+export type SavedRollFolderChangesPo = Partial<
+  Pick<SavedRollFolderPo, 'name' | 'nameKey' | 'parentId'>
+>;

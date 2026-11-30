@@ -1,8 +1,10 @@
 import rateLimit from '@fastify/rate-limit';
 import {
   createSavedRollRequestDto,
+  createSavedRollFolderRequestDto,
+  SAVED_ROLL_FOLDER_DEPTH_MAX,
   savedRollFolderParamsDto,
-  savedRollFolderRequestDto,
+  updateSavedRollFolderRequestDto,
   savedRollParamsDto,
   updateSavedRollRequestDto,
   type ApiErrorDto,
@@ -52,6 +54,8 @@ const STATUS_BY_CODE: Readonly<Record<SavedRollsErrorCode, number>> = {
   SAVED_ROLL_FOLDER_NOT_FOUND: 404,
   SAVED_ROLL_FOLDER_NAME_TAKEN: 409,
   SAVED_ROLL_FOLDERS_LIMIT: 422,
+  SAVED_ROLL_FOLDER_CYCLE: 409,
+  SAVED_ROLL_FOLDER_TOO_DEEP: 422,
   RATE_LIMITED: 429,
 };
 
@@ -66,6 +70,8 @@ const PUBLIC_MESSAGE: Readonly<Record<SavedRollsErrorCode, string>> = {
   SAVED_ROLL_FOLDER_NOT_FOUND: 'Saved roll folder not found',
   SAVED_ROLL_FOLDER_NAME_TAKEN: 'You already have a folder with this name',
   SAVED_ROLL_FOLDERS_LIMIT: 'You already keep the most folders this table allows',
+  SAVED_ROLL_FOLDER_CYCLE: 'A folder cannot go inside itself',
+  SAVED_ROLL_FOLDER_TOO_DEEP: `Folders go at most ${SAVED_ROLL_FOLDER_DEPTH_MAX} levels deep`,
   RATE_LIMITED: 'Too many changes in a row',
 };
 
@@ -128,15 +134,15 @@ function registerFolderRoutes(
     return { folders: await service.list(ownerOf(app, request)) };
   });
   app.post(FOLDERS_URL, { preHandler: writeGuards }, async (request, reply) => {
-    const { name } = savedRollFolderRequestDto.parse(request.body);
-    const folder = await service.create(ownerOf(app, request), name);
+    const input = createSavedRollFolderRequestDto.parse(request.body);
+    const folder = await service.create(ownerOf(app, request), input);
     return reply.code(201).send(folder satisfies SavedRollFolderDto);
   });
   app.patch(FOLDER_URL, { preHandler: writeGuards }, async (request) => {
     const owner = ownerOf(app, request);
-    const { name } = savedRollFolderRequestDto.parse(request.body);
+    const changes = updateSavedRollFolderRequestDto.parse(request.body);
     const folderId = folderIdOf(request, owner);
-    return (await service.rename(owner, folderId, name)) satisfies SavedRollFolderDto;
+    return (await service.update(owner, folderId, changes)) satisfies SavedRollFolderDto;
   });
   app.delete(FOLDER_URL, { preHandler: writeGuards }, async (request, reply) => {
     const owner = ownerOf(app, request);

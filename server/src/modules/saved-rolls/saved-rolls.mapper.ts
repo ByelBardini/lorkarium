@@ -1,14 +1,17 @@
 import {
   savedRollNameKey,
+  type CreateSavedRollFolderRequestDto,
   type CreateSavedRollRequestDto,
   type SavedRollDto,
   type SavedRollFolderDto,
+  type UpdateSavedRollFolderRequestDto,
   type UpdateSavedRollRequestDto,
 } from '@lorkarium/contracts';
 import type {
   NewSavedRollFolderPo,
   NewSavedRollPo,
   SavedRollChangesPo,
+  SavedRollFolderChangesPo,
   SavedRollFolderPo,
   SavedRollPo,
 } from './saved-rolls.po';
@@ -49,16 +52,31 @@ export function toSavedRollChangesPo(changes: UpdateSavedRollRequestDto): SavedR
 
 /** The folder as its owner reads it.
  *
- *  Example: `toSavedRollFolderDto(row) // { id, name: 'Magias' }` */
+ *  Example: `toSavedRollFolderDto(row) // { id, name: 'Magias', parentId: null }` */
 export function toSavedRollFolderDto(row: SavedRollFolderPo): SavedRollFolderDto {
-  return { id: row.id, name: row.name };
+  return { id: row.id, name: row.name, parentId: row.parentId };
 }
 
-/** The row a new folder inserts, with the name key the unique index compares.
+/** The row a new folder inserts, with the name key the unique index compares; no parent = root.
  *
- *  Example: `toNewSavedRollFolderPo(owner, 'Bênçãos').nameKey // 'bencaos'` */
-export function toNewSavedRollFolderPo(owner: SavedRollOwner, name: string): NewSavedRollFolderPo {
-  return { campaignId: owner.campaignId, userId: owner.userId, ...namedOf(name) };
+ *  Example: `toNewSavedRollFolderPo(owner, { name: 'Bênçãos' }).nameKey // 'bencaos'` */
+export function toNewSavedRollFolderPo(
+  owner: SavedRollOwner,
+  input: CreateSavedRollFolderRequestDto,
+): NewSavedRollFolderPo {
+  const { campaignId, userId } = owner;
+  return { campaignId, userId, ...namedOf(input.name), parentId: input.parentId ?? null };
+}
+
+/** What a folder edit writes: only the keys sent, the name always with its key.
+ *
+ *  Example: `toSavedRollFolderChangesPo({ parentId: null }) // { parentId: null }` */
+export function toSavedRollFolderChangesPo(
+  changes: UpdateSavedRollFolderRequestDto,
+): SavedRollFolderChangesPo {
+  const named = changes.name === undefined ? {} : namedOf(changes.name);
+  const parent = changes.parentId === undefined ? {} : { parentId: changes.parentId };
+  return { ...named, ...parent };
 }
 
 /** A name with the key its unique index compares.
