@@ -48,31 +48,26 @@ describe('wallViewsOf for a player', () => {
       ...overrides,
     });
 
-  it('Bia in a dark scene gets the wall, the grate and the door as player views, never the curtain', () => {
+  it('Bia in a dark scene gets only the grate as a player view: no wall, door or curtain line', () => {
     const views = wallViewsOf(bia());
 
-    expect(views.map(({ id, emphasis }) => [id, emphasis])).toEqual([
-      [NORTH_WALL_ID, 'player'],
-      [GRATE_BOX_ID, 'player'],
-      [CELL_DOOR_ID, 'player'],
-    ]);
+    expect(views.map(({ id, emphasis }) => [id, emphasis])).toEqual([[GRATE_BOX_ID, 'player']]);
   });
 
-  it('a player view keeps the kind and the door state, for the master colors', () => {
-    const [, grate, door] = wallViewsOf(bia());
+  it('a player view keeps the kind, for the grate color', () => {
+    const [grate] = wallViewsOf(bia());
 
     expect(grate).toMatchObject({ kind: 'grate', doorState: null, selected: false });
-    expect(door).toMatchObject({ kind: 'door', doorState: 'closed' });
   });
 
   it('Bia in a scene with sight off (no set of seen doors) gets no lines, as before', () => {
     expect(wallViewsOf(bia({ seenDoorIds: null }))).toEqual([]);
   });
 
-  it('the master previewing a player gets the player views, without the curtain', () => {
+  it('the master previewing a player gets the player views: only the grate', () => {
     const views = wallViewsOf(bia({ viewer: { isMaster: true }, previewing: true }));
 
-    expect(views.map(({ emphasis }) => emphasis)).toEqual(['player', 'player', 'player']);
+    expect(views.map(({ id, emphasis }) => [id, emphasis])).toEqual([[GRATE_BOX_ID, 'player']]);
   });
 
   it('the master previewing with the walls tool still gets every line full, to draw them', () => {
@@ -90,7 +85,11 @@ describe('wallViewsOf for a player', () => {
 
 describe('showsPlayerLines', () => {
   it("a player's views are player lines; the master's and none are not", () => {
-    const player = input({ viewer: { isMaster: false }, seenDoorIds: new Set<string>() });
+    const player = input({
+      walls: [northWall(), grateBox()],
+      viewer: { isMaster: false },
+      seenDoorIds: new Set<string>(),
+    });
 
     expect(showsPlayerLines(wallViewsOf(player))).toBe(true);
     expect(showsPlayerLines(wallViewsOf(input()))).toBe(false);

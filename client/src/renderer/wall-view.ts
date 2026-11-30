@@ -15,7 +15,7 @@ export type WallTarget = Readonly<{ wallId: string; segmentIndex: number }>;
 export type WallStroke = Readonly<{ from: Point; to: Point }>;
 
 /** A wall line: the master's `full` with the walls tool and `faint` with any other; a player's
- *  (`player`) opaque, shown only where they see or explored. */
+ *  (`player`, only grates) discreet, shown only where they see or explored. */
 export type WallView = Readonly<{
   id: string;
   kind: WallKindDto;
@@ -40,9 +40,10 @@ export type WallViewInput = Readonly<{
 }>;
 
 /** The lines of the walls. The master gets every one (`full` with the walls tool, `faint`
- *  without). A player gets the walls, grates and doors as `player` lines, cut by the renderer to
- *  where they see or explored; never a curtain (it would give the veil away), and none with sight
- *  off, where nothing hides. Previewing a player, the master sees it that way too, except with
+ *  without). A player gets only the grates as `player` lines, cut by the renderer to where they
+ *  see or explored: a wall and a closed door already show as the edge of the fog (and a door has
+ *  its icon), but sight crosses a grate, so without a line nothing tells it is there. Never a
+ *  curtain (it would give the veil away), and none with sight off, where nothing hides. Previewing a player, the master sees it that way too, except with
  *  the walls tool on.
  *
  *  Example: `wallViewsOf({ walls, viewer, tool, selectedWallIds, seenDoorIds, previewing })` */
@@ -64,7 +65,7 @@ export function showsPlayerLines(walls: readonly WallView[]): boolean {
 // `seenDoorIds` is `null` when sight is off (or the preview has no eye): nothing is hidden.
 function playerWallViewsOf(input: WallViewInput): WallView[] {
   if (input.seenDoorIds === null) return [];
-  const shown = input.walls.filter(({ kind }) => kind !== 'curtain');
+  const shown = input.walls.filter(({ kind }) => kind === 'grate');
   return shown.map((wall) => viewOfWall(wall, 'player', []));
 }
 
