@@ -29,8 +29,9 @@ const DIMMED = 0.1;
 // Ember is ~0.1 red over blue in sight; the explored is drawn without color: r = g = b.
 const COLORED = 0.06;
 const COLORLESS = 0.03;
-// A line over the floor beside it: ~0.3 the grate, ~0.5 the wall, in sight or explored.
-const LINE_SHOWN = 0.1;
+// The player's grate line (thin, dashed, translucent) over the floor beside it: ~0.03 in sight,
+// ~0.07 explored. A player gets no wall line (it reads as the edge of the fog): ~0.01 at most.
+const LINE_SHOWN = 0.02;
 
 function luminanceOf({ r, g, b }: Channels): number {
   return 0.2126 * r + 0.7152 * g + 0.0722 * b;
@@ -154,13 +155,13 @@ async function expectUnknown(bia: Page): Promise<void> {
   await expect.poll(() => lineStripLuminance(bia, WALL_COL)).toBeLessThan(DARK);
 }
 
-// Dark but not black, without the ember's color, and the two lines drawn over it.
+// Dark but not black, without the ember's color, the grate's line drawn over it and no wall line.
 async function expectExplored(bia: Page): Promise<void> {
   await expect.poll(() => squareLuminance(bia)).toBeGreaterThan(DARK);
   await expect.poll(() => squareLuminance(bia)).toBeLessThan(DIMMED);
   await expect.poll(() => squareRedOverBlue(bia)).toBeLessThan(COLORLESS);
   await expect.poll(() => lineContrast(bia, GRATE_COL)).toBeGreaterThan(LINE_SHOWN);
-  await expect.poll(() => lineContrast(bia, WALL_COL)).toBeGreaterThan(LINE_SHOWN);
+  await expect.poll(() => lineContrast(bia, WALL_COL)).toBeLessThan(LINE_SHOWN);
 }
 
 async function openTheStage(admin: Page, bia: Page): Promise<void> {
@@ -194,7 +195,7 @@ async function lookAndComeBack(bia: Page): Promise<void> {
   await walkLyra(bia, LOOKOUT, HOME);
 }
 
-test('explored fog: what Bia saw stays dark and colorless with its lines after F5, the master erases it, and with the memory off nothing is kept', async ({
+test('explored fog: what Bia saw stays dark and colorless with the grate line after F5, the master erases it, and with the memory off nothing is kept', async ({
   newPlayerPage,
 }) => {
   test.setTimeout(240_000);

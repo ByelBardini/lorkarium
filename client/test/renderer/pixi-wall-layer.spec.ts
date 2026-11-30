@@ -37,9 +37,9 @@ describe('PixiWallLayer door icons', () => {
   });
 });
 
-type StrokeStyle = Readonly<{ color: number; alpha: number }>;
+type StrokeStyle = Readonly<{ color: number; alpha: number; width: number }>;
 
-// The color and alpha of each stroke of the lines, in drawing order.
+// The color, alpha and width of each stroke of the lines, in drawing order.
 function lineStylesOf(layer: PixiWallLayer): StrokeStyle[] {
   const { instructions } = (
     layer.lines as unknown as { context: { instructions: { action: string; data: unknown }[] } }
@@ -48,7 +48,7 @@ function lineStylesOf(layer: PixiWallLayer): StrokeStyle[] {
     .filter(({ action }) => action === 'stroke')
     .map(({ data }) => {
       const { style } = data as { style: StrokeStyle };
-      return { color: style.color, alpha: style.alpha };
+      return { color: style.color, alpha: style.alpha, width: style.width };
     });
 }
 
@@ -65,24 +65,15 @@ function wallView(id: string, kind: WallView['kind'], emphasis: WallView['emphas
 
 const GOLD = 0xc5a46d;
 const STEEL = 0x8a9bb8;
-const EMBER = 0xb5654f;
 
 describe('PixiWallLayer player lines', () => {
-  const playerViews = [
-    wallView('wall', 'wall', 'player'),
-    wallView('grate', 'grate', 'player'),
-    wallView('door', 'door', 'player'),
-  ];
+  const playerViews = [wallView('grate', 'grate', 'player')];
 
-  it('draws the player lines opaque, in the master colors: gold, steel, ember', () => {
+  it("draws a player's grate discreet: steel, translucent and thinner than the master's line", () => {
     const layer = new PixiWallLayer();
-    layer.draw(playerViews, [], 1, Texture.WHITE);
+    layer.draw(playerViews, [], 2, Texture.WHITE);
 
-    expect(lineStylesOf(layer)).toEqual([
-      { color: GOLD, alpha: 1 },
-      { color: STEEL, alpha: 1 },
-      { color: EMBER, alpha: 1 },
-    ]);
+    expect(lineStylesOf(layer)).toEqual([{ color: STEEL, alpha: 0.5, width: 1 }]);
   });
 
   it('the player lines take the known area as their mask, with its texture', () => {
@@ -106,6 +97,6 @@ describe('PixiWallLayer player lines', () => {
     const layer = new PixiWallLayer();
     layer.draw([wallView('wall', 'wall', 'faint')], [], 1);
 
-    expect(lineStylesOf(layer)).toEqual([{ color: GOLD, alpha: 0.35 }]);
+    expect(lineStylesOf(layer)).toEqual([{ color: GOLD, alpha: 0.35, width: 3 }]);
   });
 });

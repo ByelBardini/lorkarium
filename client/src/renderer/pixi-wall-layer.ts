@@ -21,6 +21,9 @@ const PANEL = 0x0c0e11;
 
 const HALO_SCREEN_PX = 9;
 const FAINT_ALPHA = 0.35;
+// The players found the opaque lines heavy: their grate is a hint, not a drawing.
+const PLAYER_ALPHA = 0.5;
+const PLAYER_LINE_SCREEN_PX = 2;
 // [on, off] in screen px: Grade dashed, Cortina dotted, the others solid.
 const DASH_SCREEN_PX: Readonly<Record<WallKindDto, readonly [number, number] | null>> = {
   wall: null,
@@ -30,8 +33,8 @@ const DASH_SCREEN_PX: Readonly<Record<WallKindDto, readonly [number, number] | n
 };
 
 /** The walls on the canvas: the lines (above the tokens and the fog, at 3 px of screen whatever
- *  the zoom; the master's faint without the walls tool, a player's opaque and masked by the area
- *  they know) and the door icons (16 px of screen). Redrawn on each draw and camera change; the
+ *  the zoom; the master's faint without the walls tool, a player's grates thinner, translucent
+ *  and masked by the area they know) and the door icons (16 px of screen). Redrawn on each draw and camera change; the
  *  strokes an erase would take glow ember. Proven by `pixi-wall-layer.spec.ts` and the e2e. */
 export class PixiWallLayer {
   readonly lines = new Graphics();
@@ -99,7 +102,6 @@ export class PixiWallLayer {
   }
 
   private drawWall(wall: WallView, zoom: number): void {
-    const alpha = wall.emphasis === 'faint' ? FAINT_ALPHA : 1;
     if (wall.selected) {
       for (const stroke of wall.segments) strokeOf(this.lines, stroke);
       this.lines.stroke({ width: HALO_SCREEN_PX / zoom, color: GOLD, alpha: 0.4, cap: 'round' });
@@ -109,8 +111,14 @@ export class PixiWallLayer {
       for (const piece of dashesOf(stroke, pattern)) strokeOf(this.lines, piece);
     }
     const color = wallColor(wall.kind, wall.doorState);
-    this.lines.stroke({ width: WALL_LINE_SCREEN_PX / zoom, color, alpha, cap: 'round' });
+    const { width, alpha } = lineLookOf(wall.emphasis);
+    this.lines.stroke({ width: width / zoom, color, alpha, cap: 'round' });
   }
+}
+
+function lineLookOf(emphasis: WallView['emphasis']): Readonly<{ width: number; alpha: number }> {
+  if (emphasis === 'player') return { width: PLAYER_LINE_SCREEN_PX, alpha: PLAYER_ALPHA };
+  return { width: WALL_LINE_SCREEN_PX, alpha: emphasis === 'faint' ? FAINT_ALPHA : 1 };
 }
 
 function strokeOf(graphics: Graphics, { from, to }: WallStroke): void {

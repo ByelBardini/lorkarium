@@ -14,7 +14,7 @@ import {
   vharnBoard,
   vharnState,
 } from '../../support/table-session-fixtures';
-import { GRATE_BOX_ID, NORTH_WALL_ID, grateBox, northWall } from '../../support/wall-fixtures';
+import { GRATE_BOX_ID, grateBox, northWall } from '../../support/wall-fixtures';
 
 const DRAG = [
   { x: 9, y: 3 },
@@ -105,7 +105,7 @@ describe('play room: the walls tool', () => {
     expect(screen.queryByRole('region', { name: 'Estilo da parede' })).not.toBeInTheDocument();
   });
 
-  it('a player in a dark scene sees the line of the wall and the one of the grate, opaque', async () => {
+  it('a player in a dark scene sees only the line of the grate, not the one of the wall', async () => {
     const deps = await openRoom(true, {
       scene: { ...VHARN_SCENE, vision: 'dark' },
       tokens: [lyra()],
@@ -113,10 +113,7 @@ describe('play room: the walls tool', () => {
     });
 
     const walls = deps.boardRenderers.latest().lastView?.walls ?? [];
-    expect(walls.map(({ id, emphasis }) => [id, emphasis])).toEqual([
-      [NORTH_WALL_ID, 'player'],
-      [GRATE_BOX_ID, 'player'],
-    ]);
+    expect(walls.map(({ id, emphasis }) => [id, emphasis])).toEqual([[GRATE_BOX_ID, 'player']]);
   });
 });
 
