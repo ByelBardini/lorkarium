@@ -34,7 +34,8 @@ export const sceneBackgroundDto = z.strictObject({
 
 export type SceneBackgroundDto = z.infer<typeof sceneBackgroundDto>;
 
-/** The active scene of a campaign. `planLocked`: the owner's plan went down and this grid is past
+/** The active scene of a campaign. `rememberExplored`: what each player already saw stays dimmed
+ *  instead of black. `planLocked`: the owner's plan went down and this grid is past
  *  its ceiling of grids, so its setup (size, ruler, background, walls) is read only; play goes on.
  *
  *  Example: `sceneDto.parse(state.scene).widthCells // 20` */
@@ -45,6 +46,7 @@ export const sceneDto = z.strictObject({
   background: sceneBackgroundDto.nullable(),
   vision: sceneVisionDto,
   freeMovement: z.boolean(),
+  rememberExplored: z.boolean(),
   planLocked: z.boolean(),
 });
 
@@ -52,7 +54,7 @@ export type SceneDto = z.infer<typeof sceneDto>;
 
 /** Payload of `scene:configure`, sent by the master; who asks comes from the connection.
  *  `backgroundAssetId`: an asset of the campaign sets the background, `null` takes it away, absent
- *  keeps it. `vision` and `freeMovement` absent keep the scene's mode.
+ *  keeps it. `vision`, `freeMovement` and `rememberExplored` absent keep the scene's mode.
  *
  *  Example: `configureSceneCommandDto.parse({ actionId, campaignId, ...grid })` */
 export const configureSceneCommandDto = z.strictObject({
@@ -61,6 +63,7 @@ export const configureSceneCommandDto = z.strictObject({
   backgroundAssetId: z.uuid().nullable().optional(),
   vision: sceneVisionDto.optional(),
   freeMovement: z.boolean().optional(),
+  rememberExplored: z.boolean().optional(),
 });
 
 export type ConfigureSceneCommandDto = z.infer<typeof configureSceneCommandDto>;

@@ -183,6 +183,32 @@ describe('ScenesService', () => {
     expect(publisher.sceneUpdates).toEqual([]);
   });
 
+  it('rememberExplored false is saved and published with the scene', async () => {
+    await service.configure(ANA_ID, VHARN_ID, { grid: GRID_30_BY_20, rememberExplored: false });
+
+    expect(scenes.rows[0]?.rememberExplored).toBe(false);
+    expect(publisher.sceneUpdates[0]?.scene.rememberExplored).toBe(false);
+    expect(scenes.journal).toEqual(['lock', 'save', 'bump', 'commit', 'publish']);
+  });
+
+  it('no rememberExplored in the command keeps the memory the scene has', async () => {
+    scenes.rows[0]!.rememberExplored = false;
+
+    await service.configure(ANA_ID, VHARN_ID, ONLY_GRID);
+
+    expect(scenes.rows[0]?.rememberExplored).toBe(false);
+    expect(publisher.sceneUpdates[0]?.scene.rememberExplored).toBe(false);
+  });
+
+  it('a player turning rememberExplored off is refused with FORBIDDEN and it stays on', async () => {
+    await expect(
+      service.configure(BIA_ID, VHARN_ID, { grid: GRID_30_BY_20, rememberExplored: false }),
+    ).rejects.toMatchObject({ code: 'FORBIDDEN' });
+    expect(scenes.journal).toEqual(['lock']);
+    expect(scenes.rows[0]?.rememberExplored).toBe(true);
+    expect(publisher.sceneUpdates).toEqual([]);
+  });
+
   it('an asset of another campaign is ASSET_NOT_FOUND without saving, bumping or publishing', async () => {
     const configure = service.configure(ANA_ID, VHARN_ID, {
       grid: GRID_30_BY_20,

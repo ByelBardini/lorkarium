@@ -140,7 +140,7 @@ class PixiBoardRenderer implements BoardRenderer {
     const beneath = this.effectAreas.under(this.drawings.layer);
     this.textureGauge = new PixiTextureGauge(probe);
     const { textures, auraSources } = this;
-    this.overlays = new PixiBoardOverlays(onIntent, () => textures);
+    this.overlays = new PixiBoardOverlays(onIntent, () => textures, this.fog);
     this.tokens = new PixiTokenLayer(prefersReducedMotion, beneath, textures, probe, auraSources);
     this.press = new PrimaryPress({
       overlays: this.overlays,

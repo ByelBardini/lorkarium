@@ -12,6 +12,7 @@ describe('grid form', () => {
       gridVisible: true,
       gridOpacity: '30',
       freeMovement: false,
+      rememberExplored: true,
     });
   });
 
@@ -22,6 +23,7 @@ describe('grid form', () => {
       ok: true,
       grid: VHARN_SCENE_GRID,
       freeMovement: true,
+      rememberExplored: true,
     });
   });
 
@@ -31,7 +33,14 @@ describe('grid form', () => {
       ok: true,
       grid: { ...VHARN_SCENE_GRID, cellDistance: 2.5, cellUnit: 'ft' },
       freeMovement: false,
+      rememberExplored: true,
     });
+  });
+
+  it('carries rememberExplored from the scene to the command, apart from the grid', () => {
+    const form = gridFormOf({ ...VHARN_SCENE, rememberExplored: false });
+    expect(form.rememberExplored).toBe(false);
+    expect(parseGridForm(form)).toMatchObject({ ok: true, rememberExplored: false });
   });
 
   it.each([

@@ -27,8 +27,12 @@ import type {
   BoardScope,
 } from '@/services/table-board-commands';
 import { DISCONNECTED_COMMAND, boardCommandFailureMessage } from './board-messages';
+import { EraseExploredDialog } from './erase-explored-dialog';
+import type { ExplorerOption } from './explorer-options';
 import {
   FREE_MOVEMENT_HINT,
+  REMEMBER_EXPLORED_HINT,
+  REMEMBER_EXPLORED_OFF_HINT,
   VISION_HINT,
   VISION_OPTIONS,
   gridFormOf,
@@ -49,19 +53,23 @@ export type ConfigureSceneDialogProps = Readonly<{
   scene: SceneDto;
   commands: TableBoardCommands;
   assets: AssetsApi;
+  /** Who has a memory of this grid, for "Apagar o que foi visto…". */
+  explorers: readonly ExplorerOption[];
   /** `false` while reconnecting: there is no queue, so nothing is sent. */
   connected: boolean;
   onClose: () => void;
 }>;
 
 /** "Configurar cena" (master): the background image, then size, cell distance and unit,
- *  visibility and opacity of the grid, and the vision of the tokens. Mounted only while open, so every opening starts from the scene as it
+ *  visibility and opacity of the grid, the vision of the tokens and whether the dark remembers
+ *  what was seen (the erase of that memory acts at once, apart from "Salvar"). Mounted only while open, so every opening starts from the scene as it
  *  is now. A grid past the owner's plan (`scene.planLocked`) keeps the background and the grid
- *  fields off, under the lock and its sentence; vision and Movimento livre are play and stay.
+ *  fields off, under the lock and its sentence; vision, memory and Movimento livre are play and
+ *  stay.
  *
- *  Example: `{sceneDialog && <ConfigureSceneDialog scope={scope} scene={scene} commands={commands} assets={assets} connected={live} onClose={close} />}` */
+ *  Example: `{sceneDialog && <ConfigureSceneDialog scope={scope} scene={scene} commands={commands} assets={assets} explorers={explorers} connected={live} onClose={close} />}` */
 export function ConfigureSceneDialog(props: ConfigureSceneDialogProps): React.JSX.Element {
-  const { scope, scene, commands, assets, connected, onClose } = props;
+  const { scope, scene, commands, assets, explorers, connected, onClose } = props;
   const look = useSceneLook(scene);
   const lock = usePlanLock('scenes', scene);
   const lockHintId = useId();
@@ -80,6 +88,7 @@ export function ConfigureSceneDialog(props: ConfigureSceneDialogProps): React.JS
       backgroundAssetId,
       look.vision,
       parsed.freeMovement,
+      parsed.rememberExplored,
     );
     setSaving(false);
     if (result.ok) return onClose();
@@ -127,6 +136,18 @@ export function ConfigureSceneDialog(props: ConfigureSceneDialogProps): React.JS
             options={VISION_OPTIONS}
             onChange={look.setVision}
             hint={VISION_HINT}
+          />
+          <RememberExploredField
+            checked={look.form.rememberExplored}
+            visionOff={look.vision === 'off'}
+            onChange={(rememberExplored) => look.changeForm({ ...look.form, rememberExplored })}
+          />
+          <EraseExploredField
+            scope={scope}
+            explorers={explorers}
+            commands={commands}
+            connected={connected}
+            disabled={look.vision === 'off'}
           />
           {failure && (
             <Alert variant="destructive" className="px-3.5 py-3 text-sm">
@@ -278,6 +299,67 @@ function FreeMovementField({ checked, onChange }: FreeMovementFieldProps): React
           {FREE_MOVEMENT_HINT}
         </p>
       </div>
+    </div>
+  );
+}
+
+type RememberExploredFieldProps = Readonly<{
+  checked: boolean;
+  visionOff: boolean;
+  onChange: (checked: boolean) => void;
+}>;
+
+function RememberExploredField(props: RememberExploredFieldProps): React.JSX.Element {
+  const { checked, visionOff, onChange } = props;
+  const id = useId();
+  const hintId = `${id}-hint`;
+  return (
+    <div className="flex items-start gap-3">
+      <Checkbox
+        id={id}
+        checked={checked}
+        disabled={visionOff}
+        aria-describedby={hintId}
+        onCheckedChange={(next) => onChange(next === true)}
+      />
+      <div className="flex flex-col gap-1">
+        <Label htmlFor={id} className="text-sm text-label">
+          Lembrar o que foi visto
+        </Label>
+        <p id={hintId} className="text-[13px] text-muted-foreground">
+          {visionOff ? REMEMBER_EXPLORED_OFF_HINT : REMEMBER_EXPLORED_HINT}
+        </p>
+      </div>
+    </div>
+  );
+}
+
+type EraseExploredFieldProps = Readonly<{
+  scope: BoardScope;
+  explorers: readonly ExplorerOption[];
+  commands: TableBoardCommands;
+  connected: boolean;
+  disabled: boolean;
+}>;
+
+function EraseExploredField(props: EraseExploredFieldProps): React.JSX.Element {
+  const { disabled, ...dialog } = props;
+  const [open, setOpen] = useState(false);
+  return (
+    <div className="flex flex-col items-start gap-1">
+      <Button
+        type="button"
+        variant="outline"
+        size="sm"
+        disabled={disabled}
+        onClick={() => setOpen(true)}
+      >
+        Apagar o que foi visto…
+      </Button>
+      <p className="text-[13px] text-muted-foreground">
+        Volta para o preto o que os jogadores já exploraram neste grid.
+      </p>
+      {open && <EraseExploredDialog {...dialog} onClose={() => setOpen(false)} />}
     </div>
   );
 }

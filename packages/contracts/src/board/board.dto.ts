@@ -88,6 +88,11 @@ import {
   type SetLightRangesCommandDto,
   type SetLightsLitCommandDto,
 } from './light.dto';
+import {
+  exploredOfUserDto,
+  type ExplorationClientEvents,
+  type ExplorationServerEvents,
+} from './exploration.dto';
 import type { BoardPingedDto, PingAckDto, PingCommandDto } from './ping.dto';
 import { sceneDto, type ConfigureSceneCommandDto } from './scene.dto';
 import {
@@ -274,6 +279,10 @@ export const BOARD_EVENTS = {
   combatEnded: 'combat:ended',
   ping: 'board:ping',
   pinged: 'board:pinged',
+  explore: 'fog:explore',
+  explored: 'fog:explored',
+  resetExplored: 'fog:resetExplored',
+  explorationReset: 'fog:explorationReset',
   defineRoundCycle: 'cycle:define',
   updateRoundCycle: 'cycle:update',
   deleteRoundCycle: 'cycle:delete',
@@ -311,6 +320,8 @@ export const boardStateDto = z.strictObject({
   veiledLights: z.array(veiledLightDto),
   combat: combatDto.nullable(),
   conditionDefinitions: z.array(conditionDefinitionDto),
+  /** What each player of the grid has seen, for everyone in the room (the map arrives whole). */
+  explored: z.array(exploredOfUserDto),
 });
 export type BoardStateDto = z.infer<typeof boardStateDto>;
 
@@ -430,7 +441,8 @@ export type BoardClientEvents = {
   'board:ping': (command: PingCommandDto, ack: BoardAck<PingAckDto>) => void;
 } & CharacterClientEvents &
   RoundCycleClientEvents &
-  TokenPatrolClientEvents;
+  TokenPatrolClientEvents &
+  ExplorationClientEvents;
 
 /** Server → room board events, for the Socket.IO generics on both ends. */
 export type BoardServerEvents = {
@@ -486,7 +498,8 @@ export type BoardServerEvents = {
   'board:pinged': (event: BoardPingedDto) => void;
 } & CharacterServerEvents &
   RoundCycleServerEvents &
-  TokenPatrolServerEvents;
+  TokenPatrolServerEvents &
+  ExplorationServerEvents;
 
 /** Every client → server event of a connection (session + board + dice + chat + sheets, plus
  *  the account's presence and direct messages, which need no table). */

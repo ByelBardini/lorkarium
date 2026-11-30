@@ -6,6 +6,7 @@ import { test } from './support/player-pages';
 import { signIn } from './support/sign-in';
 import { createTableAndReadCode, enterFromTheList, joinByCodeAndEnter } from './support/tables';
 import { chooseController } from './support/token-cards';
+import { setVisionDark } from './support/scene-vision';
 
 const SAVED_COLOR = '#336699';
 
@@ -45,17 +46,6 @@ async function saveAndUseColorInTheFill(page: Page): Promise<void> {
   await expect(panel.getByRole('button', { name: SAVED_COLOR, exact: true })).toBeVisible();
   await panel.getByRole('button', { name: 'Usar cor' }).click();
   await expect(panel).toBeHidden();
-}
-
-async function setVisionDark(master: Page): Promise<void> {
-  await master.getByRole('button', { name: 'Configurar cena' }).click();
-  const dialog = master.getByRole('dialog', { name: 'Configurar cena' });
-  await dialog
-    .getByRole('radiogroup', { name: 'Visão dos tokens' })
-    .getByRole('radio', { name: 'Escuro' })
-    .click();
-  await dialog.getByRole('button', { name: 'Salvar' }).click();
-  await expect(dialog).toBeHidden();
 }
 
 // Without darkvision Caio sees only what is lit, so the floor shows the color of the light.
@@ -106,7 +96,7 @@ test('custom color: saved once by Bia, reused elsewhere after F5, seen by Caio w
   // After an F5, the color is still on Bia's list and works on the lights panel, another selector.
   await bia.reload();
   await createBlindTokenForCaio(bia);
-  await setVisionDark(bia);
+  await setVisionDark(bia, { remember: false });
   await bia.keyboard.press('l');
   const lightPanel = bia.getByRole('region', { name: 'Luz' });
   await customColorTileOf(lightPanel).click();

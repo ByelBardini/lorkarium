@@ -33,6 +33,7 @@ Regra de jogo pura, calculada igual no server e no client. Vive em `packages/gam
 - `src/view-field.ts` — o campo de um olho (cone + anel de 1 casa) e da lanterna, e a distância até a pegada
 - `src/sight-area.ts` — o polígono que um olho enxerga (em volta ou no campo) e a linha de visão
 - `src/token-sight.ts` — o alcance de visão, o olho, o nível de visão de um token e a porta vista
+- `src/explored-map.vo.ts` — o mapa explorado (bits em 1/4 de casa), as faixas, a união e o recorte (VO)
 - `src/sight-outline.vo.ts` — o contorno de uma imagem em casa unitária, com os tetos (VO)
 - `src/sight-blocker.ts` — a forma do token que bloqueia a visão por caso e pose, as paredes dele e quem cada olho ou luz ignora
 - `src/reach.ts` — a validação do alcance (plena e penumbra, de 0 a 100 casas) dividida entre visão e luz
@@ -158,7 +159,7 @@ O gabarito visual de uma magia (formas, casas pintadas, raio, giro e deslocament
 
 ## Visão e luz
 
-O detalhe (cone e campo, polígono de visão, alcance, olho, nível de visão, porta vista, visão mágica, a luz e o bloqueador) mora em [`game-core/visao-e-luz.md`](game-core/visao-e-luz.md).
+O detalhe (cone e campo, polígono de visão, alcance, olho, nível de visão, porta vista, visão mágica, a luz, o bloqueador e o mapa explorado) mora em [`game-core/visao-e-luz.md`](game-core/visao-e-luz.md).
 
 ## Armadilhas
 

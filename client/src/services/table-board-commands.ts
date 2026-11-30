@@ -3,8 +3,6 @@ import {
   type BarChangeDto,
   type DrawingShapeInput,
   type CharacterChangesInput,
-  type SceneGridDto,
-  type SceneVisionDto,
   type TokenLayerDto,
 } from '@lorkarium/contracts';
 import type {
@@ -28,6 +26,8 @@ import {
   type TableScope,
 } from './board-command-sender';
 import { RealtimeCombatCommands, type CombatCommands } from './combat-commands';
+import { RealtimeFogCommands, type FogCommands } from './fog-commands';
+import { RealtimeSceneCommands, type SceneCommands } from './scene-commands';
 import { RealtimeRoundCycleCommands, type RoundCycleCommands } from './round-cycle-commands';
 import {
   RealtimeLightCommands,
@@ -98,21 +98,14 @@ export interface TableBoardCommands
     RoundCycleCommands,
     EffectAreaCommands,
     WallCommands,
+    FogCommands,
+    SceneCommands,
     LightCommands,
     TokenVisibilityCommands,
     TokenPatrolCommands,
     CharacterCommands,
     TokenLinkCommands,
     TokenAppearanceCommands {
-  /** `backgroundAssetId`: an asset of the table sets the background, `null` takes it away,
-   *  absent keeps it; `vision` and `freeMovement` absent keep the scene's mode. */
-  configureScene(
-    scope: BoardScope,
-    grid: SceneGridDto,
-    backgroundAssetId?: string | null,
-    vision?: SceneVisionDto,
-    freeMovement?: boolean,
-  ): Promise<BoardCommandResult>;
   createToken(scope: BoardScope, token: NewToken): Promise<BoardCommandResult>;
   updateToken(scope: BoardScope, tokenId: string, edit: TokenEdit): Promise<BoardCommandResult>;
   /** `path`: the bends around walls (absent or empty: a straight move). */
@@ -184,6 +177,11 @@ export class RealtimeTableBoardCommands
   readonly updateRoundCycle = this.cycles.updateRoundCycle.bind(this.cycles);
   readonly deleteRoundCycle = this.cycles.deleteRoundCycle.bind(this.cycles);
   readonly chooseNextPhase = this.cycles.chooseNextPhase.bind(this.cycles);
+  private readonly scenes = new RealtimeSceneCommands(this.sender);
+  readonly configureScene = this.scenes.configureScene.bind(this.scenes);
+  private readonly fog = new RealtimeFogCommands(this.sender);
+  readonly explore = this.fog.explore.bind(this.fog);
+  readonly resetExplored = this.fog.resetExplored.bind(this.fog);
 
   constructor(transport: RealtimeTransport, newActionId: () => string) {
     super(new BoardCommandSender(transport, newActionId));
@@ -348,20 +346,6 @@ export class RealtimeTableBoardCommands
     expect?: readonly EffectAreaShaped[],
   ): Promise<BoardCommandResult> {
     return this.effectAreas.deleteEffectAreas(scope, effectAreaIds, expect);
-  }
-
-  configureScene(
-    scope: BoardScope,
-    grid: SceneGridDto,
-    backgroundAssetId?: string | null,
-    vision?: SceneVisionDto,
-    freeMovement?: boolean,
-  ): Promise<BoardCommandResult> {
-    const background = backgroundAssetId === undefined ? {} : { backgroundAssetId };
-    const mode = vision === undefined ? {} : { vision };
-    const movement = freeMovement === undefined ? {} : { freeMovement };
-    const fields = { ...grid, ...background, ...mode, ...movement };
-    return this.send(BOARD_EVENTS.configureScene, scope, fields);
   }
 
   createToken(scope: BoardScope, token: NewToken): Promise<BoardCommandResult> {

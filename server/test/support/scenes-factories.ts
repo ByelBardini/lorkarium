@@ -21,6 +21,7 @@ export function scenePo(overrides: Partial<ScenePo> = {}): ScenePo {
     backgroundAssetId: null,
     visionMode: 'off',
     freeMovement: false,
+    rememberExplored: true,
     visibility: 'private',
     folderId: null,
     version: 0,

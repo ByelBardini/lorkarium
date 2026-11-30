@@ -1,8 +1,9 @@
 import type { DoorStateDto, WallKindDto } from '@lorkarium/contracts';
-import { Container, Graphics } from 'pixi.js';
+import { Container, Graphics, Sprite, Texture } from 'pixi.js';
 import {
   DOOR_ICON_SCREEN_PX,
   dashesOf,
+  showsPlayerLines,
   type DoorIconView,
   type WallStroke,
   type WallView,
@@ -28,21 +29,27 @@ const DASH_SCREEN_PX: Readonly<Record<WallKindDto, readonly [number, number] | n
   door: null,
 };
 
-/** The walls on the canvas: the master's lines (above the tokens and the fog, at 3 px of screen
- *  whatever the zoom; faint without the walls tool) and the door icons (16 px of screen). Redrawn
- *  on each draw and camera change; the strokes an erase would take glow ember. Proven by the e2e. */
+/** The walls on the canvas: the lines (above the tokens and the fog, at 3 px of screen whatever
+ *  the zoom; the master's faint without the walls tool, a player's opaque and masked by the area
+ *  they know) and the door icons (16 px of screen). Redrawn on each draw and camera change; the
+ *  strokes an erase would take glow ember. Proven by `pixi-wall-layer.spec.ts` and the e2e. */
 export class PixiWallLayer {
   readonly lines = new Graphics();
+  /** The area the player sees or explored (white where known), in world px: add it beside the
+   *  lines, under the same transform. Only a mask, never drawn. */
+  readonly knownMask = new Sprite(Texture.EMPTY);
   readonly doors = new Container();
   private readonly doorShapes = new Graphics();
   private drawn: Readonly<{
     walls: readonly WallView[];
     doors: readonly DoorIconView[];
     zoom: number;
+    known: Texture;
   }> = {
     walls: [],
     doors: [],
     zoom: 1,
+    known: Texture.EMPTY,
   };
   private erased: readonly WallStroke[] = [];
 
@@ -50,8 +57,16 @@ export class PixiWallLayer {
     this.doors.addChild(this.doorShapes);
   }
 
-  draw(walls: readonly WallView[], doors: readonly DoorIconView[], zoom: number): void {
-    this.drawn = { walls, doors, zoom };
+  /** `known`: the texture of the area the player knows (`PixiFogLayer.knownArea`), the mask of
+   *  `player` lines. */
+  draw(
+    walls: readonly WallView[],
+    doors: readonly DoorIconView[],
+    zoom: number,
+    known: Texture = Texture.EMPTY,
+  ): void {
+    this.drawn = { walls, doors, zoom, known };
+    this.maskPlayerLines(walls, known);
     this.lines.clear();
     for (const wall of walls) this.drawWall(wall, zoom);
     this.drawErased(zoom);
@@ -67,8 +82,14 @@ export class PixiWallLayer {
   }
 
   private redraw(): void {
-    const { walls, doors, zoom } = this.drawn;
-    this.draw(walls, doors, zoom);
+    const { walls, doors, zoom, known } = this.drawn;
+    this.draw(walls, doors, zoom, known);
+  }
+
+  private maskPlayerLines(walls: readonly WallView[], known: Texture): void {
+    const masked = showsPlayerLines(walls);
+    if (masked) this.knownMask.texture = known;
+    this.lines.mask = masked ? this.knownMask : null;
   }
 
   private drawErased(zoom: number): void {
@@ -78,7 +99,7 @@ export class PixiWallLayer {
   }
 
   private drawWall(wall: WallView, zoom: number): void {
-    const alpha = wall.emphasis === 'full' ? 1 : FAINT_ALPHA;
+    const alpha = wall.emphasis === 'faint' ? FAINT_ALPHA : 1;
     if (wall.selected) {
       for (const stroke of wall.segments) strokeOf(this.lines, stroke);
       this.lines.stroke({ width: HALO_SCREEN_PX / zoom, color: GOLD, alpha: 0.4, cap: 'round' });

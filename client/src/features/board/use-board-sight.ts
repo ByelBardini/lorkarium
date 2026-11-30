@@ -1,4 +1,5 @@
 import type { BoardStateDto } from '@lorkarium/contracts';
+import type { ExploredMap } from '@lorkarium/game-core';
 import { useCallback, useMemo, useRef, useSyncExternalStore } from 'react';
 import type { StoreApi } from 'zustand/vanilla';
 import {
@@ -10,6 +11,7 @@ import {
 import type { TokenLanding } from '@/lib/light-sources';
 import { shownVeiledLightsOf, type PatrolClock } from '@/lib/patrol-poses';
 import { shownCellsOf } from '@/lib/shown-cells';
+import { shownExploredOf } from '@/lib/shown-explored';
 import { sightGeometryOf, type SightGeometry, type SightOutlines } from '@/lib/sight-geometry';
 import {
   useBoardInteraction,
@@ -281,4 +283,34 @@ function sameLevels(a: BoardSight['levels'], b: BoardSight['levels']): boolean {
   if (a.size !== b.size) return false;
   for (const [id, level] of a) if (b.get(id) !== level) return false;
   return true;
+}
+
+/** The memory this viewer shows dimmed under the fog (`shownExploredOf`) for the sight it looks
+ *  through; `null` before the first snapshot.
+ *
+ *  Example: `shownExploredNowOf(board.getState(), sightNowOf(board.getState(), …))` */
+export function shownExploredNowOf(
+  table: Pick<BoardStoreState, 'board' | 'explored'>,
+  sight: BoardSight,
+): ExploredMap | null {
+  const { board, explored } = table;
+  if (!board) return null;
+  const { viewer, scene, tokens } = board;
+  return shownExploredOf({ explored, viewer, scene, sight, tokens });
+}
+
+/** The memory the canvas shows under the fog, for the sight of `useBoardSight`: the same
+ *  instance while the memory, the board and the sight stay.
+ *
+ *  Example: `buildBoardView({ …, sight, explored: useShownExplored(board, sight) })` */
+export function useShownExplored(
+  board: StoreApi<BoardStore>,
+  sight: BoardSight,
+): ExploredMap | null {
+  const state = useBoard(board, (current) => current.board);
+  const explored = useBoard(board, (current) => current.explored);
+  return useMemo(
+    () => shownExploredNowOf({ board: state, explored }, sight),
+    [state, explored, sight],
+  );
 }

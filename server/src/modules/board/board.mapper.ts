@@ -5,6 +5,7 @@ import type {
   ConditionDefinitionDto,
   DrawingDto,
   EffectAreaDto,
+  ExploredOfUserDto,
   TokenDto,
   WallDto,
   LightDto,
@@ -29,6 +30,8 @@ export type BoardSnapshotParts = Readonly<{
   veiledLights: readonly VeiledLightDto[];
   combat: CombatDto | null;
   conditionDefinitions: readonly ConditionDefinitionDto[];
+  /** Every player's memory of the grid: no secret, so the same for every viewer. */
+  explored: readonly ExploredOfUserDto[];
   at: Date;
 }>;
 
@@ -50,5 +53,6 @@ export function toBoardStateDto(parts: BoardSnapshotParts): BoardStateDto {
     veiledLights: [...parts.veiledLights],
     combat: parts.combat,
     conditionDefinitions: [...parts.conditionDefinitions],
+    explored: [...parts.explored],
   };
 }

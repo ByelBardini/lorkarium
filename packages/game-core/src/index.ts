@@ -191,6 +191,19 @@ export {
   type SightRange,
   type SightTarget,
 } from './token-sight';
+export {
+  EXPLORED_CELLS_MAX,
+  EXPLORED_SUBDIVISION,
+  exploredMapOf,
+  isExplored,
+  mapWithRuns,
+  newRunsOf,
+  resizedMap,
+  runsOfMap,
+  unionOfMaps,
+  type ExploredMap,
+  type ExploredRun,
+} from './explored-map.vo';
 export { MAGIC_SIGHT_RANGE_MAX, magicSightLevel, magicSightRange } from './magic-sight';
 export { CONE_ANGLE_MAX, coneAngle, coneOf, type Cone, type ConeAngle } from './cone.vo';
 export {

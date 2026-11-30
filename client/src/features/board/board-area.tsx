@@ -1,5 +1,5 @@
 import type { TokenDto, WallDto } from '@lorkarium/contracts';
-import { useState } from 'react';
+import { useCallback, useState } from 'react';
 import type { Cell } from '@lorkarium/game-core';
 import type { StoreApi } from 'zustand/vanilla';
 import type { SpawnAimStore } from '@/stores/spawn-aim-flow';
@@ -33,7 +33,7 @@ import { useTablePresence, type TablePresenceStore } from '@/stores/table-presen
 import { DrawingsSummary } from '@/features/drawings/drawings-summary';
 import { routeEffectAreaIntent } from '@/features/effect-areas/effect-area-intents';
 import { EffectAreasSummary } from '@/features/effect-areas/effect-areas-summary';
-import { BoardCanvas } from './board-canvas';
+import { BoardCanvas, type BoardCanvasProps } from './board-canvas';
 import type { TokenMenuRequest } from './token-context-menu';
 import type { TokenHoverRequest } from './use-token-hover';
 import type { DoorMenuRequest } from '@/features/walls/door-menu';
@@ -92,6 +92,8 @@ export type BoardAreaProps = Readonly<{
   onSavedTokenDrop?: (savedTokenId: string, world: Point) => void;
   /** The grid tab shown: the canvas stays, only its scene and camera change with it. */
   tabKey?: string;
+  /** Where a player's fog records what their tokens saw (absent: nothing is recorded). */
+  fogCommands?: BoardCanvasProps['fogCommands'];
 }>;
 
 /** What fills the room behind the floating UI: the canvas once the board is ready, or why not.
@@ -113,6 +115,7 @@ function OpenBoard({ presence, board, ...canvas }: OpenBoardProps): React.JSX.El
   const alert = boardAlertOf(sessionFailure, status, board);
   const ready = !alert && status === 'ready';
   const opened = useOpenedOnce(ready);
+  const connected = useCallback(() => presence.getState().status === 'live', [presence]);
   return (
     <>
       {alert}
@@ -123,7 +126,7 @@ function OpenBoard({ presence, board, ...canvas }: OpenBoardProps): React.JSX.El
           inert={!ready}
           aria-hidden={ready ? undefined : true}
         >
-          <InteractiveCanvas board={board} {...canvas} />
+          <InteractiveCanvas board={board} connected={connected} {...canvas} />
         </div>
       )}
     </>
@@ -172,7 +175,9 @@ function InteractiveCanvas({
   onSpawn,
   onSavedTokenDrop,
   tabKey,
-}: Omit<OpenBoardProps, 'presence'>): React.JSX.Element {
+  fogCommands,
+  connected,
+}: Omit<OpenBoardProps, 'presence'> & Pick<BoardCanvasProps, 'connected'>): React.JSX.Element {
   const onKeyDown = useBoardKeyboard({
     board,
     interaction,
@@ -194,6 +199,8 @@ function InteractiveCanvas({
         spawnAim={spawnAim}
         onSavedTokenDrop={onSavedTokenDrop}
         tabKey={tabKey}
+        fogCommands={fogCommands}
+        connected={connected}
         onIntent={(intent) => {
           if (intent.kind === 'patrolPointPicked') {
             return patrolEditor?.getState().addPoint(intent.cell);

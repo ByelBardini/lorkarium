@@ -169,6 +169,7 @@ describe('ScenesDao on Postgres', () => {
       backgroundAssetId: null,
       visionMode: 'dark' as const,
       freeMovement: true,
+      rememberExplored: false,
     };
     const saved = await scenesDao.update(sceneId, grid);
     expect(saved).toMatchObject({ ...grid, cellDistance: '3.00' });

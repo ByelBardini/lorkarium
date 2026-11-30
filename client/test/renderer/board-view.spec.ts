@@ -1,4 +1,4 @@
-import { cell } from '@lorkarium/game-core';
+import { cell, exploredMapOf, mapWithRuns, type ExploredMap } from '@lorkarium/game-core';
 import { describe, expect, it } from 'vitest';
 import { conditionIconUrlOf } from '@/lib/condition-icons';
 import { DEFAULT_DRAWING_STYLE } from '@/lib/drawing-style';
@@ -726,5 +726,39 @@ describe('buildBoardView, veiled lights', () => {
 
     expect(view.fog?.lit.bright).toEqual([]);
     expect(view.lightTint).toBeNull();
+  });
+});
+
+describe('buildBoardView, the explored memory', () => {
+  // Bia in the dark with Lyra; she already saw the first cell of the grid.
+  const BIA_SAW = mapWithRuns(exploredMapOf(VHARN_SCENE.widthCells, VHARN_SCENE.heightCells), [
+    [0, 0, 4],
+  ]);
+
+  function biaSeeing(explored: ExploredMap | null) {
+    const tokens = [lyra()];
+    const board = vharnBoard({
+      viewer: { userId: BIA_AT_TABLE.userId, role: 'player' },
+      scene: { ...VHARN_SCENE, vision: 'dark' },
+      tokens,
+    });
+    return buildBoardView({
+      ...NO_TOKENS,
+      tokens,
+      viewer: { userId: BIA_AT_TABLE.userId, isMaster: false },
+      scene: board.scene,
+      localGridVisible: true,
+      ruler: null,
+      sight: boardSightOf(board, { previewEyeIds: null }),
+      explored,
+    });
+  }
+
+  it("Bia's fog carries the map she saw", () => {
+    expect(biaSeeing(BIA_SAW).fog?.explored).toBe(BIA_SAW);
+  });
+
+  it('without a memory shown the fog carries none', () => {
+    expect(biaSeeing(null).fog?.explored).toBeNull();
   });
 });

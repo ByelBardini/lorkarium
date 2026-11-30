@@ -27,6 +27,7 @@ const SCENE = {
   background: null,
   vision: 'off',
   freeMovement: false,
+  rememberExplored: true,
   planLocked: false,
 };
 const STATE = {
@@ -43,6 +44,7 @@ const STATE = {
   veiledLights: [],
   combat: null,
   conditionDefinitions: [],
+  explored: [],
 };
 
 describe('boardStateDto', () => {
@@ -58,6 +60,16 @@ describe('boardStateDto', () => {
   it('a snapshot without lights is refused on lights', () => {
     const result = boardStateDto.safeParse({ ...STATE, lights: undefined });
     expect(result.error?.issues.map((issue) => issue.path.join('.'))).toEqual(['lights']);
+  });
+
+  it('a snapshot without explored is refused on explored', () => {
+    const result = boardStateDto.safeParse({ ...STATE, explored: undefined });
+    expect(result.error?.issues.map((issue) => issue.path.join('.'))).toEqual(['explored']);
+  });
+
+  it('a snapshot carries the memory of each player of the grid', () => {
+    const explored = [{ userId: USER_ID, runs: [[0, 0, 4]] }];
+    expect(boardStateDto.parse({ ...STATE, explored }).explored).toEqual(explored);
   });
 
   it('a snapshot without effectAreas is refused on effectAreas', () => {

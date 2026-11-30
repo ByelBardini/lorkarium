@@ -8,6 +8,7 @@ import { CombatDaoFake, soloEntries } from '../../support/combat-fakes';
 import { ConditionsDaoFake } from '../../support/conditions-fakes';
 import { DrawingsDaoFake } from '../../support/drawings-fakes';
 import { EffectAreasDaoFake } from '../../support/effect-areas-fakes';
+import { ExploredOfSceneFake } from '../../support/explorations-fakes';
 import { LightsDaoFake } from '../../support/lights-fakes';
 import { ScenesDaoFake } from '../../support/scenes-fakes';
 import { VHARN_SCENE_ID, scenePo } from '../../support/scenes-factories';
@@ -55,6 +56,7 @@ describe('BoardService.snapshotFor with hidden tokens', () => {
     service = new BoardService({
       members,
       snapshot: (work) => work(daos),
+      explorations: new ExploredOfSceneFake(),
       clock: new ClockFake(NOW),
     });
   });
@@ -133,6 +135,7 @@ describe('BoardService.snapshotFor with magic sight', () => {
     service = new BoardService({
       members,
       snapshot: (work) => work(daos),
+      explorations: new ExploredOfSceneFake(),
       clock: new ClockFake(NOW),
     });
   });
@@ -181,7 +184,9 @@ describe('BoardService.snapshotFor and the plan of the owner', () => {
       walls: new WallsDaoFake(journal),
       lights: new LightsDaoFake(journal),
     };
-    return new BoardService({ members, snapshot: (work) => work(daos), clock: new ClockFake(NOW) });
+    const explorations = new ExploredOfSceneFake();
+    const clock = new ClockFake(NOW);
+    return new BoardService({ members, snapshot: (work) => work(daos), explorations, clock });
   }
 
   it.each([
@@ -197,5 +202,44 @@ describe('BoardService.snapshotFor and the plan of the owner', () => {
     const state = await serviceOn('amigo_do_dono').snapshotFor(ANA_ID, VHARN_ID, 'grid-4');
 
     expect(state.scene.planLocked).toBe(false);
+  });
+});
+
+describe('BoardService.snapshotFor and the explored memory', () => {
+  const BIA_MEMORY = [{ userId: BIA_ID, runs: [[0, 0, 4]] as Array<[number, number, number]> }];
+
+  it("carries every player's memory of the grid opened, read with its table and size", async () => {
+    const members = new CampaignMembersDaoFake(new CampaignsDaoFake(), {}, [
+      campaignMemberPo({ campaignId: VHARN_ID, userId: CAIO_ID, role: 'player' }),
+    ]);
+    const scenes = new ScenesDaoFake([scenePo({ widthCells: 20, heightCells: 12 })]);
+    scenes.activeOf.set(VHARN_ID, VHARN_SCENE_ID);
+    const journal: string[] = [];
+    const daos: BoardReadDaos = {
+      scenes,
+      tokens: new TokensDaoFake(journal, []),
+      conditions: new ConditionsDaoFake(),
+      combat: new CombatDaoFake(journal),
+      drawings: new DrawingsDaoFake(journal),
+      effectAreas: new EffectAreasDaoFake(journal),
+      walls: new WallsDaoFake(journal),
+      lights: new LightsDaoFake(journal),
+    };
+    const explorations = new ExploredOfSceneFake({
+      [VHARN_SCENE_ID]: BIA_MEMORY,
+      'grid-2': [{ userId: CAIO_ID, runs: [[1, 1, 1]] }],
+    });
+    const clock = new ClockFake(NOW);
+    const service = new BoardService({ members, snapshot: (w) => w(daos), explorations, clock });
+
+    const state = await service.snapshotFor(CAIO_ID, VHARN_ID);
+
+    expect(state.explored).toEqual(BIA_MEMORY);
+    expect(explorations.asked).toEqual([
+      {
+        campaignId: VHARN_ID,
+        grid: expect.objectContaining({ id: VHARN_SCENE_ID, widthCells: 20, heightCells: 12 }),
+      },
+    ]);
   });
 });

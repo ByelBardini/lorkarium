@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { BOARD_EVENT_SPECS, parseBoardEvent, parseVeiledLights } from '@/services/board-events';
+import {
+  BOARD_EVENT_SPECS,
+  parseBoardEvent,
+  parseFogExplorationReset,
+  parseFogExplored,
+  parseVeiledLights,
+} from '@/services/board-events';
+import { BIA_ID, fogExplorationReset, fogExplored } from '../support/exploration-fixtures';
 import { QUELM, VHARN } from '../support/campaigns-api-fake';
 import { path, SQUARE_ID, square } from '../support/drawing-fixtures';
 import { shapeOfEffectArea } from '@/lib/effect-area-shape';
@@ -417,5 +424,44 @@ describe('parseVeiledLights', () => {
   it('the lights of another table are not this one', () => {
     const payload = veiledLightsChanged([veiledTorch()], { campaignId: QUELM.id });
     expect(parseVeiledLights(payload, VHARN.id)).toBeNull();
+  });
+});
+
+describe('parseFogExplored', () => {
+  it('a valid fog:explored of the table gives the player and the runs', () => {
+    const payload = fogExplored([[0, 0, 4]]);
+    expect(parseFogExplored(payload, VHARN.id)).toEqual(payload);
+  });
+
+  it.each([
+    ['a run of length 0', { ...fogExplored(), runs: [[0, 0, 0]] }],
+    ['no run at all', { ...fogExplored(), runs: [] }],
+    ['no player', { ...fogExplored(), userId: undefined }],
+    ['a version, which this event never carries', { ...fogExplored(), version: 5 }],
+  ])('%s is dropped (null): unversioned, it confirmed nothing', (_case, payload) => {
+    expect(parseFogExplored(payload, VHARN.id)).toBeNull();
+  });
+
+  it('the runs of another table are not this one', () => {
+    const payload = fogExplored(undefined, { campaignId: QUELM.id });
+    expect(parseFogExplored(payload, VHARN.id)).toBeNull();
+  });
+});
+
+describe('parseFogExplorationReset', () => {
+  it.each([BIA_ID, null])('a valid fog:explorationReset for %s is kept', (userId) => {
+    const payload = fogExplorationReset(userId);
+    expect(parseFogExplorationReset(payload, VHARN.id)).toEqual(payload);
+  });
+
+  it('a reset with no userId field is dropped: absent is not everyone', () => {
+    const payload: Partial<ReturnType<typeof fogExplorationReset>> = fogExplorationReset(null);
+    delete payload.userId;
+    expect(parseFogExplorationReset(payload, VHARN.id)).toBeNull();
+  });
+
+  it('the reset of another table is not this one', () => {
+    const payload = fogExplorationReset(null, { campaignId: QUELM.id });
+    expect(parseFogExplorationReset(payload, VHARN.id)).toBeNull();
   });
 });

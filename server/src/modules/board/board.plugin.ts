@@ -7,6 +7,7 @@ import { CombatDao } from '../combat/combat.dao';
 import { ConditionsDao } from '../conditions/conditions.dao';
 import { DrawingsDao } from '../drawings/drawings.dao';
 import { EffectAreasDao } from '../effect-areas/effect-areas.dao';
+import type { ExplorationsService } from '../explorations/explorations.service';
 import { LightsDao } from '../lights/lights.dao';
 import { ScenesDao } from '../scenes/scenes.dao';
 import type { ScenesService } from '../scenes/scenes.service';
@@ -32,6 +33,8 @@ export type BoardModuleOptions = Readonly<{
   tokenPatrol: BoardGatewayDeps['tokenPatrol'];
   characters: BoardGatewayDeps['characters'];
   pings: BoardGatewayDeps['pings'];
+  /** The `fog:*` commands and the memory the snapshot carries. */
+  explorations: Pick<ExplorationsService, 'explore' | 'reset' | 'exploredOfScene'>;
   conditions: BoardGatewayDeps['conditions'];
   conditionCatalog: BoardGatewayDeps['conditionCatalog'];
   roundCycles: BoardGatewayDeps['roundCycles'];
@@ -59,6 +62,7 @@ export function createBoardModule(options: BoardModuleOptions): BoardModule {
   const { realtime, rate, queue, log } = options;
   const { members, sceneWatch, sceneActivation, tokenLink, pings, conditionCatalog } = options;
   const { tokenVisibility, tokenForm, tokenPatrol, sheetBars, characters, roundCycles } = options;
+  const { explorations } = options;
   const snapshot: BoardSnapshotRunner = (work) =>
     runInSnapshot(db, (tx) =>
       work({
@@ -72,7 +76,7 @@ export function createBoardModule(options: BoardModuleOptions): BoardModule {
         lights: new LightsDao(tx),
       }),
     );
-  const board = new BoardService({ members, snapshot, clock });
+  const board = new BoardService({ members, snapshot, explorations, clock });
   const gateway = createBoardGateway({
     board,
     scenes,
@@ -87,6 +91,7 @@ export function createBoardModule(options: BoardModuleOptions): BoardModule {
     tokenPatrol,
     characters,
     pings,
+    explorations,
     conditions,
     conditionCatalog,
     roundCycles,

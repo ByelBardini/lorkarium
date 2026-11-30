@@ -356,6 +356,7 @@ export function PlayRoomPage(props: PlayRoomPageProps): React.JSX.Element {
               spawnAim={spawn.aim}
               onSpawn={spawn.spawnAt}
               onSavedTokenDrop={spawn.dropAt}
+              fogCommands={props.boardCommands}
             />
             {tool === 'draw' && !focus && (
               <DrawStylePanel

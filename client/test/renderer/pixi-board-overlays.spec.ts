@@ -1,7 +1,8 @@
+import { Texture } from 'pixi.js';
 import { describe, expect, it, vi } from 'vitest';
 import { DEFAULT_DRAWING_STYLE } from '@/lib/drawing-style';
 import { buildBoardView } from '@/renderer/board-view';
-import { PixiBoardOverlays } from '@/renderer/pixi-board-overlays';
+import { PixiBoardOverlays, type KnownAreaSource } from '@/renderer/pixi-board-overlays';
 import type { DoorIconView, WallView } from '@/renderer/wall-view';
 import type { LightView } from '@/renderer/light-view';
 import { LYRA_ID, VHARN_SCENE, lyra } from '../support/table-session-fixtures';
@@ -103,9 +104,60 @@ describe('PixiBoardOverlays, cut to the band', () => {
 
     overlays.draw(view, 1, BAND);
 
-    expect(drawWalls).toHaveBeenCalledWith([NEAR_WALL], [], 1);
+    expect(drawWalls).toHaveBeenCalledWith([NEAR_WALL], [], 1, Texture.EMPTY);
     expect(drawLights).toHaveBeenCalledWith([NEAR_LIGHT], 1);
     expect(view.walls).toEqual([NEAR_WALL, FAR_WALL]);
     expect(view.doors).toEqual([FAR_DOOR]);
+  });
+});
+
+/** The fog's known area without a GPU: counts how often it is asked for. */
+class KnownAreaFake implements KnownAreaSource {
+  asked = 0;
+  readonly texture = Texture.WHITE;
+
+  knownArea(): Texture {
+    this.asked += 1;
+    return this.texture;
+  }
+}
+
+describe('PixiBoardOverlays, the mask of the player wall lines', () => {
+  const wallAs = (emphasis: WallView['emphasis']): WallView => ({
+    id: 'north',
+    kind: 'wall',
+    doorState: null,
+    segments: [{ from: { x: 100, y: 100 }, to: { x: 300, y: 100 } }],
+    emphasis,
+    selected: false,
+  });
+  const viewWith = (wall: WallView) => ({ ...masterViewOf([]), walls: [wall] });
+
+  it("a player's lines are drawn with the fog's known area as their mask", () => {
+    const known = new KnownAreaFake();
+    const overlays = new PixiBoardOverlays(() => undefined, undefined, known);
+    const drawWalls = vi.spyOn(overlays.walls, 'draw');
+
+    overlays.draw(viewWith(wallAs('player')), 1, BAND);
+
+    expect(known.asked).toBe(1);
+    expect(drawWalls).toHaveBeenCalledWith([wallAs('player')], [], 1, known.texture);
+  });
+
+  it("the master's lines never ask the fog for it (no bake)", () => {
+    const known = new KnownAreaFake();
+    const overlays = new PixiBoardOverlays(() => undefined, undefined, known);
+
+    overlays.draw(viewWith(wallAs('faint')), 1, BAND);
+
+    expect(known.asked).toBe(0);
+  });
+
+  it('the mask sits right under the wall lines, in the same world', () => {
+    const overlays = new PixiBoardOverlays(() => undefined);
+
+    const layers = overlays.containers([]);
+
+    expect(layers.indexOf(overlays.walls.knownMask)).toBe(layers.indexOf(overlays.walls.lines) - 1);
   });
 });

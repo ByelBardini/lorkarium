@@ -4,6 +4,7 @@ export { userPlan, userRole, users } from '../modules/auth/users.po';
 export { campaignRole, campaignMembers } from '../modules/campaigns/campaign-members.po';
 export { campaignStatus, campaignVisibility, campaigns } from '../modules/campaigns/campaigns.po';
 export { sceneVision, sceneVisibility, scenes } from '../modules/scenes/scenes.po';
+export { sceneExplorations } from '../modules/explorations/explorations.po';
 export { sceneFolders } from '../modules/library/scene-folders.po';
 export {
   auraEffect,

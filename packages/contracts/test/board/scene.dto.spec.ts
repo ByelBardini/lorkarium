@@ -104,6 +104,7 @@ describe('freeMovement', () => {
     ...GRID,
     background: null,
     vision: 'off',
+    rememberExplored: true,
     planLocked: false,
   };
 
@@ -154,6 +155,7 @@ describe('planLocked', () => {
     background: null,
     vision: 'off',
     freeMovement: false,
+    rememberExplored: true,
   };
 
   it('a scene without planLocked is refused on planLocked (the room always knows)', () => {
@@ -164,5 +166,41 @@ describe('planLocked', () => {
 
   it('a grid past the plan arrives with planLocked true', () => {
     expect(sceneDto.parse({ ...SCENE, planLocked: true }).planLocked).toBe(true);
+  });
+});
+
+describe('rememberExplored', () => {
+  const SCENE = {
+    id: ACTION_ID,
+    name: 'Labirinto',
+    ...GRID,
+    background: null,
+    vision: 'dark',
+    freeMovement: false,
+    planLocked: false,
+  };
+
+  it.each([true, false])('the scene carries rememberExplored %s as sent', (rememberExplored) => {
+    expect(sceneDto.parse({ ...SCENE, rememberExplored }).rememberExplored).toBe(rememberExplored);
+  });
+
+  it('a scene without rememberExplored is refused on rememberExplored', () => {
+    expect(sceneDto.safeParse(SCENE).error?.issues.map(({ path }) => path)).toEqual([
+      ['rememberExplored'],
+    ]);
+  });
+
+  it('a configure without rememberExplored leaves it undefined (the scene keeps it)', () => {
+    expect(configureSceneCommandDto.parse(COMMAND).rememberExplored).toBeUndefined();
+  });
+
+  it('a configure turning rememberExplored off keeps false', () => {
+    expect(configureSceneCommandDto.parse({ ...COMMAND, rememberExplored: false })).toMatchObject({
+      rememberExplored: false,
+    });
+  });
+
+  it('a configure with a text rememberExplored is refused on rememberExplored', () => {
+    expect(issuePathsOf({ ...COMMAND, rememberExplored: 'yes' })).toEqual(['rememberExplored']);
   });
 });

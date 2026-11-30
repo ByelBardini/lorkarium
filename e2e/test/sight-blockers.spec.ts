@@ -13,6 +13,7 @@ import {
   showRoomTab,
 } from './support/tables';
 import { cardOf, chooseController, openCard, statusOf } from './support/token-cards';
+import { setVisionDark } from './support/scene-vision';
 
 // The scene, on the row of the eye: Lyra (10, 6), the statue (11, 6), the door x = 13.5, the ogre
 // (14, 6). The statue's image is opaque only in its middle third, so its shadow opens a third of a
@@ -58,17 +59,6 @@ async function expectOgreBehindTheStatue(bia: Page): Promise<void> {
   await expect(sceneRowOf(bia, 'Ogro')).toHaveCount(0);
   await expect(sceneRowOf(bia, 'Goblin')).toHaveCount(1);
   await expect.poll(() => luminanceOfCell(bia, OGRE_CELL)).toBeLessThan(DARK);
-}
-
-async function setVisionDark(admin: Page): Promise<void> {
-  await admin.getByRole('button', { name: 'Configurar cena' }).click();
-  const dialog = admin.getByRole('dialog', { name: 'Configurar cena' });
-  await dialog
-    .getByRole('radiogroup', { name: 'Visão dos tokens' })
-    .getByRole('radio', { name: 'Escuro' })
-    .click();
-  await dialog.getByRole('button', { name: 'Salvar' }).click();
-  await expect(dialog).toBeHidden();
 }
 
 // Lyra for Bia at the center (10, 6), seeing fully for 6 cells: the whole stage is in her range.
@@ -151,7 +141,7 @@ async function openTheStage(admin: Page, bia: Page, table: string): Promise<void
   await signIn(bia, BIA);
   await joinByCodeAndEnter(bia, code, admin);
   await enterFromTheList(admin, table);
-  await setVisionDark(admin);
+  await setVisionDark(admin, { remember: false });
   await createSeeingLyra(admin);
   await createTokenWalking(admin, 'Ogro', Array<string>(4).fill('ArrowRight'));
   await createTokenWalking(admin, 'Goblin', [...Array<string>(4).fill('ArrowRight'), 'ArrowUp']);
@@ -272,7 +262,7 @@ test('sight blocker with no image: the disc it is drawn as casts the shadow, not
   await signIn(bia, BIA);
   await joinByCodeAndEnter(bia, code, admin);
   await enterFromTheList(admin, table);
-  await setVisionDark(admin);
+  await setVisionDark(admin, { remember: false });
   await createSeeingLyra(admin);
   await createTokenWalking(admin, 'Pilar', ['ArrowRight']);
   await turnOnTheBlock(admin, 'Pilar');
@@ -295,7 +285,7 @@ test('sight blocker with no image in the penumbra: its silhouette is the disc, l
   await signIn(bia, BIA);
   await joinByCodeAndEnter(bia, code, admin);
   await enterFromTheList(admin, table);
-  await setVisionDark(admin);
+  await setVisionDark(admin, { remember: false });
   await createSeeingLyra(admin, { bright: '0', dim: '12' });
   await createTokenWalking(admin, 'Pilar', ['ArrowRight']);
   await turnOnTheBlock(admin, 'Pilar');

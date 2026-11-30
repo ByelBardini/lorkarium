@@ -11,6 +11,7 @@ import {
   pathCells,
   pathDistance,
   type Cell,
+  type ExploredMap,
   type SceneSize,
   type TokenBox,
 } from '@lorkarium/game-core';
@@ -185,6 +186,8 @@ export type BoardViewInput = Omit<DrawingViewInput, 'picking' | 'readOnly'> &
     veiledLights?: readonly VeiledLightDto[];
     /** The outlines known of the images of the blockers (absent: none yet, the rectangle). */
     sightOutlines?: SightOutlines;
+    /** What this viewer already saw (`shownExploredOf`), dimmed under the fog (absent: none). */
+    explored?: ExploredMap | null;
     /** The master's map lights picked with the lights tool. */
     selectedLightIds?: readonly string[];
     /** Where this viewer drags lights, until the server answers, by id. */
@@ -341,7 +344,7 @@ function fogOf(
   if (!input.sight) return null;
   const { sight, scene, tokens } = input;
   const walls = input.walls ?? [];
-  const { veiledLights } = input;
+  const { veiledLights, explored } = input;
   return fogViewOf({
     sight,
     scene,
@@ -351,6 +354,7 @@ function fogOf(
     veiledLights,
     landing,
     geometry,
+    explored,
   });
 }
 

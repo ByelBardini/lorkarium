@@ -13,6 +13,7 @@ const SHARED_FIELDS = [
   'side',
   'imageAssetId',
   'frame',
+  'framing',
   'defeated',
   'aura',
   'bars',
@@ -40,7 +41,7 @@ type ResolvedBoard = TableLinks & Readonly<{ board: BoardStateDto }>;
 const tokensMemo = new WeakMap<TokenDto[], ResolvedTokens>();
 const boardMemo = new WeakMap<BoardStateDto, ResolvedBoard>();
 
-/** The tokens of a grid with each linked one wearing its character's identity, look, aura,
+/** The tokens of a grid with each linked one wearing its character's identity, look (framing too), aura,
  *  bars, forms, conditions and control; position, size, layer, facing, flips, the form shown, sight
  *  and light stay the token's own (a form the character dropped is shown no more). A free token, or one whose character is not known (still loading), passes
  *  as it came. Nothing changed → the same array.
@@ -122,7 +123,7 @@ function sharesAll(token: TokenDto, character: CharacterDto): boolean {
 }
 
 function sharedOf(character: CharacterDto): Pick<TokenDto, SharedField> {
-  const { name, initials, side, imageAssetId, frame, defeated, aura } = character;
+  const { name, initials, side, imageAssetId, frame, framing, defeated, aura } = character;
   const { bars, forms, barPhases, conditions, controllerIds, canControl } = character;
   return {
     name,
@@ -130,6 +131,7 @@ function sharedOf(character: CharacterDto): Pick<TokenDto, SharedField> {
     side,
     imageAssetId,
     frame,
+    framing,
     defeated,
     aura,
     bars,

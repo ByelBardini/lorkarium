@@ -40,6 +40,7 @@ export type SceneConfigRequest = Readonly<{
   backgroundAssetId?: BackgroundChoice;
   vision?: VisionChoice;
   freeMovement?: boolean | undefined;
+  rememberExplored?: boolean | undefined;
   sceneId?: string | undefined;
 }>;
 
@@ -90,6 +91,7 @@ async function savedConfigOf(
     backgroundAssetId: background?.assetId ?? null,
     visionMode: request.vision ?? scene.visionMode,
     freeMovement: request.freeMovement ?? scene.freeMovement,
+    rememberExplored: request.rememberExplored ?? scene.rememberExplored,
   };
   const { hiddenByFolder } = scene;
   const saved = await daos.scenes.update(scene.id, config);

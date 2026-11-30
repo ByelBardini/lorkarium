@@ -51,6 +51,7 @@ export type BoardFailureCode =
   | 'cycle_not_active'
   | 'cycle_member_not_player'
   | 'cycle_holder_not_found'
+  | 'exploration_off'
   | 'invalid'
   | 'rate_limited'
   | 'unauthenticated'
@@ -130,6 +131,7 @@ const FAILURE_BY_CODE: Readonly<Record<string, BoardFailureCode>> = {
   ROUND_CYCLE_NOT_ACTIVE: 'cycle_not_active',
   ROUND_CYCLE_MEMBER_NOT_PLAYER: 'cycle_member_not_player',
   ROUND_CYCLE_HOLDER_NOT_FOUND: 'cycle_holder_not_found',
+  EXPLORATION_OFF: 'exploration_off',
   INVALID_BODY: 'invalid',
   INVALID_CONTROLLER: 'invalid',
   RATE_LIMITED: 'rate_limited',

@@ -21,6 +21,7 @@ import { ChatError } from '../chat/chat.error';
 import { InvalidDiceExpressionError } from '../dice/dice.error';
 import { DrawingError } from '../drawings/drawings.error';
 import { EffectAreaError } from '../effect-areas/effect-areas.error';
+import { ExplorationError } from '../explorations/explorations.error';
 import { LightError } from '../lights/lights.error';
 import { SceneError } from '../scenes/scenes.error';
 import { SessionEndedError, SessionError } from '../sessions/sessions.error';
@@ -113,6 +114,8 @@ const PUBLIC_MESSAGE: Readonly<Record<string, string>> = {
   ROUND_CYCLE_HOLDER_NOT_FOUND: 'That character or token is not at this table',
   ROUND_CYCLE_NOT_ACTIVE: 'This cycle is not in this combat',
   ROUND_CYCLE_PHASE_NOT_FOUND: 'That phase is not in the cycle',
+  EXPLORATION_OFF: 'This scene does not remember what was seen',
+  PLAYER_NOT_FOUND: 'That person is not a player of this table',
 };
 
 /** The answer of a command that only reports the version it produced.
@@ -202,7 +205,8 @@ type KnownError =
   | ChatError
   | SheetError
   | CharacterError
-  | RoundCycleError;
+  | RoundCycleError
+  | ExplorationError;
 
 function isKnown(error: unknown): error is KnownError {
   return (
@@ -221,6 +225,7 @@ function isKnown(error: unknown): error is KnownError {
     error instanceof ChatError ||
     error instanceof SheetError ||
     error instanceof CharacterError ||
-    error instanceof RoundCycleError
+    error instanceof RoundCycleError ||
+    error instanceof ExplorationError
   );
 }

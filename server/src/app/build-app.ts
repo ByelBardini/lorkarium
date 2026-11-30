@@ -73,6 +73,7 @@ import {
 import { SocketIoSceneAudience } from '../infrastructure/scene-audience/socket-io-scene-audience';
 import { SocketIoGridAudience } from '../infrastructure/grid-audience/socket-io-grid-audience';
 import { SocketIoPingPublisher } from '../infrastructure/ping-publisher/socket-io-ping-publisher';
+import { SocketIoExplorationPublisher } from '../infrastructure/exploration-publisher/socket-io-exploration-publisher';
 import { CommandRateLimitedError } from '../modules/board/board.error';
 import { createBoardModule } from '../modules/board/board.plugin';
 import { createDrawingsModule } from '../modules/drawings/drawings.plugin';
@@ -96,6 +97,7 @@ import { createTokensModule } from '../modules/tokens/tokens.plugin';
 import { createCharactersModule } from '../modules/characters/characters.plugin';
 import { SocketIoCharacterPublisher } from '../infrastructure/character-publisher/socket-io-character-publisher';
 import { createPingsModule } from '../modules/pings/pings.plugin';
+import { createExplorationsModule } from '../modules/explorations/explorations.plugin';
 import { createConditionsModule } from '../modules/conditions/conditions.plugin';
 import { createRoundCyclesModule } from '../modules/round-cycles/round-cycles.plugin';
 import { SocketIoRoundCyclePublisher } from '../infrastructure/round-cycle-publisher/socket-io-round-cycle-publisher';
@@ -471,6 +473,11 @@ function wireRealtime(
     publisher: new SocketIoPingPublisher(realtime.io),
     clock,
   }).service;
+  const explorations = createExplorationsModule({
+    db,
+    members,
+    publisher: new SocketIoExplorationPublisher(realtime.io),
+  }).service;
   const sheetBars = createSheetBarsService({
     db,
     members,
@@ -492,6 +499,7 @@ function wireRealtime(
     tokenPatrol,
     characters: characters.service,
     pings,
+    explorations,
     conditions,
     conditionCatalog,
     roundCycles: roundCycles.service,

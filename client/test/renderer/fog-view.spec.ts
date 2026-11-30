@@ -1,5 +1,12 @@
 import type { BoardStateDto, SceneVisionDto, WallDto } from '@lorkarium/contracts';
-import { coneOf, insidePolygon, withinField } from '@lorkarium/game-core';
+import {
+  coneOf,
+  exploredMapOf,
+  insidePolygon,
+  mapWithRuns,
+  withinField,
+  type ExploredMap,
+} from '@lorkarium/game-core';
 import { describe, expect, it } from 'vitest';
 import { boardSightOf } from '@/lib/board-sight';
 import { CELL_WORLD_SIZE } from '@/renderer/camera';
@@ -272,5 +279,42 @@ describe('fogViewOf works the geometry out only when what it reads changes', () 
     const out = { ...lit, lights: [corridorTorch({ lit: false })] };
     expect(fogWith(lit)?.lit.dim).toHaveLength(1);
     expect(fogWith(out)?.lit.dim).toEqual([]);
+  });
+});
+
+describe('fogViewOf with the explored memory shown', () => {
+  const board = boardOf('dark');
+  const sight = boardSightOf(board, { previewEyeIds: null });
+  const sawFirstCell = mapWithRuns(exploredMapOf(20, 12), [[0, 0, 4]]);
+  const sawTwoCells = mapWithRuns(exploredMapOf(20, 12), [[0, 0, 8]]);
+
+  function fogWith(explored: ExploredMap | null): FogView | null {
+    const { scene, walls, lights, tokens } = board;
+    return fogViewOf({ sight, scene, walls, lights, tokens, landing: new Map(), explored });
+  }
+
+  it('carries the map it shows, or none', () => {
+    expect(fogWith(sawFirstCell)?.explored).toBe(sawFirstCell);
+    expect(fogWith(null)?.explored).toBeNull();
+  });
+
+  it('the same eye with another explored map gives another key, the sight key staying', () => {
+    const first = fogWith(sawFirstCell);
+    const second = fogWith(sawTwoCells);
+
+    expect(second?.key).not.toBe(first?.key);
+    expect(second?.sightKey).toBe(first?.sightKey);
+  });
+
+  it('the same map gives back the very same FogView', () => {
+    const first = fogWith(sawFirstCell);
+
+    expect(fogWith(sawFirstCell)).toBe(first);
+  });
+
+  it('a new explored map keeps the geometry of the sight: the same areas', () => {
+    const first = fogWith(sawFirstCell);
+
+    expect(fogWith(sawTwoCells)?.dim).toBe(first?.dim);
   });
 });
