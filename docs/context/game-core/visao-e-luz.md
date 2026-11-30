@@ -72,6 +72,16 @@ O token que corta visão e luz como uma cortina. Quem decide quais tokens entram
 
 A pose é a da arte (`artBox`: o encaixe é feito no quadrado e depois estica com o token): esticar com a pegada → espelhar (`flipX`, `flipY`) → girar em volta do centro (horário na tela). Ponto que sai da cena fica preso na borda, sem `RangeError`.
 
+## Mapa explorado (`explored-map.vo.ts`)
+
+O que um viewer já viu num grid, no formato que o server guarda e o client desenha.
+
+- `EXPLORED_SUBDIVISION` (4): cada casa tem 4 × 4 subcasas; `EXPLORED_CELLS_MAX` (100) casas por lado, logo no máximo 400 × 400 bits = 20 KB.
+- `ExploredMap { width, height, bits }`: `width`/`height` em **subcasas**; `bits` é um `Uint8Array`, um bit por subcasa, linha a linha do canto (0, 0) (bit `y * width + x`, o bit baixo primeiro). Nunca mutado: toda operação devolve um mapa novo. `exploredMapOf(largura, altura)` (em casas) → vazio; fora de 1..100 ou fracionário → `RangeError` "Explored map width 0 is invalid: expected a whole number from 1 to 100 cells.".
+- `ExploredRun = [row, start, length]`: uma faixa de subcasas exploradas numa linha, a forma que atravessa a rede. `runsOfMap(mapa)` → todas, por linha e início, sem faixa vazia nem duas encostadas (a faixa não passa de uma linha para a outra).
+- `mapWithRuns(mapa, faixas)` → a união: idempotente e sem ordem. A parte da faixa fora do mapa é **cortada**, nunca recusada (o grid pode ter encolhido desde o envio); linha fora da altura é ignorada. Valor não inteiro ou `length` < 1 → `RangeError` citando a faixa ("Explored run [0, 0, 0] is invalid: …"). Sem nada novo, devolve **o mesmo mapa** (a mesma referência: quem memoriza por identidade não refaz).
+- `newRunsOf(antes, agora)` → só as faixas de `agora` que `antes` não tem (o que o client manda). `resizedMap(mapa, largura, altura)` → as subcasas a partir do canto (0, 0) ficam, o resto é cortado ou fica vazio. `isExplored(mapa, x, y)` em subcasas (fora → `false`). `unionOfMaps(mapas, largura, altura)` → a soma, cortada ao tamanho pedido (a prévia do mestre e o espectador).
+
 ## Armadilhas
 
 - **Token sem imagem bloqueia pelo disco, mesmo com a borda `square`** (o padrão): o `drawTokenBody` só desenha quadrado com a imagem carregada. Ler só o `frame` deu sombra e buraco de névoa quadrados em volta de um disco. A regra é "bloqueia o que se vê": confira a forma contra o `pixi-token-layer.ts`, não contra o `frame`.

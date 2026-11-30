@@ -118,7 +118,7 @@ Fluxo em [`board.md`](board.md). Detalhe dos DTOs do tabuleiro:
 
 | Assunto                                                                          | Arquivo                                          |
 | -------------------------------------------------------------------------------- | ------------------------------------------------ |
-| cena, token, direção e cone, aparência, grupo, combate, `BOARD_EVENTS`, snapshot | [`tabuleiro.md`](contracts/tabuleiro.md)         |
+| cena, token, direção e cone, aparência, grupo, combate, eventos, snapshot, névoa | [`tabuleiro.md`](contracts/tabuleiro.md)         |
 | desenho, área de efeito, parede, luz do mapa                                     | [`cena.md`](contracts/cena.md)                   |
 | condições (definição, ativa, cor, stacks, imagem, comandos)                      | [`condicoes.md`](contracts/condicoes.md)         |
 | aura (`tokenAuraDto`, os 8 efeitos, estilo)                                      | [`aura.md`](contracts/aura.md)                   |

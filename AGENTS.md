@@ -121,6 +121,7 @@ Uma linha por **hub**; o detalhe mora no arquivo, não nesta tabela. O hub de um
 | walls            | Paredes e portas: tipos, formas, passagem, porta vista, visão                           | [`docs/context/walls.md`](docs/context/walls.md)                       |
 | lights           | Luzes do mapa: ponto, alcance, cor, cone, aceso/apagado, só o mestre                    | [`docs/context/lights.md`](docs/context/lights.md)                     |
 | pings            | Ping no mapa: anel efêmero com o nome, alcance pela sala do grid, sem versão            | [`docs/context/pings.md`](docs/context/pings.md)                       |
+| explorations     | Névoa explorada: memória por grid × conta em bits, união do jogador, apagar do mestre   | [`docs/context/explorations.md`](docs/context/explorations.md)         |
 | sheets           | Fichas: modelo e ficha na biblioteca, dono (jogador ou token), sandbox, SDK, console    | [`docs/context/sheets.md`](docs/context/sheets.md)                     |
 | dice             | Dados: física no server, ondas, até 20 modelos, secreta, balde, salvas, bandeja         | [`docs/context/dice.md`](docs/context/dice.md)                         |
 | chat             | Chat da mesa (efêmero): Mesa, sussurro, privado, grupo, falar como token, salas         | [`docs/context/chat.md`](docs/context/chat.md)                         |
