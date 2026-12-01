@@ -12,6 +12,7 @@ import {
   joinByCodeAndEnter,
 } from './support/tables';
 import { cardOf, openCard, statusOf } from './support/token-cards';
+import { openTokenMenuAt, openTokenSubmenu } from './support/token-menu';
 
 // A tan 256 × 256 portrait: on the dark board, the cell under it leans to red over blue.
 const PORTRAIT = fileURLToPath(new URL('./fixtures/token.png', import.meta.url));
@@ -77,12 +78,10 @@ async function createKael(admin: Page): Promise<void> {
   await expect(dialog).toBeHidden();
 }
 
-async function kaelMenuAt(admin: Page, at: CellPoints, cell: Cell): Promise<Locator> {
-  const { x, y } = at(cell);
-  await admin.mouse.click(x, y, { button: 'right' });
-  const menu = admin.getByRole('menu', { name: 'Ações de Kael' });
-  await expect(menu).toBeVisible();
-  return menu;
+// The "Patrulha ▸" of Kael's menu, where "Editar rota…" and "Patrulhando" live.
+async function kaelPatrolAt(admin: Page, at: CellPoints, cell: Cell): Promise<Locator> {
+  const menu = await openTokenMenuAt(admin, at(cell), 'Kael');
+  return openTokenSubmenu(menu, ['Patrulha']);
 }
 
 async function switchPatrol(
@@ -91,8 +90,8 @@ async function switchPatrol(
   cell: Cell,
   announced: string,
 ): Promise<void> {
-  const menu = await kaelMenuAt(admin, at, cell);
-  await menu.getByRole('menuitemcheckbox', { name: 'Patrulhando' }).click();
+  const patrol = await kaelPatrolAt(admin, at, cell);
+  await patrol.getByRole('menuitemcheckbox', { name: 'Patrulhando' }).click();
   await expect(statusOf(admin)).toContainText(announced);
 }
 
@@ -103,8 +102,8 @@ async function clearSelection(admin: Page): Promise<void> {
 }
 
 async function drawRoute(admin: Page, at: CellPoints): Promise<void> {
-  const menu = await kaelMenuAt(admin, at, START);
-  await menu.getByRole('menuitem', { name: 'Patrulha…' }).click();
+  const patrol = await kaelPatrolAt(admin, at, START);
+  await patrol.getByRole('menuitem', { name: 'Editar rota…' }).click();
   const panel = admin.getByRole('region', { name: 'Patrulha de Kael' });
   await expect(panel).toBeVisible();
   for (const cell of [CORNER, END]) {
@@ -162,13 +161,13 @@ test('the master draws and starts a patrol, the player sees the token walk, a dr
   await expect.poll(() => kaelIsAt(bia, biaAt, DROP), POLL).toBe(true);
   // Bia's screen settling says nothing about Ana's: her right click hits what her own board shows.
   await expect.poll(() => kaelIsAt(admin, anaAt, DROP), POLL).toBe(true);
-  const paused = await kaelMenuAt(admin, anaAt, DROP);
+  const paused = await kaelPatrolAt(admin, anaAt, DROP);
   await expect(paused.getByRole('menuitemcheckbox', { name: 'Patrulhando' })).toHaveAttribute(
     'aria-checked',
     'false',
   );
   await admin.keyboard.press('Escape');
-  await expect(paused).toBeHidden();
+  await expect(admin.getByRole('menu', { name: 'Ações de Kael' })).toBeHidden();
   // Longer than a step: a running patrol would have taken him away by now.
   await bia.waitForTimeout(2 * ONE_CELL_MS);
   expect(await kaelIsAt(bia, biaAt, DROP)).toBe(true);

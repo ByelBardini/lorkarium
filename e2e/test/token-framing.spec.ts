@@ -5,6 +5,7 @@ import { test } from './support/player-pages';
 import { adminCredentials, signIn } from './support/sign-in';
 import { createTableAndReadCode, enterFromTheList, showRoomTab } from './support/tables';
 import { cardOf, openCard } from './support/token-cards';
+import { openTokenSubmenu } from './support/token-menu';
 
 // 180 × 320: a portrait, so the round border cuts its middle and the framing has room on both axes.
 const PORTRAIT = fileURLToPath(new URL('./fixtures/library-portrait.png', import.meta.url));
@@ -53,8 +54,9 @@ async function kaelCellOf(admin: Page): Promise<readonly [number, number]> {
 }
 
 // A right click while the board is still settling (after an F5, a closing dialog) can land
-// before the token is drawn: try again.
-async function openKaelMenu(admin: Page): Promise<Locator> {
+// before the token is drawn: try again. Answers the menu's "Aparência ▸", where the image, the
+// round border and the framing live.
+async function openKaelLook(admin: Page): Promise<Locator> {
   const [col, row] = await kaelCellOf(admin);
   const menu = admin.getByRole('menu', { name: 'Ações de Kael' });
   await expect(async () => {
@@ -62,7 +64,7 @@ async function openKaelMenu(admin: Page): Promise<Locator> {
     await admin.mouse.click(at.x, at.y, { button: 'right' });
     await expect(menu).toBeVisible({ timeout: 2_000 });
   }).toPass({ timeout: 20_000 });
-  return menu;
+  return openTokenSubmenu(menu, ['Aparência']);
 }
 
 function roundItemOf(menu: Locator): Locator {
@@ -138,19 +140,19 @@ test('round border: "Borda redonda" asks for the framing, Cancelar keeps it squa
   await createKaelWithPortrait(admin);
 
   await test.step('Cancelar: the token stays square', async () => {
-    await roundItemOf(await openKaelMenu(admin)).click();
+    await roundItemOf(await openKaelLook(admin)).click();
     const dialog = await framingDialogOf(admin);
     await expect(zoomTextOf(dialog)).toHaveAttribute('aria-valuetext', '1×');
     await dialog.getByRole('button', { name: 'Cancelar' }).click();
     await expect(dialog).toBeHidden();
-    const menu = await openKaelMenu(admin);
+    const menu = await openKaelLook(admin);
     await expect(roundItemOf(menu)).toHaveAttribute('aria-checked', 'false');
     await expect(menu.getByRole('menuitem', { name: 'Ajustar enquadramento…' })).toHaveCount(0);
     await admin.keyboard.press('Escape');
   });
 
   await test.step('Aplicar: zoom 1,2× and the top of the portrait, still there after an F5', async () => {
-    await roundItemOf(await openKaelMenu(admin)).click();
+    await roundItemOf(await openKaelLook(admin)).click();
     const dialog = await framingDialogOf(admin);
     await admin.keyboard.press('+');
     await admin.keyboard.press('+');
@@ -167,7 +169,7 @@ test('round border: "Borda redonda" asks for the framing, Cancelar keeps it squa
 
     await admin.reload();
     expectSameFace(await faceBoxOf(admin), applied);
-    const menu = await openKaelMenu(admin);
+    const menu = await openKaelLook(admin);
     await expect(roundItemOf(menu)).toHaveAttribute('aria-checked', 'true');
     await menu.getByRole('menuitem', { name: 'Ajustar enquadramento…' }).click();
     const again = await framingDialogOf(admin);
@@ -177,7 +179,7 @@ test('round border: "Borda redonda" asks for the framing, Cancelar keeps it squa
   });
 
   await test.step('a new image drops the framing: "Ajustar enquadramento…" opens at 1×', async () => {
-    await (await openKaelMenu(admin)).getByRole('menuitem', { name: 'Imagem…' }).click();
+    await (await openKaelLook(admin)).getByRole('menuitem', { name: 'Imagem…' }).click();
     const imageDialog = admin.getByRole('dialog', { name: 'Imagem de Kael' });
     const chosen = imageDialog.getByRole('img', { name: 'Imagem escolhida' });
     const portraitSrc = await chosen.getAttribute('src');
@@ -187,7 +189,7 @@ test('round border: "Borda redonda" asks for the framing, Cancelar keeps it squa
     await imageDialog.getByRole('button', { name: 'Salvar' }).click();
     await expect(imageDialog).toBeHidden();
 
-    const menu = await openKaelMenu(admin);
+    const menu = await openKaelLook(admin);
     await expect(roundItemOf(menu)).toHaveAttribute('aria-checked', 'true');
     await menu.getByRole('menuitem', { name: 'Ajustar enquadramento…' }).click();
     const dialog = await framingDialogOf(admin);

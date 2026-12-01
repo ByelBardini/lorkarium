@@ -5,6 +5,7 @@ import { test } from './support/player-pages';
 import { adminCredentials, signIn } from './support/sign-in';
 import { createTableAndReadCode, enterFromTheList, joinByCodeAndEnter } from './support/tables';
 import { cardOf, createTokenFor, openCard } from './support/token-cards';
+import { chooseTokenMenuItem } from './support/token-menu';
 
 // "Editar token" → "Formas" → "Nova forma": the base copies Thoren as he is (1 × 1) and the new
 // form, already open, becomes the 2 × 2 "Lobo atroz".
@@ -49,12 +50,9 @@ test('forms: the master adds a dire wolf form, Bia turns Thoren into it by the k
   await expectSize(bia, '2 × 2');
   await expectSize(admin, '2 × 2');
 
-  // Back to the base ("Thoren", the copy made by "Nova forma") by "Trocar forma" on the menu.
+  // Back to the base ("Thoren", the copy made by "Nova forma") by "Aparência ▸ Forma" on the menu.
   const wolf = await cellCenterOf(bia, 10, 6);
-  await bia.mouse.click(wolf.x, wolf.y, { button: 'right' });
-  const menu = bia.getByRole('menu', { name: 'Ações de Thoren' });
-  await menu.getByRole('menuitem', { name: 'Trocar forma' }).click();
-  await bia.getByRole('menuitemradio', { name: 'Thoren' }).click();
+  await chooseTokenMenuItem(bia, wolf, 'Thoren', ['Aparência', /^Thoren/], 'menuitemradio');
   await expectSize(bia, '1 × 1');
   await expectSize(admin, '1 × 1');
 });

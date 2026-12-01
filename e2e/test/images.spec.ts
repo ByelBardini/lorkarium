@@ -11,6 +11,7 @@ import {
   enterFromTheList,
   joinByCodeAndEnter,
 } from './support/tables';
+import { openTokenSubmenu } from './support/token-menu';
 
 const MAP = fileURLToPath(new URL('./fixtures/mapa-1400x700.png', import.meta.url));
 const PORTRAIT = fileURLToPath(new URL('./fixtures/token.png', import.meta.url));
@@ -95,7 +96,8 @@ test('background, token image and facing reach three browsers, survive an F5 and
   const scene = { widthCells: 20, heightCells: 10 };
   await rightClickLyra(bia, scene);
   const biaMenu = bia.getByRole('menu', { name: 'Ações de Lyra' });
-  await biaMenu.getByRole('menuitemcheckbox', { name: 'Borda redonda' }).click();
+  const biaLook = await openTokenSubmenu(biaMenu, ['Aparência']);
+  await biaLook.getByRole('menuitemcheckbox', { name: 'Borda redonda' }).click();
   await expect(biaMenu).toBeHidden();
   // One token with an image asks for the framing first; applying it untouched keeps it centered.
   const framing = bia.getByRole('dialog', { name: 'Enquadrar na borda redonda' });
@@ -128,10 +130,11 @@ test('background, token image and facing reach three browsers, survive an F5 and
   await expect.poll(() => biaAssets.length).toBeGreaterThanOrEqual(2);
   expect(biaAssets.map((answer) => answer.status()).every((status) => status === 200)).toBe(true);
   await rightClickLyra(bia, { widthCells: 30, heightCells: 10 });
+  const lookAfterF5 = await openTokenSubmenu(bia.getByRole('menu', { name: 'Ações de Lyra' }), [
+    'Aparência',
+  ]);
   await expect(
-    bia.getByRole('menu', { name: 'Ações de Lyra' }).getByRole('menuitemcheckbox', {
-      name: 'Borda redonda',
-    }),
+    lookAfterF5.getByRole('menuitemcheckbox', { name: 'Borda redonda' }),
   ).toHaveAttribute('aria-checked', 'true');
   await bia.keyboard.press('Escape');
 
