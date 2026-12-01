@@ -11,14 +11,15 @@ export async function setVisionDark(
 ): Promise<void> {
   await master.getByRole('button', { name: 'Configurar cena' }).click();
   const dialog = master.getByRole('dialog', { name: 'Configurar cena' });
+  await dialog.getByRole('tab', { name: 'Visão' }).click();
   await dialog
     .getByRole('radiogroup', { name: 'Visão dos tokens' })
     .getByRole('radio', { name: 'Escuro' })
     .click();
-  const memory = dialog.getByRole('checkbox', { name: 'Lembrar o que foi visto' });
+  const memory = dialog.getByRole('switch', { name: 'Lembrar o que foi visto' });
   await expect(memory).toBeChecked();
   if (!remember) await memory.click();
   await expect(memory).toBeChecked({ checked: remember });
-  await dialog.getByRole('button', { name: 'Salvar' }).click();
+  await dialog.getByRole('button', { name: 'Salvar cena' }).click();
   await expect(dialog).toBeHidden();
 }

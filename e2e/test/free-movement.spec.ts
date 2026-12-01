@@ -9,8 +9,9 @@ import { cardOf, createTokenFor, openCard } from './support/token-cards';
 async function setFreeMovement(admin: Page, checked: boolean): Promise<void> {
   await admin.getByRole('button', { name: 'Configurar cena' }).click();
   const dialog = admin.getByRole('dialog', { name: 'Configurar cena' });
-  await dialog.getByRole('checkbox', { name: 'Movimento livre' }).setChecked(checked);
-  await dialog.getByRole('button', { name: 'Salvar' }).click();
+  await dialog.getByRole('tab', { name: 'Grid' }).click();
+  await dialog.getByRole('switch', { name: 'Movimento livre' }).setChecked(checked);
+  await dialog.getByRole('button', { name: 'Salvar cena' }).click();
   await expect(dialog).toBeHidden();
 }
 

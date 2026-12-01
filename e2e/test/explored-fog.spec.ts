@@ -70,22 +70,24 @@ async function lineContrast(page: Page, col: number): Promise<number> {
   return (await lineStripLuminance(page, col)) - (await lineStripLuminance(page, col, 0.5));
 }
 
-async function openSceneDialog(admin: Page): Promise<Locator> {
+async function openSceneVisionTab(admin: Page): Promise<Locator> {
   await admin.getByRole('button', { name: 'Configurar cena' }).click();
-  return admin.getByRole('dialog', { name: 'Configurar cena' });
+  const dialog = admin.getByRole('dialog', { name: 'Configurar cena' });
+  await dialog.getByRole('tab', { name: 'Visão' }).click();
+  return dialog;
 }
 
 async function setMemory(admin: Page, on: boolean): Promise<void> {
-  const dialog = await openSceneDialog(admin);
-  const memory = dialog.getByRole('checkbox', { name: 'Lembrar o que foi visto' });
+  const dialog = await openSceneVisionTab(admin);
+  const memory = dialog.getByRole('switch', { name: 'Lembrar o que foi visto' });
   await memory.click();
   await expect(memory).toBeChecked({ checked: on });
-  await dialog.getByRole('button', { name: 'Salvar' }).click();
+  await dialog.getByRole('button', { name: 'Salvar cena' }).click();
   await expect(dialog).toBeHidden();
 }
 
 async function openEraseDialog(admin: Page): Promise<Locator> {
-  const scene = await openSceneDialog(admin);
+  const scene = await openSceneVisionTab(admin);
   await scene.getByRole('button', { name: 'Apagar o que foi visto…' }).click();
   return admin.getByRole('alertdialog', { name: 'Apagar o que foi visto?' });
 }

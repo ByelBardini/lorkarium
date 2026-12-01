@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { gridFormOf, parseGridForm, unitOptionsOf } from '@/features/board/grid-form';
+import {
+  gridFormOf,
+  parseGridForm,
+  sceneTabOfErrors,
+  tabHasErrors,
+  unitOptionsOf,
+} from '@/features/board/grid-form';
 import { VHARN_SCENE } from '../../support/table-session-fixtures';
 
 describe('grid form', () => {
@@ -73,5 +79,36 @@ describe('unitOptionsOf', () => {
 
   it('a scene saved in ft keeps ft as one more option', () => {
     expect(unitOptionsOf('ft')).toEqual(['cm', 'm', 'km', 'ft']);
+  });
+});
+
+describe('sceneTabOfErrors', () => {
+  it('no error is no tab', () => {
+    expect(sceneTabOfErrors({})).toBeNull();
+  });
+
+  it.each(['widthCells', 'heightCells'] as const)('%s is on "Fundo e tamanho"', (field) => {
+    expect(sceneTabOfErrors({ [field]: 'x' })).toBe('size');
+  });
+
+  it.each(['cellDistance', 'cellUnit', 'gridOpacity'] as const)('%s is on "Grid"', (field) => {
+    expect(sceneTabOfErrors({ [field]: 'x' })).toBe('grid');
+  });
+
+  it('errors on two tabs go to the first one in the order of the tabs', () => {
+    expect(sceneTabOfErrors({ gridOpacity: 'x', heightCells: 'x' })).toBe('size');
+  });
+});
+
+describe('tabHasErrors', () => {
+  it('"Grid" has errors with a blank distance, "Fundo e tamanho" and "Visão" do not', () => {
+    const errors = { cellDistance: 'x' };
+    expect(tabHasErrors(errors, 'grid')).toBe(true);
+    expect(tabHasErrors(errors, 'size')).toBe(false);
+    expect(tabHasErrors(errors, 'vision')).toBe(false);
+  });
+
+  it('no error marks no tab', () => {
+    expect(tabHasErrors({}, 'size')).toBe(false);
   });
 });

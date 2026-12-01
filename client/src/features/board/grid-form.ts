@@ -42,6 +42,33 @@ const FIELD_ERROR: Readonly<Record<GridFormField, string>> = {
   gridOpacity: 'Use de 0 a 100.',
 };
 
+/** The tabs of "Configurar cena", in their order: "Fundo e tamanho", "Grid", "Visão". */
+export type SceneTab = 'size' | 'grid' | 'vision';
+
+export const SCENE_TABS: readonly SceneTab[] = ['size', 'grid', 'vision'];
+
+const TAB_OF_FIELD: Readonly<Record<GridFormField, SceneTab>> = {
+  widthCells: 'size',
+  heightCells: 'size',
+  cellDistance: 'grid',
+  cellUnit: 'grid',
+  gridOpacity: 'grid',
+};
+
+/** Whether this tab has a field to fix, for the mark on its label.
+ *
+ *  Example: `tabHasErrors(errors, 'grid') // true with errors.cellDistance` */
+export function tabHasErrors(errors: GridFormErrors, tab: SceneTab): boolean {
+  return Object.keys(errors).some((field) => isGridFormField(field) && TAB_OF_FIELD[field] === tab);
+}
+
+/** The first tab, in the order of the tabs, with a field to fix; `null` when there is none.
+ *
+ *  Example: `sceneTabOfErrors({ gridOpacity: '…', heightCells: '…' }) // 'size'` */
+export function sceneTabOfErrors(errors: GridFormErrors): SceneTab | null {
+  return SCENE_TABS.find((tab) => tabHasErrors(errors, tab)) ?? null;
+}
+
 /** "Visão dos tokens": off (everything shows), dark (each token's sight), daylight (no limit,
  *  walls still cut). */
 export const VISION_OPTIONS: ReadonlyArray<Readonly<{ value: SceneVisionDto; label: string }>> = [

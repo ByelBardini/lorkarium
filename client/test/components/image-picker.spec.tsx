@@ -24,9 +24,17 @@ type HarnessProps = Readonly<{
   initial?: string | null;
   removeLabel?: string;
   purpose?: AssetPurposeDto;
+  preview?: 'thumb' | 'large';
 }>;
 
-function Harness({ assets, onChange, initial = null, removeLabel, purpose }: HarnessProps) {
+function Harness({
+  assets,
+  onChange,
+  initial = null,
+  removeLabel,
+  purpose,
+  preview,
+}: HarnessProps) {
   const [value, setValue] = useState<string | null>(initial);
   return (
     <ImagePicker
@@ -36,6 +44,7 @@ function Harness({ assets, onChange, initial = null, removeLabel, purpose }: Har
       value={value}
       label="Imagem"
       removeLabel={removeLabel}
+      preview={preview}
       onChange={(asset) => {
         setValue(asset?.id ?? null);
         onChange(asset);
@@ -313,5 +322,40 @@ describe('ImagePicker', () => {
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     expect(assets.sent).toEqual([]);
     expect(onChange).not.toHaveBeenCalled();
+  });
+  describe('preview', () => {
+    it('"large" shows the chosen image at the full width in 4:3, not as a 64 px thumb', () => {
+      render(
+        <Harness assets={assets} onChange={onChange} initial={LYRA_PORTRAIT.id} preview="large" />,
+      );
+
+      const chosen = screen.getByRole('img', { name: 'Imagem escolhida' });
+      expect(chosen).toHaveClass('aspect-[4/3]', 'w-full');
+      expect(chosen).not.toHaveClass('size-16');
+    });
+
+    it('without the prop the chosen image stays the 64 px thumb', () => {
+      render(<Harness assets={assets} onChange={onChange} initial={LYRA_PORTRAIT.id} />);
+
+      const chosen = screen.getByRole('img', { name: 'Imagem escolhida' });
+      expect(chosen).toHaveClass('size-16');
+      expect(chosen).not.toHaveClass('aspect-[4/3]');
+    });
+
+    it('"large" without an image keeps a 4:3 space in its place, so choosing one does not jump', () => {
+      render(<Harness assets={assets} onChange={onChange} preview="large" />);
+
+      const area = screen.getByRole('group', { name: 'Área da imagem' });
+      const space = area.querySelector('[data-slot="image-picker-empty"]');
+      expect(space).toHaveClass('aspect-[4/3]', 'w-full');
+      expect(screen.queryByRole('img', { name: 'Imagem escolhida' })).not.toBeInTheDocument();
+    });
+
+    it('the thumb without an image reserves no space', () => {
+      render(<Harness assets={assets} onChange={onChange} />);
+
+      const area = screen.getByRole('group', { name: 'Área da imagem' });
+      expect(area.querySelector('[data-slot="image-picker-empty"]')).toBeNull();
+    });
   });
 });
