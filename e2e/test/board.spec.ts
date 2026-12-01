@@ -32,7 +32,7 @@ async function configureGrid(master: Page, width: string, height: string): Promi
   const dialog = master.getByRole('dialog', { name: 'Configurar cena' });
   await dialog.getByLabel('Largura (casas)').fill(width);
   await dialog.getByLabel('Altura (casas)').fill(height);
-  await dialog.getByRole('button', { name: 'Salvar' }).click();
+  await dialog.getByRole('button', { name: 'Salvar cena' }).click();
   await expect(dialog).toBeHidden();
 }
 

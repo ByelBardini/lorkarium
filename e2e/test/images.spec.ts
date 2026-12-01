@@ -81,7 +81,7 @@ test('background, token image and facing reach three browsers, survive an F5 and
   const mapDialog = await openSceneDialog(admin);
   await mapDialog.getByLabel('Arquivo de imagem').setInputFiles(MAP);
   await expect(mapDialog.getByLabel('Altura (casas)')).toHaveValue('10');
-  await mapDialog.getByRole('button', { name: 'Salvar' }).click();
+  await mapDialog.getByRole('button', { name: 'Salvar cena' }).click();
   await expect(mapDialog).toBeHidden();
   await expect(boardOf(bia)).toHaveAccessibleName('Tabuleiro: Cena 1, 20 × 10 casas');
 
@@ -115,10 +115,10 @@ test('background, token image and facing reach three browsers, survive an F5 and
   await expect(statusOf(caio)).toContainText('Esse token não é seu.');
 
   const stretch = await openSceneDialog(admin);
-  await stretch.getByRole('checkbox', { name: 'Manter proporção da imagem' }).click();
+  await stretch.getByRole('switch', { name: 'Manter proporção da imagem' }).click();
   await stretch.getByLabel('Largura (casas)').fill('30');
   await expect(stretch.getByLabel('Altura (casas)')).toHaveValue('10');
-  await stretch.getByRole('button', { name: 'Salvar' }).click();
+  await stretch.getByRole('button', { name: 'Salvar cena' }).click();
   await expect(stretch).toBeHidden();
   await expect(boardOf(bia)).toHaveAccessibleName('Tabuleiro: Cena 1, 30 × 10 casas');
 
