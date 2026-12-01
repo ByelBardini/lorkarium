@@ -49,11 +49,12 @@ async function openKaelEditor(deps: TestDependencies): Promise<void> {
   const renderer = deps.boardRenderers.latest();
   act(() => renderer.emit({ kind: 'tokenMenuRequested', tokenId: KAEL_ID, x: 200, y: 120 }));
   const menu = await screen.findByRole('menu', { name: 'Ações de Kael' });
-  await userEvent.click(within(menu).getByRole('menuitem', { name: 'Patrulha…' }));
+  await userEvent.click(within(menu).getByRole('menuitem', { name: 'Patrulha' }));
+  await userEvent.click(screen.getByRole('menuitem', { name: 'Editar rota…' }));
 }
 
 describe('PlayRoomPage, the patrol editor', () => {
-  it('"Patrulha…" on Kael opens his panel and the board draws the draft from his cell', async () => {
+  it('"Patrulha ▸ Editar rota…" on Kael opens his panel and the board draws the draft from his cell', async () => {
     const deps = await openRoom('master');
 
     await openKaelEditor(deps);
@@ -112,6 +113,6 @@ describe('PlayRoomPage, the patrol editor', () => {
     act(() => renderer.emit({ kind: 'tokenMenuRequested', tokenId: LYRA_ID, x: 200, y: 120 }));
     const menu = await screen.findByRole('menu', { name: 'Ações de Lyra' });
 
-    expect(within(menu).queryByRole('menuitem', { name: 'Patrulha…' })).toBeNull();
+    expect(within(menu).queryByRole('menuitem', { name: 'Patrulha' })).toBeNull();
   });
 });

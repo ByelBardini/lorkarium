@@ -9,6 +9,11 @@ export const PATROL_POINTS_FULL = `Até ${PATROL_POINTS_MAX} pontos.`;
 export const PATROL_EDITOR_HINT =
   'Clique no mapa para somar pontos. Backspace tira o último, Enter salva, Esc cancela.';
 
+/** The master's "Patrulha ▸" on a token's menu. */
+export const PATROL_GROUP_TITLE = 'Patrulha';
+/** Inside "Patrulha ▸": opens the editor on the token right clicked. */
+export const EDIT_PATROL_ROUTE = 'Editar rota…';
+
 /** The description of "Patrulhando" on a token with no route yet. */
 export const NEEDS_PATROL_HINT = 'Desenhe uma patrulha primeiro.';
 

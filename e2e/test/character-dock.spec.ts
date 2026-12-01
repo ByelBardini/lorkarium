@@ -15,6 +15,7 @@ import {
   linkCenterTokenToCharacter,
   openCard,
 } from './support/token-cards';
+import { chooseTokenMenuItem } from './support/token-menu';
 
 // The foot of the "Combate" tab with nothing selected: the token of my character in this grid.
 function characterTokenDockOf(page: Page, name: string): Locator {
@@ -32,10 +33,8 @@ function characterDockOf(page: Page, name: string): Locator {
 
 async function unlinkCenterToken(master: Page, token: string): Promise<void> {
   const center = await cellCenterOf(master, 10, 6);
-  await master.mouse.click(center.x, center.y, { button: 'right' });
-  const menu = master.getByRole('menu', { name: `Ações de ${token}` });
-  await menu.getByRole('menuitem', { name: 'Desligar do personagem' }).click();
-  await expect(menu).toBeHidden();
+  await chooseTokenMenuItem(master, center, token, ['Personagem', 'Desligar do personagem']);
+  await expect(master.getByRole('menu', { name: `Ações de ${token}` })).toBeHidden();
 }
 
 // Bia takes 2 PV off her character through the balloon of the foot.

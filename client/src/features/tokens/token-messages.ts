@@ -89,7 +89,10 @@ export const SIGHT_ANGLE_HINT =
 export const LIGHT_ANGLE_HINT =
   '360 = ilumina em volta; menos, ilumina em cone, como uma lanterna.';
 
-export const LINK_TO_CHARACTER_TITLE = 'Ligar a personagem…';
+/** The master's "Personagem ▸" on a token's menu. */
+export const CHARACTER_GROUP_TITLE = 'Personagem';
+/** The label over the table's characters inside "Personagem ▸" on a free token. */
+export const LINK_TO_CHARACTER_TITLE = 'Ligar a personagem';
 export const UNLINK_FROM_CHARACTER = 'Desligar do personagem';
 
 /** The confirmation of linking a token to a character: its own bars and conditions go.

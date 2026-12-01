@@ -86,14 +86,19 @@ describe('the character on a token', () => {
     );
   }
 
+  async function openCharacterGroup(): Promise<void> {
+    await userEvent.click(screen.getByRole('menuitem', { name: 'Personagem' }));
+  }
+
   async function chooseCharacter(name: string): Promise<void> {
-    await userEvent.click(screen.getByRole('menuitem', { name: 'Ligar a personagem…' }));
+    await openCharacterGroup();
     await userEvent.click(screen.getByRole('menuitem', { name }));
   }
 
-  it('the master has "Ligar a personagem…" on a free token, one item per character of the table', async () => {
+  it('the master opens "Personagem" on a free token: the "Ligar a personagem" label and one item per character', async () => {
     render(<Room tokenId={KAEL_ID} />);
-    await userEvent.click(screen.getByRole('menuitem', { name: 'Ligar a personagem…' }));
+    await openCharacterGroup();
+    expect(screen.getByText('Ligar a personagem')).not.toHaveAttribute('role', 'menuitem');
     expect(screen.getByRole('menuitem', { name: 'Kael' })).toBeInTheDocument();
     expect(screen.getByRole('menuitem', { name: 'Duda de antes' })).toBeInTheDocument();
     expect(screen.queryByRole('menuitem', { name: 'Desligar do personagem' })).toBeNull();
@@ -101,7 +106,7 @@ describe('the character on a token', () => {
 
   it('a character already placed in this grid is there, disabled', async () => {
     render(<Room tokenId={KAEL_ID} />);
-    await userEvent.click(screen.getByRole('menuitem', { name: 'Ligar a personagem…' }));
+    await openCharacterGroup();
     expect(screen.getByRole('menuitem', { name: 'Lyra' })).toHaveAttribute('aria-disabled', 'true');
     expect(screen.getByRole('menuitem', { name: 'Kael' })).not.toHaveAttribute('aria-disabled');
   });
@@ -130,9 +135,11 @@ describe('the character on a token', () => {
     expect(commands.sent).toEqual([]);
   });
 
-  it('a linked token has "Desligar do personagem", which sends the unlink', async () => {
+  it('a linked token has "Desligar do personagem" inside "Personagem", which sends the unlink', async () => {
     render(<Room tokenId={LYRA_ID} />);
-    expect(screen.queryByRole('menuitem', { name: 'Ligar a personagem…' })).toBeNull();
+    expect(screen.queryByRole('menuitem', { name: 'Desligar do personagem' })).toBeNull();
+    await openCharacterGroup();
+    expect(screen.queryByText('Ligar a personagem')).toBeNull();
     await userEvent.click(screen.getByRole('menuitem', { name: 'Desligar do personagem' }));
     expect(commands.sentAs('unlinkTokenFromCharacter').map(({ fields }) => fields)).toEqual([
       { tokenId: LYRA_ID },
@@ -148,19 +155,19 @@ describe('the character on a token', () => {
     expect(interaction.getState().notice).toBe('Esse personagem já tem um token neste grid.');
   });
 
-  it('a table without characters leaves "Ligar a personagem…" disabled', () => {
+  it('a table without characters leaves "Personagem" disabled on a free token', () => {
     characters.getState().apply(charactersSynced(4));
     render(<Room tokenId={KAEL_ID} />);
-    expect(screen.getByRole('menuitem', { name: 'Ligar a personagem…' })).toHaveAttribute(
+    expect(screen.getByRole('menuitem', { name: 'Personagem' })).toHaveAttribute(
       'aria-disabled',
       'true',
     );
   });
 
-  it('a player has no character items', () => {
+  it('a player has no "Personagem"', () => {
     interaction.getState().allowLayerChoice(false);
     render(<Room tokenId={KAEL_ID} />);
-    expect(screen.queryByRole('menuitem', { name: 'Ligar a personagem…' })).toBeNull();
+    expect(screen.queryByRole('menuitem', { name: 'Personagem' })).toBeNull();
   });
 
   describe('the token dialog', () => {

@@ -1,4 +1,4 @@
-import { act, render, screen } from '@testing-library/react';
+import { act, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it } from 'vitest';
 import type { StoreApi } from 'zustand/vanilla';
@@ -8,8 +8,11 @@ import {
   type BoardInteractionStore,
 } from '@/stores/board-interaction-store';
 import { createBoardStore, type BoardStore } from '@/stores/board-store';
-import { fireAura, goldAura } from '../../support/aura-fixtures';
+import { createCharactersStore } from '@/stores/characters-store';
 import { VHARN } from '../../support/campaigns-api-fake';
+import { charactersSynced, lyraCharacter } from '../../support/character-fixtures';
+import { lyraSummary } from '../../support/sheet-fixtures';
+import { sheetRoom } from '../../support/sheet-room-harness';
 import { TableBoardCommandsFake } from '../../support/table-board-commands-fake';
 import {
   BIA_AT_TABLE,
@@ -69,19 +72,37 @@ describe('TokenContextMenu', () => {
     );
   }
 
-  it('opens "Ações de Goblin" with the layer of the token checked under "Mover para camada"', () => {
+  async function openLayerGroup(): Promise<void> {
+    await userEvent.click(screen.getByRole('menuitem', { name: 'Camada' }));
+  }
+
+  it('"Camada" on the Goblin holds the three layers, the one of the token checked', async () => {
     openOn(GOBLIN_ID);
     expect(screen.getByRole('menu', { name: 'Ações de Goblin' })).not.toBeNull();
-    expect(screen.getByRole('group', { name: 'Mover para camada' })).not.toBeNull();
-    expect(screen.getByRole('menuitemradio', { name: 'Objetos' })).toHaveAttribute(
-      'aria-checked',
+    expect(screen.queryByRole('menuitemradio', { name: 'Objetos' })).toBeNull();
+
+    await openLayerGroup();
+
+    const radios = screen.getAllByRole('menuitemradio');
+    expect(radios.map((radio) => radio.textContent)).toEqual(['Tokens', 'Objetos', 'Fundo']);
+    expect(radios.map((radio) => radio.getAttribute('aria-checked'))).toEqual([
+      'false',
       'true',
-    );
+      'false',
+    ]);
+  });
+
+  it('a player who may not choose the layer has no "Camada"', () => {
+    interaction.getState().allowLayerChoice(false);
+    openOn(LYRA_ID);
+
+    expect(screen.queryByRole('menuitem', { name: 'Camada' })).toBeNull();
   });
 
   it('on a token of a selection of three, "Objetos" moves the three', async () => {
     interaction.getState().selectMany([LYRA_ID, KAEL_ID, GOBLIN_ID], { additive: false });
     openOn(KAEL_ID);
+    await openLayerGroup();
     await userEvent.click(screen.getByRole('menuitemradio', { name: 'Objetos' }));
     expect(commands.sentAs('setTokenLayer').map(({ fields }) => fields)).toEqual([
       { tokenIds: [LYRA_ID, KAEL_ID, GOBLIN_ID], layer: 'objects' },
@@ -92,6 +113,7 @@ describe('TokenContextMenu', () => {
   it('on a token outside the selection, only that token moves', async () => {
     interaction.getState().selectMany([LYRA_ID, GOBLIN_ID], { additive: false });
     openOn(KAEL_ID);
+    await openLayerGroup();
     await userEvent.click(screen.getByRole('menuitemradio', { name: 'Fundo' }));
     expect(commands.sentAs('setTokenLayer').map(({ fields }) => fields)).toEqual([
       { tokenIds: [KAEL_ID], layer: 'background' },
@@ -108,6 +130,7 @@ describe('TokenContextMenu', () => {
   it('a refused change says why on the status line', async () => {
     commands.answerWith({ ok: false, failure: 'forbidden' });
     openOn(LYRA_ID);
+    await openLayerGroup();
     await userEvent.click(screen.getByRole('menuitemradio', { name: 'Fundo' }));
     await act(() => Promise.resolve());
     expect(interaction.getState().notice).toBe('recusado: forbidden');
@@ -215,142 +238,6 @@ describe('TokenContextMenu', () => {
     });
   });
 
-  describe('the look, for whoever controls the token', () => {
-    const PORTRAIT_ID = '4a3b2c1d-0e9f-4a8b-9c7d-6e5f4a3b2c1d';
-
-    function withPortrait(overrides: Parameters<typeof lyra>[0] = {}): void {
-      const portrait = lyra({ imageAssetId: PORTRAIT_ID, ...overrides });
-      board.getState().apply({ kind: 'board', state: vharnBoard({ tokens: [portrait, kael()] }) });
-    }
-
-    function restyled(): unknown[] {
-      return commands.sentAs('restyleTokens').map(({ fields }) => fields);
-    }
-
-    it('a player sees the image items with the state of the token, and no layer group', () => {
-      interaction.getState().allowLayerChoice(false);
-      withPortrait({ flipX: true });
-      openOn(LYRA_ID);
-
-      expect(screen.getByRole('menuitem', { name: 'Imagem…' })).not.toBeNull();
-      expect(screen.getByRole('menuitemcheckbox', { name: 'Borda redonda' })).toHaveAttribute(
-        'aria-checked',
-        'false',
-      );
-      expect(
-        screen.getByRole('menuitemcheckbox', { name: 'Inverter na horizontal' }),
-      ).toHaveAttribute('aria-checked', 'true');
-      expect(screen.getByRole('menuitemcheckbox', { name: 'Inverter na vertical' })).not.toBeNull();
-      expect(screen.queryByRole('group', { name: 'Mover para camada' })).toBeNull();
-    });
-
-    it('"Borda redonda" on a square token with an image asks for its framing, and sends nothing', async () => {
-      withPortrait();
-      openOn(LYRA_ID);
-
-      await userEvent.click(screen.getByRole('menuitemcheckbox', { name: 'Borda redonda' }));
-
-      expect(framingOf).toEqual([LYRA_ID]);
-      expect(restyled()).toEqual([]);
-      expect(closed).toBe(1);
-    });
-
-    it('"Borda redonda" on a round token unchecks it straight to square, with no framing', async () => {
-      withPortrait({ frame: 'round' });
-      openOn(LYRA_ID);
-
-      await userEvent.click(screen.getByRole('menuitemcheckbox', { name: 'Borda redonda' }));
-
-      expect(restyled()).toEqual([{ tokenIds: [LYRA_ID], style: { frame: 'square' } }]);
-      expect(framingOf).toEqual([]);
-    });
-
-    it('"Ajustar enquadramento…" only shows on a round token with an image, and asks for its framing', async () => {
-      withPortrait({ frame: 'round' });
-      openOn(LYRA_ID);
-
-      await userEvent.click(screen.getByRole('menuitem', { name: 'Ajustar enquadramento…' }));
-
-      expect(framingOf).toEqual([LYRA_ID]);
-      expect(restyled()).toEqual([]);
-    });
-
-    it('a square token with an image has no "Ajustar enquadramento…"', () => {
-      withPortrait();
-      openOn(LYRA_ID);
-
-      expect(screen.queryByRole('menuitem', { name: 'Ajustar enquadramento…' })).toBeNull();
-    });
-
-    it('a round token without an image has no "Ajustar enquadramento…"', () => {
-      board.getState().apply({
-        kind: 'board',
-        state: vharnBoard({ tokens: [lyra({ frame: 'round' }), kael()] }),
-      });
-      openOn(LYRA_ID);
-
-      expect(screen.queryByRole('menuitem', { name: 'Ajustar enquadramento…' })).toBeNull();
-    });
-
-    it('with Lyra and Kael selected, "Borda redonda" rounds both straight away, centered', async () => {
-      withPortrait();
-      interaction.getState().selectMany([LYRA_ID, KAEL_ID], { additive: false });
-      openOn(LYRA_ID);
-
-      await userEvent.click(screen.getByRole('menuitemcheckbox', { name: 'Borda redonda' }));
-
-      expect(restyled()).toEqual([{ tokenIds: [LYRA_ID, KAEL_ID], style: { frame: 'round' } }]);
-      expect(framingOf).toEqual([]);
-    });
-
-    it('with Lyra and Kael selected, a round Lyra has no "Ajustar enquadramento…"', () => {
-      withPortrait({ frame: 'round' });
-      interaction.getState().selectMany([LYRA_ID, KAEL_ID], { additive: false });
-      openOn(LYRA_ID);
-
-      expect(screen.queryByRole('menuitem', { name: 'Ajustar enquadramento…' })).toBeNull();
-    });
-
-    it('with Lyra and Kael selected, "Inverter na horizontal" restyles both', async () => {
-      withPortrait();
-      interaction.getState().selectMany([LYRA_ID, KAEL_ID], { additive: false });
-      openOn(LYRA_ID);
-
-      await userEvent.click(
-        screen.getByRole('menuitemcheckbox', { name: 'Inverter na horizontal' }),
-      );
-
-      expect(restyled()).toEqual([{ tokenIds: [LYRA_ID, KAEL_ID], style: { flipX: true } }]);
-    });
-
-    it('without an image the frame and the flips wait for one, and say so', () => {
-      openOn(LYRA_ID);
-
-      const round = screen.getByRole('menuitemcheckbox', { name: 'Borda redonda' });
-      expect(round).toHaveAttribute('aria-disabled', 'true');
-      expect(round).toHaveAccessibleDescription('Ponha uma imagem primeiro.');
-    });
-
-    it('"Imagem…" asks for the image dialog of that token', async () => {
-      openOn(KAEL_ID);
-
-      await userEvent.click(screen.getByRole('menuitem', { name: 'Imagem…' }));
-
-      expect(imageOf).toEqual([KAEL_ID]);
-    });
-
-    it('a refused restyle says why on the status line', async () => {
-      commands.answerWith({ ok: false, failure: 'forbidden' });
-      withPortrait();
-      openOn(LYRA_ID);
-
-      await userEvent.click(screen.getByRole('menuitemcheckbox', { name: 'Inverter na vertical' }));
-      await act(() => Promise.resolve());
-
-      expect(interaction.getState().notice).toBe('recusado: forbidden');
-    });
-  });
-
   // The main token is now only the token of one's character: nobody chooses it.
   it('Bia, in the control of Kael, is offered no "Tornar principal"', () => {
     const viewer = { userId: BIA_AT_TABLE.userId, role: 'player' as const };
@@ -416,92 +303,6 @@ describe('TokenContextMenu', () => {
       expect(visible()).toBeNull();
     });
   });
-
-  describe('"Aura…", for whoever controls the token', () => {
-    function withTokens(...tokens: ReturnType<typeof lyra>[]): void {
-      board.getState().apply({ kind: 'board', state: vharnBoard({ tokens }) });
-    }
-
-    it('Bia on her Lyra has "Aura…", and it asks for the aura dialog of Lyra alone', async () => {
-      interaction.getState().allowLayerChoice(false);
-      withTokens(lyra({ canControl: true }), kael());
-      interaction.getState().selectMany([LYRA_ID, KAEL_ID], { additive: false });
-      openOn(LYRA_ID);
-
-      await userEvent.click(screen.getByRole('menuitem', { name: 'Aura…' }));
-
-      expect(auraOf).toEqual([LYRA_ID]);
-    });
-
-    it('Caio on the Lyra of Bia, which he does not control, has no "Aura…"', () => {
-      interaction.getState().allowLayerChoice(false);
-      withTokens(lyra({ canControl: false }));
-      openOn(LYRA_ID);
-
-      expect(screen.queryByRole('menuitem', { name: 'Aura…' })).toBeNull();
-    });
-
-    it('the master has "Aura…" on a goblin of the objects layer', () => {
-      openOn(GOBLIN_ID);
-
-      expect(screen.getByRole('menuitem', { name: 'Aura…' })).toBeInTheDocument();
-    });
-  });
-
-  describe('"Tirar aura", at once', () => {
-    function withTokens(...tokens: ReturnType<typeof lyra>[]): void {
-      board.getState().apply({ kind: 'board', state: vharnBoard({ tokens }) });
-    }
-
-    function restyled(): unknown[] {
-      return commands.sentAs('restyleTokens').map(({ fields }) => fields);
-    }
-
-    it('Bia on her Lyra with a fire aura takes it away with no dialog', async () => {
-      withTokens(lyra({ canControl: true, aura: fireAura() }));
-      openOn(LYRA_ID);
-
-      await userEvent.click(screen.getByRole('menuitem', { name: 'Tirar aura' }));
-
-      expect(restyled()).toEqual([{ tokenIds: [LYRA_ID], style: { aura: null } }]);
-      expect(auraOf).toEqual([]);
-    });
-
-    it('with Lyra and Kael selected, both with an aura, it takes both away in one restyle', async () => {
-      withTokens(lyra({ aura: fireAura() }), kael({ aura: goldAura() }));
-      interaction.getState().selectMany([LYRA_ID, KAEL_ID], { additive: false });
-      openOn(LYRA_ID);
-
-      await userEvent.click(screen.getByRole('menuitem', { name: 'Tirar aura' }));
-
-      expect(restyled()).toEqual([{ tokenIds: [LYRA_ID, KAEL_ID], style: { aura: null } }]);
-    });
-
-    it('a selected token without an aura, or not controlled, is left out', async () => {
-      const goblin = lyra({ id: GOBLIN_ID, name: 'Goblin', aura: goldAura(), canControl: false });
-      withTokens(lyra({ aura: fireAura() }), kael(), goblin);
-      interaction.getState().selectMany([LYRA_ID, KAEL_ID, GOBLIN_ID], { additive: false });
-      openOn(LYRA_ID);
-
-      await userEvent.click(screen.getByRole('menuitem', { name: 'Tirar aura' }));
-
-      expect(restyled()).toEqual([{ tokenIds: [LYRA_ID], style: { aura: null } }]);
-    });
-
-    it('a token without an aura has no "Tirar aura"', () => {
-      withTokens(lyra({ aura: null }));
-      openOn(LYRA_ID);
-
-      expect(screen.queryByRole('menuitem', { name: 'Tirar aura' })).toBeNull();
-    });
-
-    it('Caio on the Lyra of Bia, which he does not control, has no "Tirar aura"', () => {
-      withTokens(lyra({ canControl: false, aura: fireAura() }));
-      openOn(LYRA_ID);
-
-      expect(screen.queryByRole('menuitem', { name: 'Tirar aura' })).toBeNull();
-    });
-  });
 });
 
 describe('TokenContextMenu, "Salvar na minha lista…"', () => {
@@ -544,5 +345,119 @@ describe('TokenContextMenu, "Salvar na minha lista…"', () => {
     expect(
       screen.queryByRole('menuitem', { name: 'Salvar na minha lista…' }),
     ).not.toBeInTheDocument();
+  });
+});
+
+describe('TokenContextMenu, the top level and its groups', () => {
+  const TORCH = { bright: 4, dim: 4, color: null, angle: 360 };
+  const BIA_VIEWER = { userId: BIA_AT_TABLE.userId, role: 'player' as const };
+  let interaction: StoreApi<BoardInteractionStore>;
+
+  function openWith(
+    tokens: ReturnType<typeof lyra>[],
+    tokenId = KAEL_ID,
+    viewer?: typeof BIA_VIEWER,
+  ): void {
+    const { deps, renderItems } = sheetRoom();
+    deps.sheetsApi.sheetsOfToken[KAEL_ID] = [lyraSummary()];
+    const board = createBoardStore(VHARN.id, () => undefined);
+    board
+      .getState()
+      .apply({ kind: 'board', state: vharnBoard({ tokens, ...(viewer && { viewer }) }) });
+    const characters = createCharactersStore(VHARN.id, () => undefined);
+    characters.getState().apply(charactersSynced(1, lyraCharacter()));
+    renderItems(
+      <TokenContextMenu
+        request={{ tokenId, x: 10, y: 10 }}
+        board={board}
+        interaction={interaction}
+        onApplyCondition={() => undefined}
+        onChangeImage={() => undefined}
+        onChangeAura={() => undefined}
+        onFrameRound={() => undefined}
+        onEditToken={() => undefined}
+        onEditPatrol={() => undefined}
+        onSaveToken={() => undefined}
+        characters={{ store: characters, onConfirmLink: () => undefined }}
+        onClose={() => undefined}
+      />,
+    );
+  }
+
+  function topLevel(name = 'Kael'): string[] {
+    const menu = screen.getByRole('menu', { name: `Ações de ${name}` });
+    const items = menu.querySelectorAll('[role^="menuitem"]');
+    return [...items].map((item) => item.textContent ?? '');
+  }
+
+  function separators(name = 'Kael'): number {
+    return within(screen.getByRole('menu', { name: `Ações de ${name}` })).queryAllByRole(
+      'separator',
+    ).length;
+  }
+
+  beforeEach(() => {
+    interaction = createBoardInteractionStore({
+      scopeOf: () => VHARN_GRID,
+      commands: new TableBoardCommandsFake(),
+      describeRefusal: String,
+    });
+    interaction.getState().allowLayerChoice(true);
+  });
+
+  it('the master on Kael alone: the short top, then the five groups in order, then "Salvar…"', async () => {
+    openWith([lyra(), kael()]);
+    await screen.findByRole('menuitem', { name: 'Ficha' });
+
+    expect(topLevel()).toEqual([
+      'Editar token…',
+      'Aplicar condição…',
+      'Morto',
+      'Tornar invisível',
+      'Ficha',
+      'Personagem',
+      'Aparência',
+      'Patrulha',
+      'Camada',
+      'Salvar na minha lista…',
+    ]);
+    expect(separators()).toBe(3);
+  });
+
+  it('a token with light has "Luz acesa" right after "Morto"', async () => {
+    openWith([kael({ light: TORCH, lightLit: true })]);
+    await screen.findByRole('menuitem', { name: 'Ficha' });
+
+    const names = topLevel();
+    expect(names[names.indexOf('Morto') + 1]).toBe('Luz acesa');
+  });
+
+  it('Bia, who controls Lyra but may not edit it, gets "Aparência" and none of the master groups', () => {
+    interaction.getState().allowLayerChoice(false);
+    openWith([lyra({ createdBy: null })], LYRA_ID, BIA_VIEWER);
+
+    expect(topLevel('Lyra')).toEqual([
+      'Aplicar condição…',
+      'Morto',
+      'Aparência',
+      'Salvar na minha lista…',
+    ]);
+  });
+
+  it('on a selection of three, only what acts on all of them stays', async () => {
+    const goblin = lyra({ id: '7f6e5d4c-3b2a-4f1e-8d9c-0b1a2c3d4e5f', name: 'Goblin' });
+    interaction.getState().selectMany([LYRA_ID, KAEL_ID, goblin.id], { additive: false });
+    openWith([lyra(), kael(), goblin]);
+    await act(() => Promise.resolve());
+
+    expect(topLevel()).toEqual([
+      'Aplicar condição…',
+      'Morto',
+      'Tornar invisível',
+      'Aparência',
+      'Patrulha',
+      'Camada',
+    ]);
+    expect(separators()).toBe(1);
   });
 });

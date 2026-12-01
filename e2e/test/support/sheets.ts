@@ -26,6 +26,7 @@ import {
   showRoomTab,
 } from './tables';
 import { createCharacterTokenWithPv } from './token-cards';
+import { chooseTokenMenuItem, type PagePoint } from './token-menu';
 
 /** What the e2e needs of a new sheet, from the answer of `POST /api/campaigns/:c/sheets`: its id
  *  and confirmed name (the title of its tab, region and frame). */
@@ -152,7 +153,7 @@ export async function importSheetTemplate(library: Locator, filePath: string): P
   await (await chooser).setFiles(filePath);
 }
 
-/** The master's "Nova ficha ▸ <template>" on the token born at the center cell (10, 6): the
+/** The master's "Ficha ▸ <template>" (the "Nova ficha" section) on the token born at the center cell (10, 6): the
  *  sheet is named "<template> · <token>" (on a linked token it is the character's) and opens in a
  *  tab of the master's room, which this closes again (back to the board).
  *
@@ -163,9 +164,7 @@ export async function newSheetOnToken(
   template: string,
 ): Promise<LibrarySheet> {
   const created = master.waitForResponse(isSheetCreation);
-  const menu = await openTokenMenu(master, token);
-  await menu.getByRole('menuitem', { name: 'Nova ficha', exact: true }).click();
-  await master.getByRole('menuitem', { name: template, exact: true }).click();
+  await chooseTokenMenuItem(master, await centerOf(master), token, ['Ficha', template]);
   const sheet = await librarySheetOf(await created);
   await closeSheetTab(master, sheet.name);
   return sheet;
@@ -192,8 +191,8 @@ export async function newSheetFromCard(
   return sheet;
 }
 
-/** The master's "Quem vê a ficha ▸" on the token at the center cell (a token with one sheet, so
- *  the item is flat).
+/** The master's "Ficha ▸ Quem vê a ficha" radio on the token at the center cell (a token with
+ *  one sheet, so the section sits right in "Ficha").
  *
  *  Example: `await setSheetVisibility(admin, 'Lyra', 'A mesa toda (só leitura)')` */
 export async function setSheetVisibility(
@@ -201,10 +200,14 @@ export async function setSheetVisibility(
   token: string,
   choice: 'Só quem controla' | 'A mesa toda (só leitura)',
 ): Promise<void> {
-  const menu = await openTokenMenu(master, token);
-  await menu.getByRole('menuitem', { name: 'Quem vê a ficha', exact: true }).click();
-  await master.getByRole('menuitemradio', { name: choice, exact: true }).click();
-  await expect(menu).toBeHidden();
+  await chooseTokenMenuItem(
+    master,
+    await centerOf(master),
+    token,
+    ['Ficha', choice],
+    'menuitemradio',
+  );
+  await expect(master.getByRole('menu', { name: `Ações de ${token}` })).toBeHidden();
 }
 
 /** The library's "Novo item" → "Ficha": the dialog's name, the first template and the
@@ -345,10 +348,9 @@ export async function patchSheetValues(
   return response.status();
 }
 
-async function openTokenMenu(master: Page, token: string): Promise<Locator> {
-  const center = await cellCenterOf(master, 10, 6);
-  await master.mouse.click(center.x, center.y, { button: 'right' });
-  return master.getByRole('menu', { name: `Ações de ${token}` });
+// The token born at the center cell (10, 6), where the sheet helpers right click.
+async function centerOf(master: Page): Promise<PagePoint> {
+  return cellCenterOf(master, 10, 6);
 }
 
 async function closeSheetTab(page: Page, sheet: string): Promise<void> {

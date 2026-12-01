@@ -10,6 +10,7 @@ import {
   showRoomTab,
 } from './support/tables';
 import { cardOf, createTokenFor, openCard, statusOf } from './support/token-cards';
+import { chooseTokenMenuItem } from './support/token-menu';
 
 // Every new token lands at the center of the framed view: cell (10, 6), "Coluna 11, linha 7".
 async function createAndPlace(master: Page, name: string, to: [number, number]): Promise<void> {
@@ -78,12 +79,10 @@ test('layers: a player never picks what is off the tokens layer, a marquee moves
   await createAndPlace(admin, 'Bram', [4, 3]);
   await createAndPlace(admin, 'Zed', [6, 8]);
 
-  // "Mover para camada → Fundo" on Zed: Caio no longer drags him.
+  // "Camada ▸ Fundo" on Zed: Caio no longer drags him.
   const zed = await cellCenterOf(admin, 6, 8);
-  await admin.mouse.click(zed.x, zed.y, { button: 'right' });
-  const menu = admin.getByRole('menu', { name: 'Ações de Zed' });
-  await menu.getByRole('menuitemradio', { name: 'Fundo' }).click();
-  await expect(menu).toBeHidden();
+  await chooseTokenMenuItem(admin, zed, 'Zed', ['Camada', 'Fundo'], 'menuitemradio');
+  await expect(admin.getByRole('menu', { name: 'Ações de Zed' })).toBeHidden();
   await settle(caio);
   await dragBetweenCells(caio, [6, 8], [8, 8]);
   await settle(caio);

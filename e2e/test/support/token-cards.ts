@@ -1,6 +1,7 @@
 import { expect, type Locator, type Page } from '@playwright/test';
 import { cellCenterOf } from './board-cells';
 import { showRoomTab } from './tables';
+import { chooseTokenMenuItem } from './token-menu';
 
 /** The status line of the board, where moves, selections and refusals are said. */
 export function statusOf(page: Page): Locator {
@@ -73,7 +74,7 @@ export async function createTokenFor(master: Page, name: string, player: string)
   await expect(dialog).toBeHidden();
 }
 
-/** The master's "Ligar a personagem… → <character>" on the token born at the center cell
+/** The master's "Personagem ▸ <character>" on the token born at the center cell
  *  (10, 6), confirmed in "Ligar a <character>?": the token wears the character (name, bars,
  *  conditions and control, valid in every grid). A player's character is named after the nick.
  *
@@ -84,10 +85,7 @@ export async function linkCenterTokenToCharacter(
   character: string,
 ): Promise<void> {
   const center = await cellCenterOf(master, 10, 6);
-  await master.mouse.click(center.x, center.y, { button: 'right' });
-  const menu = master.getByRole('menu', { name: `Ações de ${token}` });
-  await menu.getByRole('menuitem', { name: 'Ligar a personagem…' }).click();
-  await master.getByRole('menuitem', { name: character, exact: true }).click();
+  await chooseTokenMenuItem(master, center, token, ['Personagem', character]);
   const question = master.getByRole('alertdialog', { name: `Ligar a ${character}?` });
   await question.getByRole('button', { name: 'Ligar', exact: true }).click();
   await expect(question).toBeHidden();

@@ -7,6 +7,7 @@ import { test } from './support/player-pages';
 import { adminCredentials, signIn } from './support/sign-in';
 import { cardOf, chooseController, openCard } from './support/token-cards';
 import { createTableAndReadCode, enterFromTheList, joinByCodeAndEnter } from './support/tables';
+import { chooseTokenMenuItem } from './support/token-menu';
 
 // Two 64 × 64 frames of 300 ms, red then blue (made once by sharp and versioned).
 const AURA_GIF = fileURLToPath(new URL('./fixtures/aura.gif', import.meta.url));
@@ -41,11 +42,7 @@ const warmth = ({ r, b }: Channels): number => r - b;
 async function openAuraDialog(page: Page, name: string): Promise<ReturnType<Page['getByRole']>> {
   const [col, row] = await cellOf(page, name);
   const at = await cellCenterOf(page, col, row);
-  await page.mouse.click(at.x, at.y, { button: 'right' });
-  await page
-    .getByRole('menu', { name: `Ações de ${name}` })
-    .getByRole('menuitem', { name: 'Aura…' })
-    .click();
+  await chooseTokenMenuItem(page, at, name, ['Aparência', 'Aura…']);
   return page.getByRole('dialog', { name: `Aura de ${name}` });
 }
 
@@ -188,7 +185,8 @@ test('the aura of whoever controls a token reaches the table, follows it, animat
     })
     .toBe(true);
 
-  // F5: the aura comes back from the snapshot; Caio has no "Aura…" on Bia's token.
+  // F5: the aura comes back from the snapshot; Caio has no "Aparência ▸ Aura…" on Bia's token
+  // (no menu at all: an "Aura…" hidden in a closed submenu would prove nothing).
   await caio.reload();
   await expect
     .poll(async () => warmth(await channelsAtCell(caio, [col + 3, row])))
@@ -197,5 +195,5 @@ test('the aura of whoever controls a token reaches the table, follows it, animat
   const lyraAt = await cellCenterOf(caio, lyraCol, lyraRow);
   await caio.mouse.click(lyraAt.x, lyraAt.y, { button: 'right' });
   await caio.waitForTimeout(500);
-  await expect(caio.getByRole('menuitem', { name: 'Aura…' })).toHaveCount(0);
+  await expect(caio.getByRole('menu', { name: 'Ações de Lyra' })).toHaveCount(0);
 });

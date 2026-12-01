@@ -13,6 +13,7 @@ import {
 } from '@/components/ui/alert-dialog';
 import {
   DropdownMenuItem,
+  DropdownMenuLabel,
   DropdownMenuSub,
   DropdownMenuSubContent,
   DropdownMenuSubTrigger,
@@ -22,6 +23,7 @@ import type { BoardInteractionStore } from '@/stores/board-interaction-store';
 import { useBoard, type BoardStore } from '@/stores/board-store';
 import { useCharacters, type CharactersStore } from '@/stores/characters-store';
 import {
+  CHARACTER_GROUP_TITLE,
   characterLinkQuestion,
   LINK_TO_CHARACTER_TITLE,
   UNLINK_FROM_CHARACTER,
@@ -46,34 +48,50 @@ export type TokenLinkItemsProps = Readonly<{
   onConfirmLink: (request: CharacterLinkRequest) => void;
 }>;
 
-/** The master's character items on a token's menu: "Ligar a personagem ▸" (one item per
- *  character of the table, the one already in this grid disabled) on a free token, "Desligar do
- *  personagem" on a linked one. A pick asks first.
+/** The master's "Personagem ▸" on a token's menu: on a free token, the label "Ligar a
+ *  personagem" and one item per character of the table (the one already in this grid disabled;
+ *  no character leaves the group disabled); on a linked one, "Desligar do personagem". A pick
+ *  asks first.
  *
  *  Example: `<TokenLinkItems token={goblin} board={board} characters={table.characters} interaction={interaction} onConfirmLink={ask} />` */
 export function TokenLinkItems(props: TokenLinkItemsProps): React.JSX.Element {
   const { token, interaction } = props;
   const targets = useCharacterLinkTargets(props.board, props.characters);
-  if (token.characterId) return <UnlinkItem token={token} interaction={interaction} />;
-  const choose = ({ characterId, name }: CharacterLinkTarget): void =>
-    props.onConfirmLink({ tokenId: token.id, characterId, characterName: name });
+  const linked = token.characterId !== null;
   return (
     <DropdownMenuSub>
-      <DropdownMenuSubTrigger disabled={targets.length === 0}>
-        {LINK_TO_CHARACTER_TITLE}
+      <DropdownMenuSubTrigger disabled={!linked && targets.length === 0}>
+        {CHARACTER_GROUP_TITLE}
       </DropdownMenuSubTrigger>
       <DropdownMenuSubContent>
-        {targets.map((target) => (
-          <DropdownMenuItem
-            key={target.characterId}
-            disabled={target.placed}
-            onSelect={() => choose(target)}
-          >
-            {target.name}
-          </DropdownMenuItem>
-        ))}
+        {linked ? (
+          <UnlinkItem token={token} interaction={interaction} />
+        ) : (
+          <LinkTargetItems {...props} targets={targets} />
+        )}
       </DropdownMenuSubContent>
     </DropdownMenuSub>
+  );
+}
+
+function LinkTargetItems(
+  props: TokenLinkItemsProps & Readonly<{ targets: readonly CharacterLinkTarget[] }>,
+): React.JSX.Element {
+  const choose = ({ characterId, name }: CharacterLinkTarget): void =>
+    props.onConfirmLink({ tokenId: props.token.id, characterId, characterName: name });
+  return (
+    <>
+      <DropdownMenuLabel>{LINK_TO_CHARACTER_TITLE}</DropdownMenuLabel>
+      {props.targets.map((target) => (
+        <DropdownMenuItem
+          key={target.characterId}
+          disabled={target.placed}
+          onSelect={() => choose(target)}
+        >
+          {target.name}
+        </DropdownMenuItem>
+      ))}
+    </>
   );
 }
 

@@ -70,12 +70,13 @@ describe('play room: layers', () => {
     expect(screen.getByText('2 selecionados')).not.toBeNull();
   });
 
-  it('a right click on Kael opens his menu and Fundo moves him there', async () => {
+  it('a right click on Kael opens his menu and Camada ▸ Fundo moves him there', async () => {
     deps.boardRenderers
       .latest()
       .emit({ kind: 'tokenMenuRequested', tokenId: KAEL_ID, x: 200, y: 120 });
     const menu = await screen.findByRole('menu', { name: 'Ações de Kael' });
-    await userEvent.click(within(menu).getByRole('menuitemradio', { name: 'Fundo' }));
+    await userEvent.click(within(menu).getByRole('menuitem', { name: 'Camada' }));
+    await userEvent.click(screen.getByRole('menuitemradio', { name: 'Fundo' }));
     expect(deps.boardCommands.sentAs('setTokenLayer').map(({ fields }) => fields)).toEqual([
       { tokenIds: [KAEL_ID], layer: 'background' },
     ]);

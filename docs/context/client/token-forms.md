@@ -17,11 +17,11 @@ Trocar de forma no mapa (imagem, borda e tamanho guardados na forma; no ligado a
 - `board-command-sender.ts`: `TOKEN_FORM_NOT_FOUND` → `token_not_found`.
 - Fake: `TableBoardCommandsFake.setTokenForm` grava `setTokenForm` com o alvo inteiro.
 
-## Menu "Trocar forma ▸" (`src/features/board/token-form-items.tsx`)
+## Seção "Forma" de "Aparência ▸" (`src/features/board/token-form-items.tsx`)
 
-- `TokenFormItems({ token, board, interaction, onEditForms? })`, no `TokenContextMenu` logo depois de "Tirar aura": só com `token.canControl` e `forms` não vazio (quem não controla recebe `forms: []`). Um `menuitemradio` por forma (`DropdownMenuRadioGroup` com o `activeFormId`), a ativa marcada e o número da tecla (`DropdownMenuShortcut`, 1–8) nas outras; escolher chama `interaction.setTokenForm` com a cena do tabuleiro. Age só nesse token, nunca na seleção.
-- "Editar formas…" (separado embaixo) só com `onEditForms` e `useViewerTokenRights(board).of(token).edit` (o mestre, ou quem criou o token solto com a chave de criar). O `TokenContextMenu.onEditForms` vem da `play-room-page`: o estado `tokenDialog` é `TokenDialogRequest = { tokenId, initialTab?: 'forms' }`, espalhado no `RoomTokenDialog` (`initialTab` → abre na aba Formas).
-- Textos: `SWITCH_FORM_TITLE` ("Trocar forma"), `EDIT_FORMS_LABEL` ("Editar formas…").
+- `TokenFormItems({ token, board, interaction, onEditForms? })`, dentro do "Aparência ▸" do menu do token (`TokenLookItems`, `token-look-items.tsx`) logo depois de "Tirar aura" e só com o menu num token sozinho (numa seleção de vários a seção some): separador, o rótulo "Forma" (`DropdownMenuLabel` que nomeia o grupo de rádio) e os itens; só com `token.canControl` e `forms` não vazio (quem não controla recebe `forms: []`). Um `menuitemradio` por forma (`DropdownMenuRadioGroup` com o `activeFormId`), a ativa marcada e o número da tecla (`DropdownMenuShortcut`, 1–8) nas outras; escolher chama `interaction.setTokenForm` com a cena do tabuleiro. Age só nesse token, nunca na seleção.
+- "Editar formas…" (logo abaixo dos rádios) só com `onEditForms` e `useViewerTokenRights(board).of(token).edit` (o mestre, ou quem criou o token solto com a chave de criar). O `TokenContextMenu.onEditForms` vem da `play-room-page`: o estado `tokenDialog` é `TokenDialogRequest = { tokenId, initialTab?: 'forms' }`, espalhado no `RoomTokenDialog` (`initialTab` → abre na aba Formas).
+- Textos: `FORM_SECTION_TITLE` ("Forma"), `EDIT_FORMS_LABEL` ("Editar formas…").
 
 ## Teclas 1–8 (`use-board-keyboard.ts`, `src/lib/board-keys.ts`)
 
@@ -32,5 +32,5 @@ Trocar de forma no mapa (imagem, borda e tamanho guardados na forma; no ligado a
 ## Testes
 
 - Sem DOM: `test/stores/board-reducer-forms.spec.ts`, `test/stores/token-form-flow.spec.ts`, `test/services/token-appearance-commands.spec.ts`, casos em `board-events.spec.ts`, `board-store.spec.ts` (duplicado), `linked-tokens.spec.ts`, `edit-history.spec.ts`, `table-edit-store.spec.ts` (desfazer/refazer) e `board-keys.spec.ts` (`formSlotOf`).
-- Componentes: `test/features/board/token-form-items.spec.tsx` (pelo `TokenContextMenu`), `board-keyboard-forms.spec.tsx` (Ana: a tecla 2 troca e mantém a camada; sem formas, o 2 vai para Objetos) e `play-room-page-forms.spec.tsx` ("Editar formas…" abre na aba Formas).
+- Componentes: `test/features/board/token-form-items.spec.tsx` (pelo `TokenContextMenu`, abrindo "Aparência"), `board-keyboard-forms.spec.tsx` (Ana: a tecla 2 troca e mantém a camada; sem formas, o 2 vai para Objetos) e `play-room-page-forms.spec.tsx` ("Aparência ▸ Editar formas…" abre na aba Formas).
 - Fixtures `test/support/token-form-fixtures.ts`: `LYRA_FORMS` (Lyra base 1×1, "Lobo atroz" 2×2, "Corvo" 0,5), `BASE_FORM_ID`, `WOLF_FORM_ID`, `RAVEN_FORM_ID`, `WOLF_IMAGE_ID`, `shapeshiftingLyra()`, `formChangedAt(versão, campos)` (do grid) e `formSwitchedAt(versão, tokenId)` (sem `box`). `lyra()` já vem com `forms: []` e `activeFormId: null`.
