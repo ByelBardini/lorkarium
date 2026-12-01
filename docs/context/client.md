@@ -21,7 +21,7 @@ SPA React 19 + Vite 8 em `client/` (alias `@/*` → `src/*`). Tela em `src/featu
 | Atalhos da sala e do tabuleiro: F, Esc, ferramentas, câmera, edição                                    | [`board-atalhos.md`](client/board-atalhos.md)                   |
 | Tokens na sala: arraste, teclado, lista "Na cena", detalhe, diálogo e barras                           | [`tokens.md`](client/tokens.md)                                 |
 | Diálogo do token: prévia (lugar da imagem), abas Básico, Barras, Formas, Visão e luz                   | [`token-dialog.md`](client/token-dialog.md)                     |
-| Formas no mapa: `token:formChanged`, `setTokenForm`, desfazer, "Trocar forma", teclas 1–8              | [`token-forms.md`](client/token-forms.md)                       |
+| Formas no mapa: `token:formChanged`, `setTokenForm`, desfazer, "Aparência ▸ Forma", teclas 1–8         | [`token-forms.md`](client/token-forms.md)                       |
 | Enquadramento da borda redonda: a conta, o tabuleiro, as miniaturas, o diálogo e onde abre             | [`token-framing.md`](client/token-framing.md)                   |
 | Chaves de token da mesa: o jogador cria, edita e exclui os seus                                        | [`token-rights.md`](client/token-rights.md)                     |
 | Patrulha do token: relógio do server, poses por timer, traço, editor, menu "Patrulhando"               | [`token-patrols.md`](client/token-patrols.md)                   |

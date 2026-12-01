@@ -28,12 +28,12 @@ describe('play room: token forms', () => {
     await act(() => Promise.resolve());
   });
 
-  it('"Trocar forma ▸ Editar formas…" opens "Editar token" of Lyra on the Formas tab', async () => {
+  it('"Aparência ▸ Editar formas…" opens "Editar token" of Lyra on the Formas tab', async () => {
     deps.boardRenderers
       .latest()
       .emit({ kind: 'tokenMenuRequested', tokenId: LYRA_ID, x: 200, y: 120 });
     const menu = await screen.findByRole('menu', { name: 'Ações de Lyra' });
-    await userEvent.click(within(menu).getByRole('menuitem', { name: 'Trocar forma' }));
+    await userEvent.click(within(menu).getByRole('menuitem', { name: 'Aparência' }));
     await userEvent.click(screen.getByRole('menuitem', { name: 'Editar formas…' }));
 
     const dialog = await screen.findByRole('dialog', { name: 'Editar token' });

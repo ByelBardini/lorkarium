@@ -22,7 +22,7 @@ import { WOLF_FORM_ID, shapeshiftingLyra } from '../../support/token-form-fixtur
 
 const BIA_VIEWER = { userId: BIA_AT_TABLE.userId, role: 'player' } as const;
 
-describe('TokenFormItems ("Trocar forma" in the token menu)', () => {
+describe('TokenFormItems (the "Forma" section of "Aparência ▸")', () => {
   let board: StoreApi<BoardStore>;
   let interaction: StoreApi<BoardInteractionStore>;
   let commands: TableBoardCommandsFake;
@@ -58,15 +58,17 @@ describe('TokenFormItems ("Trocar forma" in the token menu)', () => {
   }
 
   async function openForms(): Promise<void> {
-    await userEvent.click(screen.getByRole('menuitem', { name: 'Trocar forma' }));
+    await userEvent.click(screen.getByRole('menuitem', { name: 'Aparência' }));
   }
 
-  it('lists the three forms as radios, the active one checked and the key on the others', async () => {
+  it('lists the three forms as radios under "Forma", the active one checked and the key on the others', async () => {
     openOn(shapeshiftingLyra());
 
     await openForms();
 
-    const radios = screen.getAllByRole('menuitemradio');
+    const radios = within(screen.getByRole('group', { name: 'Forma' })).getAllByRole(
+      'menuitemradio',
+    );
     expect(radios.map((radio) => radio.textContent)).toEqual(['Lyra', 'Lobo atroz2', 'Corvo3']);
     expect(radios.map((radio) => radio.getAttribute('aria-checked'))).toEqual([
       'true',
@@ -87,16 +89,19 @@ describe('TokenFormItems ("Trocar forma" in the token menu)', () => {
     ]);
   });
 
-  it('a token without forms has no "Trocar forma"', () => {
+  it('a token without forms has no "Forma" section', async () => {
     openOn(shapeshiftingLyra({ forms: [], activeFormId: null }));
+    await openForms();
 
-    expect(screen.queryByRole('menuitem', { name: 'Trocar forma' })).toBeNull();
+    expect(screen.queryByRole('group', { name: 'Forma' })).toBeNull();
+    expect(screen.queryByRole('menuitem', { name: 'Editar formas…' })).toBeNull();
   });
 
-  it('whoever does not control the token has no "Trocar forma"', () => {
+  it('whoever does not control the token has no "Forma" section', async () => {
     openOn(shapeshiftingLyra({ canControl: false }));
+    await openForms();
 
-    expect(screen.queryByRole('menuitem', { name: 'Trocar forma' })).toBeNull();
+    expect(screen.queryByRole('group', { name: 'Forma' })).toBeNull();
   });
 
   it('"Editar formas…" asks for the dialog of that token', async () => {

@@ -77,8 +77,8 @@ describe('TokenContextMenu, "Editar token…"', () => {
     expect(screen.getAllByRole('menuitem')[0]).toHaveTextContent('Editar token…');
   });
 
-  it('asks for the dialog of that token alone, even inside a selection, and closes', async () => {
-    interaction.getState().selectMany([LYRA_ID, 'outro'], { additive: false });
+  it('asks for the dialog of that token alone, outside the selection, and closes', async () => {
+    interaction.getState().selectMany(['outro'], { additive: false });
     openOn(lyra());
 
     await userEvent.click(screen.getByRole('menuitem', { name: 'Editar token…' }));
@@ -86,6 +86,14 @@ describe('TokenContextMenu, "Editar token…"', () => {
     expect(editOf).toEqual([LYRA_ID]);
     expect(closed).toBe(1);
     expect(commands.sent).toEqual([]);
+  });
+
+  it('on a token inside a selection of several there is no "Editar token…"', () => {
+    interaction.getState().selectMany([LYRA_ID, 'outro'], { additive: false });
+    openOn(lyra());
+
+    expect(screen.getByRole('menuitem', { name: 'Aplicar condição…' })).not.toBeNull();
+    expect(screen.queryByRole('menuitem', { name: 'Editar token…' })).toBeNull();
   });
 
   it('a player who controls a token the master made has no "Editar token…"', () => {

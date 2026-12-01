@@ -227,7 +227,12 @@ export const EDIT_SKIPPED = 'Você não tem mais permissão para essa ação; el
 export const NOT_YOUR_TOKEN = 'Esse token não é seu.';
 export const OUT_OF_SCENE = OUT_OF_SCENE_TEXT;
 
-/** The three layers as the toolbar and the "Mover para camada" menu name them. */
+/** The token menu's group of what changes how the token is drawn. */
+export const LOOK_GROUP_TITLE = 'Aparência';
+/** The master's token menu group that moves the targets to a layer. */
+export const LAYER_GROUP_TITLE = 'Camada';
+
+/** The three layers as the toolbar and the token menu's "Camada ▸" name them. */
 export const LAYER_LABEL: Readonly<Record<TokenLayerDto, string>> = {
   tokens: 'Tokens',
   objects: 'Objetos',
