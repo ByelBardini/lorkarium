@@ -70,6 +70,7 @@ import { createEffectAreaStyleStore } from '@/stores/effect-area-style-store';
 import { createWallStyleStore } from '@/stores/wall-style-store';
 import { createLightColorStore } from '@/stores/light-color-store';
 import { createAuraMotionStore } from '@/stores/aura-motion-store';
+import { createFogLookStore, followFogLook } from '@/stores/fog-look-store';
 import { createLightReachStore } from '@/stores/light-reach-store';
 import { createRoomLayoutStore } from '@/stores/room-layout-store';
 import { sessionStore } from '@/stores/session-store';
@@ -109,6 +110,8 @@ const perfProbe =
     : null;
 // One "Animar auras" for the toolbar and the board renderer.
 const auraMotion = createAuraMotionStore(browserStorage);
+// One "Névoa leve" for the toolbar and every board renderer, which follows its toggles.
+const fogLook = createFogLookStore(browserStorage);
 // Its own chunk: login and home never download PixiJS; the first board fetches it once.
 const loadPixiBoard = chunkLoaderOf(() => import('@/renderer/pixi-board-renderer'));
 const loadTextureCache = chunkLoaderOf(() => import('@/renderer/pixi-texture-cache'));
@@ -230,11 +233,15 @@ const router = createBrowserRouter(
     lightReach: createLightReachStore(browserStorage),
     lightColor: createLightColorStore(browserStorage),
     auraMotion,
+    fogLook,
     createBoardRenderer: async (onIntent) =>
-      (await loadPixiBoard()).createPixiBoardRenderer(
-        onIntent,
-        perfProbe ?? NO_PERF_PROBE,
-        () => auraMotion.getState().animated,
+      followFogLook(
+        fogLook,
+        (await loadPixiBoard()).createPixiBoardRenderer(
+          onIntent,
+          perfProbe ?? NO_PERF_PROBE,
+          () => auraMotion.getState().animated,
+        ),
       ),
     boardCommands,
     pings: new RealtimePingCommands(new BoardCommandSender(realtime, newActionId)),
