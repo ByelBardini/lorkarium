@@ -1,7 +1,13 @@
 /** What the board redraws (the whole view, a token, the zoom-bound overlays, the grid lines, a
- *  condition strip) and the zoom events that reach it. */
+ *  condition strip, a fog sheet baked) and the zoom events that reach it. */
 export type PerfMetric =
-  'view.draw' | 'token.redraw' | 'overlays.draw' | 'grid.draw' | 'zoom.event' | 'strip.redraw';
+  | 'view.draw'
+  | 'token.redraw'
+  | 'overlays.draw'
+  | 'grid.draw'
+  | 'zoom.event'
+  | 'strip.redraw'
+  | 'fog.bake';
 
 const METRICS: readonly PerfMetric[] = [
   'view.draw',
@@ -10,10 +16,12 @@ const METRICS: readonly PerfMetric[] = [
   'grid.draw',
   'zoom.event',
   'strip.redraw',
+  'fog.bake',
 ];
 
-/** A level measured now and then, not counted: the texture memory of the scene in MB. */
-export type PerfGauge = 'texture.mb';
+/** A level measured now and then, not counted: the texture memory of the scene in MB, and
+ *  whether the WebGL back buffer (the explored color wash) is on (1) or off (0). */
+export type PerfGauge = 'texture.mb' | 'fog.backBuffer';
 
 /** The frames of the window, per second since the last snapshot each redraw, and the last value
  *  of each gauge (a gauge never measured is absent, not 0). */
@@ -40,6 +48,7 @@ function zeroCounts(): Record<PerfMetric, number> {
     'grid.draw': 0,
     'zoom.event': 0,
     'strip.redraw': 0,
+    'fog.bake': 0,
   };
 }
 

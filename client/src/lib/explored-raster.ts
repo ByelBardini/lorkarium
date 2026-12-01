@@ -30,21 +30,39 @@ let lastRaster: Readonly<{ sightKey: string; map: ExploredMap }> | null = null;
  *  Example: `newRunsOf(explored, rasterOfView(view.fog))` */
 export function rasterOfView(fog: FogView): ExploredMap {
   if (lastRaster?.sightKey === fog.sightKey) return lastRaster.map;
-  const map = rasterOf(fog);
+  const map = rasterScanningRows(fog, skipRow);
   lastRaster = { sightKey: fog.sightKey, map };
   return map;
 }
 
-function rasterOf(fog: FogView): ExploredMap {
+/** The raster of `rasterOfView` with no memory, telling `onRow` each subcell row it scans: the
+ *  module's inner door, so a spec can count the rows a sight costs.
+ *
+ *  Example: `rasterScanningRows(fog, (row) => rows.push(row))` */
+export function rasterScanningRows(fog: FogView, onRow: (row: number) => void): ExploredMap {
   const empty = exploredMapOf(fog.width / CELL_WORLD_SIZE, fog.height / CELL_WORLD_SIZE);
   const outlines = fogOutlinesOf(fog);
   const runs: ExploredRun[] = [];
-  for (let row = 0; row < empty.height; row++) {
+  const [first, last] = rowsOf([...outlines.seen, ...outlines.lit], empty.height);
+  for (let row = first; row <= last; row++) {
+    onRow(row);
     const y = (row + 0.5) * SUBCELL;
     for (const [from, to] of openSpansAt(outlines, y, empty.width))
       runs.push([row, from, to - from]);
   }
   return mapWithRuns(empty, runs);
+}
+
+function skipRow(): void {}
+
+// The first and the last subcell row whose center falls between the top and the bottom of some
+// outline, inside the scene; none open gives first = Infinity, an empty range. The light needs no
+// sight line to widen it: what it lights only counts inside one, so the lit outlines bound it.
+function rowsOf(outlines: Outlines, height: number): readonly [first: number, last: number] {
+  const top = Math.min(...outlines.map((outline) => outline.top));
+  const bottom = Math.max(...outlines.map((outline) => outline.bottom));
+  const first = Math.max(0, Math.ceil(top / SUBCELL - 0.5));
+  return [first, Math.min(height - 1, Math.floor(bottom / SUBCELL - 0.5))];
 }
 
 function fogOutlinesOf(fog: FogView): FogOutlines {

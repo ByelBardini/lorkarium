@@ -7,6 +7,7 @@ const NOTHING: Record<PerfMetric, number> = {
   'grid.draw': 0,
   'zoom.event': 0,
   'strip.redraw': 0,
+  'fog.bake': 0,
 };
 
 /** A probe whose snapshot is set by the spec; it also totals every count it was fed (`counts`)

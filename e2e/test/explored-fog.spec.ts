@@ -32,6 +32,11 @@ const COLORLESS = 0.03;
 // The player's grate line (thin, dashed, translucent) over the floor beside it: ~0.03 in sight,
 // ~0.07 explored. A player gets no wall line (it reads as the edge of the fog): ~0.01 at most.
 const LINE_SHOWN = 0.02;
+// "Névoa leve" drops the colorless pass: the explored ember keeps its tone (~0.03 red over blue,
+// ~0.06 luminance), still a quarter lit. COLORLESS lets that tone through; NO_TONE is r = g = b.
+const TINTED = 0.02;
+const LIGHT_DIMMED = 0.08;
+const NO_TONE = 0.01;
 
 function luminanceOf({ r, g, b }: Channels): number {
   return 0.2126 * r + 0.7152 * g + 0.0722 * b;
@@ -194,6 +199,52 @@ async function lookAndComeBack(bia: Page): Promise<void> {
   await expect.poll(() => lineContrast(bia, GRATE_COL)).toBeGreaterThan(LINE_SHOWN);
   await walkLyra(bia, LOOKOUT, HOME);
 }
+
+function fogLookButton(bia: Page): Locator {
+  return bia
+    .getByRole('toolbar', { name: 'Ferramentas do tabuleiro' })
+    .getByRole('button', { name: 'Névoa leve' });
+}
+
+async function expectColorlessExplored(bia: Page): Promise<void> {
+  await expect.poll(() => squareLuminance(bia)).toBeGreaterThan(DARK);
+  await expect.poll(() => squareRedOverBlue(bia)).toBeLessThan(NO_TONE);
+}
+
+async function expectTintedExplored(bia: Page): Promise<void> {
+  await expect.poll(() => squareRedOverBlue(bia)).toBeGreaterThan(TINTED);
+  await expect.poll(() => squareLuminance(bia)).toBeGreaterThan(DARK);
+  await expect.poll(() => squareLuminance(bia)).toBeLessThan(LIGHT_DIMMED);
+}
+
+test('light fog: the explored keeps the ember tone while dark, the choice survives F5, and turning it off brings the colorless back', async ({
+  newPlayerPage,
+}) => {
+  test.setTimeout(240_000);
+  const admin = await newPlayerPage(WIDE_ROOM);
+  const bia = await newPlayerPage(WIDE_ROOM);
+  await openTheStage(admin, bia);
+  await lookAndComeBack(bia);
+  await expectColorlessExplored(bia);
+
+  const lightFog = fogLookButton(bia);
+  await expect(lightFog).toHaveAttribute('aria-pressed', 'false');
+  await lightFog.click();
+  await expect(lightFog).toHaveAttribute('aria-pressed', 'true');
+  await expectTintedExplored(bia);
+  await test
+    .info()
+    .attach('névoa leve', { body: await bia.screenshot(), contentType: 'image/png' });
+
+  // The choice is per browser (localStorage): F5 keeps it, and the tone with it.
+  await reloadBia(bia);
+  await expect(fogLookButton(bia)).toHaveAttribute('aria-pressed', 'true');
+  await expectTintedExplored(bia);
+
+  await fogLookButton(bia).click();
+  await expect(fogLookButton(bia)).toHaveAttribute('aria-pressed', 'false');
+  await expectColorlessExplored(bia);
+});
 
 test('explored fog: what Bia saw stays dark and colorless with the grate line after F5, the master erases it, and with the memory off nothing is kept', async ({
   newPlayerPage,

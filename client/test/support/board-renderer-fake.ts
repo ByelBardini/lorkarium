@@ -2,6 +2,7 @@ import { cell, type Cell } from '@lorkarium/game-core';
 import { act } from '@testing-library/react';
 import type { BoardView } from '@/renderer/board-view';
 import type { Camera } from '@/renderer/camera';
+import type { FogLook } from '@/renderer/pixi-fog-layer';
 import type {
   BoardIntent,
   BoardIntentListener,
@@ -117,6 +118,13 @@ export class BoardRendererFake implements BoardRenderer {
 
   resume(): void {
     this.pauses.push('resume');
+  }
+
+  /** The last `setFogLook` (`null`: never called). */
+  fogLook: FogLook | null = null;
+
+  setFogLook(look: FogLook): void {
+    this.fogLook = look;
   }
 
   destroy(): void {

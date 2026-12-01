@@ -43,11 +43,12 @@ import { listenTo, pointOf, prefersReducedMotion, wheelFields } from './dom-inpu
 import { HoverReport, tokenScreenRect, type HoveredToken } from './hover-report';
 import { hoverRouteOf, menuIntentOf, menuRouteOf } from './press-route';
 import { PrimaryPress, type PressContext, type PressPoint } from './primary-press';
+import { pressPointAt } from './press-point';
 import { tokenCenterOf } from './token-box';
 import { PixiDrawingLayer } from './pixi-drawing-layer';
 import { PixiEffectAreaLayer } from './pixi-effect-area-layer';
 import { PixiBoardOverlays } from './pixi-board-overlays';
-import { PixiFogLayer } from './pixi-fog-layer';
+import { PixiFogLayer, type FogLook } from './pixi-fog-layer';
 import { PixiLightTintLayer } from './pixi-light-tint-layer';
 import { PixiPingLayer, type PingFrame } from './pixi-ping-layer';
 import { PixiSpeechLayer } from './pixi-speech-layer';
@@ -97,7 +98,7 @@ class PixiBoardRenderer implements BoardRenderer {
   private readonly drawings = new PixiDrawingLayer();
   private readonly effectAreas = new PixiEffectAreaLayer();
   private readonly lightTint = new PixiLightTintLayer();
-  private readonly fog = new PixiFogLayer();
+  private readonly fog: PixiFogLayer;
   private readonly pings = new PixiPingLayer(prefersReducedMotion);
   private readonly speech = new PixiSpeechLayer();
   private readonly overlays: PixiBoardOverlays;
@@ -140,6 +141,7 @@ class PixiBoardRenderer implements BoardRenderer {
     const beneath = this.effectAreas.under(this.drawings.layer);
     this.textureGauge = new PixiTextureGauge(probe);
     const { textures, auraSources } = this;
+    this.fog = new PixiFogLayer(probe);
     this.overlays = new PixiBoardOverlays(onIntent, () => textures, this.fog);
     this.tokens = new PixiTokenLayer(prefersReducedMotion, beneath, textures, probe, auraSources);
     this.press = new PrimaryPress({
@@ -226,6 +228,12 @@ class PixiBoardRenderer implements BoardRenderer {
     this.paused = false;
     this.frame.sceneTouched();
     this.app?.ticker.start();
+  }
+
+  // Only kept and marked: the fog bakes again once, on the next frame.
+  setFogLook(look: FogLook): void {
+    this.fog.setLook(look);
+    this.frame.viewChanged();
   }
 
   // Kept and marked: a burst of views in one frame is drawn once, by the ticker.
@@ -378,14 +386,10 @@ class PixiBoardRenderer implements BoardRenderer {
 
   private showCursor(): void {
     if (!this.app || !this.view) return;
-    const drawKind = this.view.sketch?.kind ?? null;
+    const { tool, sketch, wallMode } = this.view;
+    const drawKind = sketch?.kind ?? null;
     const panning = this.rightDrag?.panning ?? false;
-    this.app.canvas.style.cursor = boardCursorOf({
-      tool: this.view.tool,
-      drawKind,
-      panning,
-      wallMode: this.view.wallMode,
-    });
+    this.app.canvas.style.cursor = boardCursorOf({ tool, drawKind, panning, wallMode });
   }
 
   private onWheel(event: WheelEvent): void {
@@ -461,12 +465,7 @@ class PixiBoardRenderer implements BoardRenderer {
   }
 
   private pressPointOf(event: PointerEvent): PressPoint {
-    const { shiftKey, altKey, ctrlKey, metaKey, timeStamp: time } = event;
-    const keys = { shiftKey, altKey, ctrlKey, metaKey };
-    const screen = pointOf(event);
-    const world = this.worldOf(event);
-    const cell = this.view ? cellAtWorld(this.view.grid.cells, world) : null;
-    return { screen, world, cell, ...keys, time };
+    return pressPointAt(event, this.shown, this.view?.grid.cells ?? null);
   }
 
   private auraFrame(): AuraMotionFrame {

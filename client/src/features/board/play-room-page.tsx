@@ -65,6 +65,7 @@ import type { EffectAreaStyleStore } from '@/stores/effect-area-style-store';
 import type { WallStyleStore } from '@/stores/wall-style-store';
 import type { LightColorStore } from '@/stores/light-color-store';
 import type { AuraMotionStore } from '@/stores/aura-motion-store';
+import type { FogLookStore } from '@/stores/fog-look-store';
 import type { LightReachStore } from '@/stores/light-reach-store';
 import type { BoardStore } from '@/stores/board-store';
 import type { CharactersStore } from '@/stores/characters-store';
@@ -128,6 +129,8 @@ export type PlayRoomPageProps = Readonly<{
   lightColor: StoreApi<LightColorStore>;
   /** "Animar auras" in this browser (the toolbar's button). */
   auraMotion: StoreApi<AuraMotionStore>;
+  /** "Névoa leve" in this browser (the toolbar's button). */
+  fogLook: StoreApi<FogLookStore>;
   clipboard: Clipboard;
   createBoardRenderer: CreateBoardRenderer;
   boardCommands: TableBoardCommands;
@@ -530,6 +533,7 @@ export function PlayRoomPage(props: PlayRoomPageProps): React.JSX.Element {
                 renderer={renderer}
                 role={role}
                 auraMotion={props.auraMotion}
+                fogLook={props.fogLook}
                 setupLock={setupLock}
                 onConfigure={() => setSceneDialog(true)}
                 onNewToken={() => setTokenDialog({ tokenId: null })}

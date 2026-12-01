@@ -1,54 +1,74 @@
 import 'pixi.js/advanced-blend-modes';
-import { EXPLORED_SUBDIVISION, runsOfMap, type ExploredMap, type Wall } from '@lorkarium/game-core';
-import { BlurFilter, Container, Graphics, Sprite, Texture, type RenderTexture } from 'pixi.js';
-import { CELL_WORLD_SIZE, type Point } from './camera';
-import { exploredKnownAreaOf } from './explored-known-area';
+import {
+  EXPLORED_SUBDIVISION,
+  newRunsOf,
+  runsOfMap,
+  type ExploredMap,
+  type ExploredRun,
+} from '@lorkarium/game-core';
+import { Container, Sprite, Texture } from 'pixi.js';
+import { NO_PERF_PROBE, type PerfProbe } from '@/lib/perf-probe';
+import { CELL_WORLD_SIZE } from './camera';
+import { exploredOnlyGrew, KnownAreaMemory } from './explored-known-area';
+import { FogMemorySheet, type MemoryStep } from './fog-memory-sheet';
+import { FogSheet, type FogRenderer, type SheetMemory, type SheetOpenings } from './fog-sheet';
 import type { FogRect, FogView } from './fog-view';
-import { SceneRenderTexture, sceneTextureResolution } from './scene-render-texture';
+import { sceneTextureResolution } from './scene-render-texture';
 import { WALL_LINE_SCREEN_PX } from './wall-view';
 
-const FOG_COLOR = 0x000000;
 const PENUMBRA_ALPHA = 0.55;
 // The penumbra sheet covers the explored part too: 45% of light × (1 − this) leaves 25%.
 const EXPLORED_ALPHA = 1 - 0.25 / (1 - PENUMBRA_ALPHA);
-// Every edge of the fog fades over half a cell (world px).
-const FADE_WORLD = CELL_WORLD_SIZE / 2;
 const SUBCELL_WORLD = CELL_WORLD_SIZE / EXPLORED_SUBDIVISION;
 // The zoom of the known area goes in steps of a quarter octave: rebaked only when the step changes.
 const KNOWN_ZOOM_STEPS_PER_OCTAVE = 4;
 
-type FogAreas = FogView['dim'];
+export type { FogRenderer } from './fog-sheet';
 
-/** What the fog bakes its sheets with: the app's renderer, or a fake in the specs. The back
- *  buffer (WebGL only) is what the color wash of the explored sheet blends against. */
-export interface FogRenderer {
-  render(options: Readonly<{ container: Container; target: RenderTexture; clear: boolean }>): void;
-  backBuffer?: { useBackBuffer: boolean };
-}
+/** How the fog looks: its edges `fade` (the blur) and the explored part's color is washed out
+ *  (`wash`, the `saturation` sprite over the WebGL back buffer). "Névoa leve" turns both off. */
+export type FogLook = Readonly<{ fade: boolean; wash: boolean }>;
+
+const FULL_LOOK: FogLook = { fade: true, wash: true };
 
 /** The fog on the canvas: three sheets of the scene's size. At 55% with the bright openings
  *  erased; the explored one (to ~75% dark, its color washed out) with what is seen now erased; and
  *  the opaque one with what is seen now and what was explored erased. Each sheet is baked into a
- *  texture when what it reads changes, its openings faded by a blur of half a cell, and shown as a
- *  plain sprite: no mask nor filter on the board. The explored sheet shows twice (a `saturation`
- *  sprite that washes the color under it and a dark one) and only with a memory to show: its blend
- *  needs the WebGL back buffer, turned on only then. Above the board and its tokens, under the
- *  ruler, the handles and the walls. Proven by `pixi-fog-layer.spec.ts` and the e2e.
+ *  texture when what it reads changes, its openings faded by a blur of half a cell that runs only
+ *  a reach around them, and shown as a plain sprite: no mask nor filter on the board. The memory
+ *  of the opaque sheet accumulates in a texture of its own (`FogMemorySheet`) that takes only the
+ *  new strips; the opaque sheet copies it and opens what is seen now over it, so a step costs what
+ *  was walked, not what was ever explored. The explored sheet shows twice (a `saturation` sprite
+ *  that washes the color under it and a dark one) and only with a memory to show: its blend needs
+ *  the WebGL back buffer, turned on only then. Above the board and its tokens, under the ruler,
+ *  the handles and the walls. Every bake counts `fog.bake` on the probe, and the back buffer
+ *  switch is gauged as `fog.backBuffer` (the `?perf=1` panel). `setLook` turns the fade and the
+ *  wash off ("Névoa leve"). Proven by `pixi-fog-layer.spec.ts`, `pixi-fog-layer-look.spec.ts` and
+ *  the e2e.
  *
- *  Example: `fog.sync(view.fog, app.renderer)` */
+ *  Example: `new PixiFogLayer(probe).sync(view.fog, app.renderer)` */
 export class PixiFogLayer {
   readonly container = new Container();
-  private readonly dimmed = new FogSheet({ alpha: PENUMBRA_ALPHA });
-  private readonly explored = new FogSheet({ alpha: 1 });
+  private readonly dimmed: FogSheet;
+  private readonly explored: FogSheet;
   private readonly washed = new Sprite(Texture.EMPTY);
-  private readonly dark = new FogSheet({ alpha: 1 });
+  private readonly dark: FogSheet;
+  private readonly darkMemory: FogMemorySheet;
   // Never shown: the mask of the player's wall lines, so a line on the edge is not cut in half.
-  private readonly known = new FogSheet({ alpha: 0, fade: false });
+  private readonly known: FogSheet;
+  private readonly knownMemory: FogMemorySheet;
   private readonly memory = new ExploredRects();
-  private readonly knownMemory = new KnownMemory();
+  private readonly knownArea_ = new KnownAreaMemory();
   private synced: Readonly<{ fog: FogView; renderer: FogRenderer }> | null = null;
+  private look = FULL_LOOK;
 
-  constructor() {
+  constructor(private readonly probe: PerfProbe = NO_PERF_PROBE) {
+    this.dimmed = new FogSheet({ alpha: PENUMBRA_ALPHA }, probe);
+    this.explored = new FogSheet({ alpha: 1 }, probe);
+    this.dark = new FogSheet({ alpha: 1 }, probe);
+    this.darkMemory = new FogMemorySheet({ fade: true }, probe);
+    this.known = new FogSheet({ alpha: 0, fade: false }, probe);
+    this.knownMemory = new FogMemorySheet({ fade: false }, probe);
     this.washed.blendMode = 'saturation';
     this.explored.sprite.alpha = EXPLORED_ALPHA;
     const { dimmed, washed, explored, dark } = this;
@@ -64,48 +84,64 @@ export class PixiFogLayer {
     this.dimmed.bake(renderer, fog, fog.sightKey, { own: bright, lit: fog.lit.bright });
     if (remembers) this.explored.bake(renderer, fog, fog.sightKey, seenNowOf(fog));
     this.washed.texture = this.explored.sprite.texture;
-    this.dark.bake(renderer, fog, fog.key, this.knownOpeningsOf(fog));
+    const step = this.memory.of(fog.explored);
+    const memory = memoryOf(this.darkMemory.sync(renderer, fog, step), step);
+    this.dark.bake(renderer, fog, fog.key, seenNowOf(fog), memory);
+  }
+
+  /** Takes `look` from the next `sync` on: another fade bakes every sheet and the memory again
+   *  (once); the wash only shows (and the back buffer only turns on) with `wash`. Safe before
+   *  any `sync`.
+   *
+   *  Example: `fog.setLook({ fade: false, wash: false })` */
+  setLook(look: FogLook): void {
+    this.look = look;
+    for (const sheet of [this.dimmed, this.explored, this.dark, this.darkMemory]) {
+      sheet.setFade(look.fade);
+    }
   }
 
   /** What the viewer sees now or explored (white where known, clear elsewhere), with no fade, for
    *  the last synced fog. The explored subcells stop at the walls in them, and everything grows by
    *  half a wall line at `zoom`: a line on the edge of sight shows whole, while the back face of a
-   *  wall and the end of a wall crossing it stay under the line itself. Baked only when asked (the
-   *  player's wall lines), once per `key` and zoom step; the empty texture without fog.
+   *  wall and the end of a wall crossing it stay under the line itself. The memory accumulates in
+   *  a texture of its own (redrawn whole on a new zoom step). Baked only when asked (the player's
+   *  wall lines), once per `key` and zoom step; the empty texture without fog.
    *
    *  Example: `walls.draw(views, doors, zoom, fog.knownArea(zoom))` */
   knownArea(zoom: number): Texture {
     if (!this.synced) return Texture.EMPTY;
     const { fog, renderer } = this.synced;
     const grow = knownGrowOf(zoom, sceneTextureResolution(fog.width, fog.height));
-    const memory = this.knownMemory.of(fog.explored, fog.walls);
-    const openings = { ...seenNowOf(fog), rects: memory.rects, pieces: memory.pieces, grow };
-    this.known.bake(renderer, fog, `${fog.key}|${grow}`, openings);
+    const step = this.knownArea_.of(fog.explored, fog.walls);
+    const memory = memoryOf(this.knownMemory.sync(renderer, fog, step, grow), step);
+    this.known.bake(renderer, fog, `${fog.key}|${grow}`, { ...seenNowOf(fog), grow }, memory);
     return this.known.sprite.texture;
   }
 
   destroy(): void {
-    this.dimmed.destroy();
-    this.explored.destroy();
-    this.dark.destroy();
-    this.known.destroy();
-  }
-
-  private knownOpeningsOf(fog: FogView): SheetOpenings {
-    return { ...seenNowOf(fog), rects: this.memory.of(fog.explored) };
+    for (const sheet of [this.dimmed, this.explored, this.dark, this.known]) sheet.destroy();
+    this.darkMemory.destroy();
+    this.knownMemory.destroy();
   }
 
   private showMemory(fog: FogView | null, renderer: FogRenderer): boolean {
-    const remembers = fog !== null && this.memory.of(fog.explored).length > 0;
-    this.washed.visible = remembers;
+    const remembers = fog !== null && this.memory.of(fog.explored).rects.length > 0;
+    const washes = remembers && this.look.wash;
+    this.washed.visible = washes;
     this.explored.sprite.visible = remembers;
-    if (renderer.backBuffer) renderer.backBuffer.useBackBuffer = remembers;
+    if (renderer.backBuffer) renderer.backBuffer.useBackBuffer = washes;
+    this.probe.gauge('fog.backBuffer', washes ? 1 : 0);
     return remembers;
   }
 }
 
 function seenNowOf(fog: FogView): SheetOpenings {
   return { own: [fog.dim, fog.blockerHoles.dim], lit: fog.lit.dim };
+}
+
+function memoryOf(texture: Texture | null, area: MemoryStep): SheetMemory | null {
+  return texture && { texture, area };
 }
 
 // Half a wall line at `zoom` (rounded up to its step: a hair thinner, never past the line), and
@@ -116,120 +152,32 @@ function knownGrowOf(zoom: number, resolution: number): number {
   return Math.max(WALL_LINE_SCREEN_PX / 2 / stepped, 0.5 / resolution);
 }
 
-/** A sheet's look: its fog `alpha` (0: clear, the openings drawn white on it) and whether its
- *  openings fade (erased through the blur). */
-type SheetStyle = Readonly<{ alpha: number; fade?: boolean }>;
+const NO_STEP: MemoryStep = { rects: [], pieces: [], added: null };
 
-type SheetOpenings = Readonly<{
-  own: readonly FogAreas[];
-  lit: FogAreas;
-  /** Opened as they are, with the viewer's tokens (the explored subcells). */
-  rects?: readonly FogRect[];
-  /** Opened as they are too (the explored subcells a wall crosses, cut at it). */
-  pieces?: FogAreas;
-  /** How far every opening grows (world px; absent: not at all). */
-  grow?: number;
-}>;
-
-// One sheet baked into a texture: the fog color with (own ∪ holes ∪ bodies ∪ rects) ∪
-// (lit ∩ sight lines) erased out of it, through the fade; or, without fade, those drawn white.
-class FogSheet {
-  readonly sprite = new Sprite(Texture.EMPTY);
-  private readonly drawing = new Container();
-  private readonly sheet = new Graphics();
-  private readonly openings = new Container();
-  private readonly own = new Graphics();
-  private readonly lit = new Graphics();
-  private readonly sightLines = new Graphics();
-  // Drawn smaller on a big scene: a blurred edge does not show in the fog.
-  private readonly target = new SceneRenderTexture();
-  // The children draw plainly into the blur; its last pass erases them out of the sheet.
-  private readonly fade = new BlurFilter({ resolution: 'inherit' });
-  private baked: string | null = null;
-
-  constructor(private readonly style: SheetStyle) {
-    this.fade.blendMode = 'erase';
-    this.openings.addChild(this.own, this.lit, this.sightLines);
-    this.lit.mask = this.sightLines;
-    this.drawing.addChild(this.sheet, this.openings);
-  }
-
-  bake(renderer: FogRenderer, fog: FogView, key: string, openings: SheetOpenings): void {
-    if (this.baked === key) return;
-    this.baked = key;
-    const target = this.target.of(fog.width, fog.height);
-    const { alpha, fade = true } = this.style;
-    this.sheet.clear();
-    if (alpha > 0) this.sheet.rect(0, 0, fog.width, fog.height).fill({ color: FOG_COLOR, alpha });
-    this.drawOpenings(fog, openings);
-    this.fade.strength = FADE_WORLD * target.source.resolution;
-    this.openings.filters = fade ? [this.fade] : null;
-    renderer.render({ container: this.drawing, target, clear: true });
-    this.openings.filters = null;
-    this.sprite.texture = target;
-  }
-
-  destroy(): void {
-    this.target.destroy();
-    this.fade.destroy();
-  }
-
-  private drawOpenings(fog: FogView, openings: SheetOpenings): void {
-    const { own, lit, rects = [], pieces = [], grow = 0 } = openings;
-    this.own.clear();
-    for (const areas of [...own, pieces]) fillAreas(this.own, areas, grow);
-    fillHoles(this.own, fog.holes, grow);
-    fillHoles(this.own, rects, grow);
-    fillAreas(this.lit.clear(), lit, grow);
-    fillAreas(this.sightLines.clear(), fog.sightLines, grow);
-  }
-}
-
-// The explored subcells as rectangles (one per strip), worked out once per map.
+// The explored subcells as rectangles (one per strip), worked out once per map: a map that only
+// grew adds the rectangles of its new strips alone.
 class ExploredRects {
   private map: ExploredMap | null = null;
-  private rects: readonly FogRect[] = [];
+  private step = NO_STEP;
 
-  of(map: ExploredMap | null): readonly FogRect[] {
-    if (map === this.map) return this.rects;
+  of(map: ExploredMap | null): MemoryStep {
+    if (map === this.map) return this.step;
+    const before = this.map;
     this.map = map;
-    this.rects = map ? runsOfMap(map).map(rectOfRun) : [];
-    return this.rects;
+    this.step = map ? this.stepTo(before, map) : NO_STEP;
+    return this.step;
+  }
+
+  private stepTo(before: ExploredMap | null, map: ExploredMap): MemoryStep {
+    if (!before || !exploredOnlyGrew(before, map)) {
+      return { rects: runsOfMap(map).map(rectOfRun), pieces: [], added: null };
+    }
+    const rects = newRunsOf(before, map).map(rectOfRun);
+    return { rects: [...this.step.rects, ...rects], pieces: [], added: { rects, pieces: [] } };
   }
 }
 
-type KnownMemoryArea = ReturnType<typeof exploredKnownAreaOf>;
-const NO_MEMORY: KnownMemoryArea = { rects: [], pieces: [] };
-
-// The explored subcells cut at the walls (the known area), worked out once per map and walls.
-class KnownMemory {
-  private read: Readonly<{ map: ExploredMap | null; walls: readonly Wall[] }> | null = null;
-  private area = NO_MEMORY;
-
-  of(map: ExploredMap | null, walls: readonly Wall[]): KnownMemoryArea {
-    if (this.read?.map === map && this.read.walls === walls) return this.area;
-    this.read = { map, walls };
-    this.area = map ? exploredKnownAreaOf(map, walls) : NO_MEMORY;
-    return this.area;
-  }
-}
-
-function rectOfRun([row, start, length]: readonly [number, number, number]): FogRect {
+function rectOfRun([row, start, length]: ExploredRun): FogRect {
   const y = row * SUBCELL_WORLD;
   return { x: start * SUBCELL_WORLD, y, width: length * SUBCELL_WORLD, height: SUBCELL_WORLD };
-}
-
-// `grow` (world px) widens each area by a stroke twice as wide around its edge.
-function fillAreas(graphics: Graphics, areas: FogAreas, grow: number): void {
-  for (const area of areas) {
-    if (area.length < 3) continue;
-    graphics.poly(area.flatMap(({ x, y }: Point) => [x, y])).fill(0xffffff);
-    if (grow > 0) graphics.stroke({ width: 2 * grow, color: 0xffffff, join: 'round' });
-  }
-}
-
-function fillHoles(graphics: Graphics, holes: readonly FogRect[], grow: number): void {
-  for (const { x, y, width, height } of holes) {
-    graphics.rect(x - grow, y - grow, width + 2 * grow, height + 2 * grow).fill(0xffffff);
-  }
 }

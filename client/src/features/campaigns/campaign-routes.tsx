@@ -138,6 +138,7 @@ function tableRoute({
   lightReach,
   lightColor,
   auraMotion,
+  fogLook,
   clipboard,
   createBoardRenderer,
   boardCommands,
@@ -199,6 +200,7 @@ function tableRoute({
                       lightReach={lightReach}
                       lightColor={lightColor}
                       auraMotion={auraMotion}
+                      fogLook={fogLook}
                       clipboard={clipboard}
                       createBoardRenderer={createBoardRenderer}
                       boardCommands={boardCommands}
