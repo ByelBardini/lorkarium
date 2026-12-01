@@ -19,6 +19,8 @@ export type ImagePickerProps = Readonly<{
   removeLabel?: string;
   disabled?: boolean;
   onBusyChange?: (busy: boolean) => void;
+  /** `'large'` shows the image at the full width in 4:3 (a scene background); `'thumb'` by default. */
+  preview?: 'thumb' | 'large';
   /** The drag-and-zoom area of the crop dialog (photo, cover, banner); a spec passes a fake. */
   cropArea?: CropAreaComponent;
 }>;
@@ -51,13 +53,7 @@ export function ImagePicker(props: ImagePickerProps): React.JSX.Element {
         }}
         className="flex flex-col items-center gap-3 rounded-lg border border-dashed border-input bg-card px-3 py-4 text-center outline-none focus-visible:border-primary"
       >
-        {value && (
-          <img
-            src={assetUrlOf(value)}
-            alt="Imagem escolhida"
-            className="size-16 rounded-md border border-border object-contain"
-          />
-        )}
+        <ChosenImage value={value} preview={props.preview ?? 'thumb'} />
         <p id={hintId} className="text-[13px] text-muted-foreground">
           Solte a imagem aqui ou cole com Ctrl+V.{' '}
           {animatesImage(purpose) ? 'PNG, JPEG, WebP ou GIF animado' : 'PNG, JPEG ou WebP'}, até 20
@@ -72,6 +68,29 @@ export function ImagePicker(props: ImagePickerProps): React.JSX.Element {
       />
       <ImageCropStep sender={sender} cropArea={props.cropArea} />
     </fieldset>
+  );
+}
+
+type ChosenImageProps = Readonly<{ value: string | null; preview: 'thumb' | 'large' }>;
+
+function ChosenImage({ value, preview }: ChosenImageProps): React.JSX.Element | null {
+  const large = preview === 'large';
+  if (value === null && !large) return null;
+  // The empty large space keeps the area's height, so choosing an image does not move the form.
+  if (value === null)
+    return (
+      <div data-slot="image-picker-empty" className="aspect-[4/3] w-full rounded-md bg-muted" />
+    );
+  return (
+    <img
+      src={assetUrlOf(value)}
+      alt="Imagem escolhida"
+      className={
+        large
+          ? 'aspect-[4/3] w-full rounded-md object-contain'
+          : 'size-16 rounded-md border border-border object-contain'
+      }
+    />
   );
 }
 
