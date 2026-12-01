@@ -47,6 +47,22 @@ Patrulha (2026-11-08, mediana de 3 antes/depois, com outra sessão rodando teste
 
 Legibilidade do balão (2026-10-28, uma rodada antes/depois sob carga): Hanken 14 semibold substitui a serifa itálica; só o estilo usado ao criar a bolha muda, sem medição de texto por quadro. Régua 0,37/0,66 ms, arraste remoto 0,68/1,05 ms, olho anda uma casa 10,03/10,43 ms, aura muda 13,03/10,44 ms, build frio 39,99/51,09 ms. Os caminhos locais seguem no orçamento; o olho já excedia 8 ms antes. Estes benches não medem rasterização da fonte; os specs conferem zero leitura do relógio e zero construção sem balão, e nenhuma reconstrução/render extra com bolha e câmera paradas.
 
+## Névoa explorada, antes das otimizações (2026-11-30)
+
+`explored-fog.bench.ts`, `mean` em ms, mediana de 3, nada mais rodando na máquina. O olho do jogador anda uma casa com 10% e com 80% da masmorra lembrados.
+
+| Caso                                               | 10%  | 80%  |
+| -------------------------------------------------- | ---- | ---- |
+| `rasterOfView` de uma visão nova                   | 8,43 | 8,73 |
+| `newRunsOf` + `mapWithRuns` do passo               | 0,91 | 0,87 |
+| `exploredKnownAreaOf` do mapa inteiro              | 8,15 | 47,2 |
+| `sightNowOf` + `buildBoardView` (olho e memória)   | 4,37 | 4,25 |
+| assar as folhas + a área conhecida (renderer fake) | 14,5 | 20,5 |
+
+Por passo, o renderer fake contou ~3,9 assados (penumbra, explorado, opaca e área conhecida: 4 quando a visão e a memória mudam juntas) e ~12,1 milhões de texels desfocados (3 folhas × 2048² na cena de 6400 px), com 10% ou 80%: o desfoque é a cena inteira a cada passo, qualquer que seja o trecho novo. A área conhecida cresce com o explorado (×5,8 de 10% para 80%); o raster e o passo da memória não dependem dele. O assar no node mede só a montagem dos `Graphics` (o custo de GPU fica nos texels).
+
+Painel `?perf=1` na Mesa de estresse (FPS p95, `névoa · assar/s`, back buffer, andando e parado, com e sem "Animar auras"): **ainda não medido** — o `pnpm dev` não subiu nesta rodada (o `drizzle-kit migrate` do banco de dev saiu com código 1, sem mensagem).
+
 ## Bundle inicial (`client/dist`, linha de base 2026-11)
 
 O que login e home baixam antes de rodar: o chunk de entrada mais os `modulepreload` do `index.html`. Bytes do arquivo e do `gzip -9` (o `.gz` do `precompress`).

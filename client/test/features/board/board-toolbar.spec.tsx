@@ -9,6 +9,7 @@ import {
   type BoardInteractionStore,
 } from '@/stores/board-interaction-store';
 import { createAuraMotionStore, type AuraMotionStore } from '@/stores/aura-motion-store';
+import { createFogLookStore, type FogLookStore } from '@/stores/fog-look-store';
 import { BoardRendererFake } from '../../support/board-renderer-fake';
 import { StorageFake } from '../../support/storage-fake';
 import { TableBoardCommandsFake } from '../../support/table-board-commands-fake';
@@ -34,6 +35,7 @@ describe('BoardToolbar', () => {
   let interaction: StoreApi<BoardInteractionStore>;
   let renderer: BoardRendererFake;
   let auraMotion: StoreApi<AuraMotionStore>;
+  let fogLook: StoreApi<FogLookStore>;
 
   beforeEach(() => {
     interaction = createBoardInteractionStore({
@@ -43,6 +45,7 @@ describe('BoardToolbar', () => {
     });
     renderer = new BoardRendererFake(() => undefined, 'resolve');
     auraMotion = createAuraMotionStore(new StorageFake());
+    fogLook = createFogLookStore(new StorageFake());
   });
 
   function renderToolbar(canConfigure = true): void {
@@ -52,6 +55,7 @@ describe('BoardToolbar', () => {
         renderer={renderer}
         role={canConfigure ? 'master' : 'player'}
         auraMotion={auraMotion}
+        fogLook={fogLook}
         onConfigure={() => undefined}
         onNewToken={() => undefined}
       />,
@@ -85,6 +89,32 @@ describe('BoardToolbar', () => {
 
     await userEvent.click(tool('Animar auras'));
     expect(auraMotion.getState().animated).toBe(true);
+  });
+
+  it('Névoa leve comes right after Animar auras, off at first, and turns the local light fog on', async () => {
+    renderToolbar(false);
+    const names = screen.getAllByRole('button').map((button) => button.getAttribute('aria-label'));
+    expect(names[names.indexOf('Animar auras') + 1]).toBe('Névoa leve');
+    expect(tool('Névoa leve')).toHaveAttribute('aria-pressed', 'false');
+
+    await userEvent.click(tool('Névoa leve'));
+    expect(tool('Névoa leve')).toHaveAttribute('aria-pressed', 'true');
+    expect(fogLook.getState().light).toBe(true);
+
+    await userEvent.click(tool('Névoa leve'));
+    expect(fogLook.getState().light).toBe(false);
+  });
+
+  it('Névoa leve is pressed from the start when this browser already chose it', () => {
+    fogLook.getState().toggle();
+    renderToolbar();
+    expect(tool('Névoa leve')).toHaveAttribute('aria-pressed', 'true');
+  });
+
+  it('Névoa leve shows its name on hover', async () => {
+    renderToolbar(false);
+    await userEvent.hover(tool('Névoa leve'));
+    expect(await screen.findByRole('tooltip')).toHaveTextContent('Névoa leve');
   });
 
   it('Grid toggles the local grid only, and says so', async () => {
@@ -160,6 +190,7 @@ describe('BoardToolbar', () => {
     render(
       <BoardToolbar
         auraMotion={createAuraMotionStore(new StorageFake())}
+        fogLook={createFogLookStore(new StorageFake())}
         interaction={interaction}
         renderer={renderer}
         role="spectator"
@@ -173,6 +204,7 @@ describe('BoardToolbar', () => {
       'Régua (R)',
       'Grid (G)',
       'Animar auras',
+      'Névoa leve',
       'Aproximar (+)',
       'Afastar (−)',
       'Enquadrar cena (0)',
@@ -183,6 +215,7 @@ describe('BoardToolbar', () => {
     render(
       <BoardToolbar
         auraMotion={createAuraMotionStore(new StorageFake())}
+        fogLook={createFogLookStore(new StorageFake())}
         interaction={interaction}
         renderer={null}
         role="player"
@@ -206,6 +239,7 @@ describe('BoardToolbar, "Ver como os selecionados"', () => {
     render(
       <BoardToolbar
         auraMotion={createAuraMotionStore(new StorageFake())}
+        fogLook={createFogLookStore(new StorageFake())}
         interaction={interaction}
         renderer={null}
         role={canConfigure ? 'master' : 'player'}
@@ -257,6 +291,7 @@ describe('BoardToolbar, "Adicionar jogadores"', () => {
     render(
       <BoardToolbar
         auraMotion={createAuraMotionStore(new StorageFake())}
+        fogLook={createFogLookStore(new StorageFake())}
         interaction={interaction}
         renderer={renderer}
         role={canConfigure ? 'master' : 'player'}
@@ -326,6 +361,7 @@ describe('BoardToolbar, "Novo token" of a player', () => {
           renderer={null}
           role={role}
           auraMotion={createAuraMotionStore(new StorageFake())}
+          fogLook={createFogLookStore(new StorageFake())}
           onConfigure={() => undefined}
           onNewToken={() => undefined}
         />
@@ -366,6 +402,7 @@ describe('BoardToolbar on a grid past the plan', () => {
         renderer={new BoardRendererFake(() => undefined, 'resolve')}
         role="master"
         auraMotion={createAuraMotionStore(new StorageFake())}
+        fogLook={createFogLookStore(new StorageFake())}
         setupLock={setupLock}
         onConfigure={() => undefined}
         onNewToken={() => undefined}

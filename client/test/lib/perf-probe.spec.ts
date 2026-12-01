@@ -34,6 +34,7 @@ describe('RecordingPerfProbe', () => {
       'grid.draw': 0,
       'zoom.event': 0,
       'strip.redraw': 0,
+      'fog.bake': 0,
     });
     expect(probe.snapshot(1500).perSecond['view.draw']).toBe(0);
   });
@@ -97,6 +98,7 @@ describe('NO_PERF_PROBE', () => {
         'grid.draw': 0,
         'zoom.event': 0,
         'strip.redraw': 0,
+        'fog.bake': 0,
       },
       gauges: {},
     });

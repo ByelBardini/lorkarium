@@ -10,6 +10,7 @@ import { createEffectAreaStyleStore } from '@/stores/effect-area-style-store';
 import { createWallStyleStore } from '@/stores/wall-style-store';
 import { createLightColorStore } from '@/stores/light-color-store';
 import { createAuraMotionStore } from '@/stores/aura-motion-store';
+import { createFogLookStore } from '@/stores/fog-look-store';
 import { createLightReachStore } from '@/stores/light-reach-store';
 import { createOpenTablesStore } from '@/stores/open-tables-store';
 import { createRailStore } from '@/stores/rail-store';
@@ -127,6 +128,8 @@ export type TestDependencies = AppDependencies & {
   lightColorStorage: StorageFake;
   /** The `localStorage` under `auraMotion`. */
   auraMotionStorage: StorageFake;
+  /** The `localStorage` under `fogLook`. */
+  fogLookStorage: StorageFake;
   /** Every board renderer the room created, behind `createBoardRenderer`. */
   boardRenderers: BoardRenderersFake;
   boardCommands: TableBoardCommandsFake;
@@ -202,6 +205,7 @@ export function testDependencies(): TestDependencies {
   const lightReachStorage = new StorageFake();
   const lightColorStorage = new StorageFake();
   const auraMotionStorage = new StorageFake();
+  const fogLookStorage = new StorageFake();
   const dicePreferencesStorage = new StorageFake();
   const interactionClock = new InteractionClockFake();
   const documentsApi = new DocumentsApiFake();
@@ -296,6 +300,7 @@ export function testDependencies(): TestDependencies {
     lightReachStorage,
     lightColorStorage,
     auraMotionStorage,
+    fogLookStorage,
     boardRenderers,
     createBoardRenderer: boardRenderers.create,
     boardCommands,
@@ -335,6 +340,7 @@ export function testDependencies(): TestDependencies {
     lightReach: createLightReachStore(lightReachStorage),
     lightColor: createLightColorStore(lightColorStorage),
     auraMotion: createAuraMotionStore(auraMotionStorage),
+    fogLook: createFogLookStore(fogLookStorage),
     now: () => TEST_NOW,
     random: () => 0,
     publishedBuild,

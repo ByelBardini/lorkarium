@@ -3,6 +3,7 @@ import type { CampaignRoleDto, TokenLayerDto } from '@lorkarium/contracts';
 import {
   BoxIcon,
   BrickWallIcon,
+  CloudFogIcon,
   EyeIcon,
   FlameIcon,
   CircleUserRoundIcon,
@@ -32,6 +33,7 @@ import { toolsOf } from '@/lib/table-role';
 import { roleCanCreateTokens } from '@/lib/token-rights-of-viewer';
 import { useAuraMotion, type AuraMotionStore } from '@/stores/aura-motion-store';
 import { useBoardInteraction, type BoardInteractionStore } from '@/stores/board-interaction-store';
+import { useFogLook, type FogLookStore } from '@/stores/fog-look-store';
 import type { BoardTool } from '@/stores/board-tool-state';
 import { LAYER_LABEL, VIEW_OFF_GRID, addPlayersNotice } from './board-messages';
 import { useTableTokenKeys } from './table-token-rights';
@@ -51,6 +53,8 @@ export type BoardToolbarProps = Readonly<{
   members?: readonly ToolbarMember[];
   /** "Animar auras": local to this browser, for everyone at the table. */
   auraMotion: StoreApi<AuraMotionStore>;
+  /** "Névoa leve": local to this browser, for everyone at the table. */
+  fogLook: StoreApi<FogLookStore>;
   /** Closed when the grid is past the owner's plan: Paredes is off, with the sentence. */
   setupLock?: PlanGate;
   onConfigure: () => void;
@@ -81,7 +85,7 @@ const LAYER_TOOLS: ReadonlyArray<
 ];
 
 /** The floating tools at the left of the board: select, ruler, draw, area of effect, condition
- *  (not for a spectator), local grid, "Animar auras", zoom and framing, plus walls, lights, tokens and
+ *  (not for a spectator), local grid, "Animar auras", "Névoa leve", zoom and framing, plus walls, lights, tokens and
  *  "Configurar cena" for the master; "Novo token" also for a player with the room's create key. Every tool also has its key (in the name).
  *
  *  Example: `<BoardToolbar interaction={interaction} renderer={renderer} role={campaign.myRole} onConfigure={openGridDialog} />` */
@@ -92,6 +96,7 @@ export function BoardToolbar({
   sightOn = false,
   members = [],
   auraMotion,
+  fogLook,
   setupLock = OPEN_GATE,
   onConfigure,
   onNewToken,
@@ -119,6 +124,7 @@ export function BoardToolbar({
           onClick={actions.toggleLocalGrid}
         />
         <AuraMotionButton auraMotion={auraMotion} />
+        <FogLookButton fogLook={fogLook} />
         <span aria-hidden="true" className="my-1 h-px bg-divider" />
         <ToolButton
           label="Aproximar (+)"
@@ -211,6 +217,19 @@ function AuraMotionButton({ auraMotion }: Pick<BoardToolbarProps, 'auraMotion'>)
       icon={OrbitIcon}
       pressed={animated}
       onClick={auraMotion.getState().toggle}
+    />
+  );
+}
+
+// Local too: a weak PC drops the fog's fade and color wash; the renderer follows the store.
+function FogLookButton({ fogLook }: Pick<BoardToolbarProps, 'fogLook'>) {
+  const light = useFogLook(fogLook, (state) => state.light);
+  return (
+    <ToolButton
+      label="Névoa leve"
+      icon={CloudFogIcon}
+      pressed={light}
+      onClick={fogLook.getState().toggle}
     />
   );
 }

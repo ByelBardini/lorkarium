@@ -19,6 +19,7 @@ describe('PerfPanel', () => {
         'grid.draw': 2,
         'zoom.event': 42,
         'strip.redraw': 300,
+        'fog.bake': 0,
       },
     });
     render(<PerfPanel probe={probe} now={() => 1000} />);
@@ -44,6 +45,35 @@ describe('PerfPanel', () => {
     render(<PerfPanel probe={new PerfProbeFake()} now={() => 1000} />);
 
     expect(screen.getByRole('status', { name: 'Desempenho' })).not.toHaveTextContent('texturas');
+  });
+
+  it("shows 'névoa · 6 assar/s' with the fog bakes counted", () => {
+    const probe = new PerfProbeFake();
+    probe.answer({ perSecond: { ...probe.snapshot(0).perSecond, 'fog.bake': 6.2 } });
+    render(<PerfPanel probe={probe} now={() => 1000} />);
+
+    expect(screen.getByRole('status', { name: 'Desempenho' })).toHaveTextContent(
+      'névoa · 6 assar/s',
+    );
+  });
+
+  it.each([
+    [1, 'back buffer ligado'],
+    [0, 'back buffer desligado'],
+  ])('with the fog.backBuffer gauge at %s shows %s', (value, line) => {
+    const probe = new PerfProbeFake();
+    probe.answer({ gauges: { 'fog.backBuffer': value } });
+    render(<PerfPanel probe={probe} now={() => 1000} />);
+
+    expect(screen.getByRole('status', { name: 'Desempenho' })).toHaveTextContent(line);
+  });
+
+  it('leaves the fog and back buffer lines out while the fog was never measured', () => {
+    render(<PerfPanel probe={new PerfProbeFake()} now={() => 1000} />);
+
+    const panel = screen.getByRole('status', { name: 'Desempenho' });
+    expect(panel).not.toHaveTextContent('névoa');
+    expect(panel).not.toHaveTextContent('back buffer');
   });
 
   it('asks the probe again at every interval', () => {

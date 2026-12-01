@@ -1,6 +1,6 @@
 import { isExplored, runsOfMap, type ExploredMap } from '@lorkarium/game-core';
 import { describe, expect, it } from 'vitest';
-import { rasterOfView } from '@/lib/explored-raster';
+import { rasterOfView, rasterScanningRows } from '@/lib/explored-raster';
 import { sightNowOf, type SightInteraction } from '@/features/board/use-board-sight';
 import { NO_SIGHT_OUTLINES } from '@/lib/sight-geometry';
 import { CELL_WORLD_SIZE, type Point } from '@/renderer/camera';
@@ -42,6 +42,28 @@ function fogOf(overrides: Partial<FogView> = {}): FogView {
 function squareAt(col: number, row: number, cells = 1): Point[] {
   const [left, top] = [col * CELL, row * CELL];
   const [right, bottom] = [left + cells * CELL, top + cells * CELL];
+  return [
+    { x: left, y: top },
+    { x: right, y: top },
+    { x: right, y: bottom },
+    { x: left, y: bottom },
+  ];
+}
+
+// The map of `fog` and the subcell rows its scan went through, in order.
+function scanned(fog: FogView): Readonly<{ runs: ReturnType<typeof runsOfMap>; rows: number[] }> {
+  const rows: number[] = [];
+  const map = rasterScanningRows(fog, (row) => rows.push(row));
+  return { runs: runsOfMap(map), rows };
+}
+
+// The rows `first` to `last`, both in.
+function rowsFrom(first: number, last: number): number[] {
+  return Array.from({ length: last - first + 1 }, (_, index) => first + index);
+}
+
+// The rectangle between the world px `left`..`right` and `top`..`bottom`.
+function rectOf(left: number, top: number, right: number, bottom: number): Point[] {
   return [
     { x: left, y: top },
     { x: right, y: top },
@@ -137,5 +159,55 @@ describe('rasterOfView', () => {
     const moved = rasterOfView({ ...fog, sightKey: 'another sight' });
     expect(moved).not.toBe(first);
     expect(runsOfMap(moved)).toEqual(runsOfMap(first));
+  });
+});
+
+describe('rasterScanningRows', () => {
+  it('a sight in the corner of a 100-cell scene scans its 12 rows of 400 and marks the same map', () => {
+    const scene = { width: 100 * CELL, height: 100 * CELL };
+
+    const { runs, rows } = scanned(fogOf({ ...scene, dim: [squareAt(0, 0, 3)] }));
+
+    expect(runs).toEqual(rowsFrom(0, 11).map((row) => [row, 0, 12]));
+    expect(rows).toEqual(rowsFrom(0, 11));
+  });
+
+  it('a sight past the top and the bottom of the scene scans every row, none lost or out', () => {
+    const tall = rectOf(3 * CELL, -CELL, 4 * CELL, 13 * CELL);
+
+    const { runs, rows } = scanned(fogOf({ dim: [tall] }));
+
+    expect(runs).toEqual(rowsFrom(0, 47).map((row) => [row, 12, 4]));
+    expect(rows).toEqual(rowsFrom(0, 47));
+  });
+
+  it('a top edge right on the center of row 2 counts that row once; the bottom one on row 6 does not', () => {
+    const onCenters = rectOf(0, 40, CELL, 104);
+
+    const { runs, rows } = scanned(fogOf({ dim: [onCenters] }));
+
+    expect(runs).toEqual(rowsFrom(2, 5).map((row) => [row, 0, 4]));
+    expect(rows).toEqual(rowsFrom(2, 6));
+  });
+
+  it('a fog with nothing open gives the empty map without scanning a row', () => {
+    const { runs, rows } = scanned(fogOf());
+
+    expect(runs).toEqual([]);
+    expect(rows).toEqual([]);
+  });
+
+  it('a light seen far below the eyes widens the scan down to it and marks it', () => {
+    const lit = { bright: [], dim: [squareAt(10, 8)] };
+
+    const { runs, rows } = scanned(
+      fogOf({ dim: [squareAt(0, 0)], lit, sightLines: [squareAt(10, 8)] }),
+    );
+
+    expect(runs).toEqual([
+      ...rowsFrom(0, 3).map((row) => [row, 0, 4]),
+      ...rowsFrom(32, 35).map((row) => [row, 40, 4]),
+    ]);
+    expect(rows).toEqual(rowsFrom(0, 35));
   });
 });
