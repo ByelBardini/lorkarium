@@ -14,8 +14,8 @@ const ONE_DECIMAL = new Intl.NumberFormat('pt-BR', {
 });
 
 /** The dev-only board panel (`?perf=1`): frames per second, the frame time, what was redrawn
- *  each second, the zoom events and, once measured, the texture memory, read from the renderer's
- *  probe. Never mounted in production.
+ *  each second, the zoom events and, once measured, the texture memory, the fog sheets baked per
+ *  second and the back buffer switch, read from the renderer's probe. Never mounted in production.
  *
  *  Example: `<PerfPanel probe={probe} />` */
 export function PerfPanel({
@@ -54,6 +54,22 @@ function PerfReadout({ snapshot }: Readonly<{ snapshot: PerfSnapshot }>): React.
       </p>
       <p>{`zoom ${perS('zoom.event')} · faixas ${perS('strip.redraw')} por s`}</p>
       {textureMb === undefined ? null : <p>{`texturas ${ms(textureMb)} MB`}</p>}
+      <FogReadout bakes={perS('fog.bake')} backBuffer={gauges['fog.backBuffer']} />
+    </>
+  );
+}
+
+// Shown once the fog was measured: it gauges the back buffer at every sync.
+function FogReadout({
+  bakes,
+  backBuffer,
+}: Readonly<{ bakes: number; backBuffer: number | undefined }>): React.JSX.Element | null {
+  if (backBuffer === undefined && bakes === 0) return null;
+  const switched = backBuffer === 1 ? 'ligado' : 'desligado';
+  return (
+    <>
+      <p>{`névoa · ${bakes} assar/s`}</p>
+      {backBuffer === undefined ? null : <p>{`back buffer ${switched}`}</p>}
     </>
   );
 }

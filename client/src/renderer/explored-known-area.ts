@@ -1,6 +1,8 @@
 import {
   EXPLORED_SUBDIVISION,
   isExplored,
+  mapWithRuns,
+  newRunsOf,
   runsOfMap,
   wallSegments,
   type ExploredMap,
@@ -26,23 +28,117 @@ export function exploredKnownAreaOf(
   map: ExploredMap,
   walls: readonly Wall[],
 ): Readonly<{ rects: FogRect[]; pieces: Point[][] }> {
-  const crossed = crossedSubcellsOf(map, walls);
-  const rects = runsOfMap(map).flatMap((run) => rectsAround(run, map.width, crossed));
-  const pieces = [...crossed].map(([index, segments]) => {
+  return knownAreaOfRuns(map, runsOfMap(map), walls.flatMap(wallSegments).map(inWorld));
+}
+
+type KnownArea = Readonly<{ rects: FogRect[]; pieces: Point[][] }>;
+/** The known area of the whole map, plus what this step `added` to the last one; `added: null`
+ *  means the area was worked out again from nothing (first map, a map that lost subcells or
+ *  changed size, other walls), so whatever was drawn from the old one has to be redrawn. */
+export type KnownAreaStep = KnownArea & Readonly<{ added: KnownArea | null }>;
+
+const NO_KNOWN_AREA: KnownAreaStep = { rects: [], pieces: [], added: null };
+
+/** The known area kept across steps: a map that only grew is cut at the walls over its new strips
+ *  alone, so a step costs what was walked, not what was ever explored. The same map and walls
+ *  give the same instance back.
+ *
+ *  Example: `memory.of(fog.explored, fog.walls).added?.rects` → the rectangles of the new strips */
+export class KnownAreaMemory {
+  private read: Readonly<{ map: ExploredMap | null; walls: readonly Wall[] }> | null = null;
+  private step = NO_KNOWN_AREA;
+
+  of(map: ExploredMap | null, walls: readonly Wall[]): KnownAreaStep {
+    if (this.read?.map === map && this.read.walls === walls) return this.step;
+    const before = this.read;
+    this.read = { map, walls };
+    this.step = map ? this.stepTo(before, map, walls) : NO_KNOWN_AREA;
+    return this.step;
+  }
+
+  private stepTo(
+    before: Readonly<{ map: ExploredMap | null; walls: readonly Wall[] }> | null,
+    map: ExploredMap,
+    walls: readonly Wall[],
+  ): KnownAreaStep {
+    const grown = before?.walls === walls && before.map && exploredOnlyGrew(before.map, map);
+    if (!grown) return { ...exploredKnownAreaOf(map, walls), added: null };
+    const added = knownAreaOfNewRuns(map, newRunsOf(before.map, map), walls);
+    const { rects, pieces } = this.step;
+    return { rects: [...rects, ...added.rects], pieces: [...pieces, ...added.pieces], added };
+  }
+}
+
+/** Whether `now` only added subcells to `before` (same size, none lost).
+ *
+ *  Example: `exploredOnlyGrew(saw, mapWithRuns(saw, [[0, 0, 4]]))` → `true` */
+export function exploredOnlyGrew(before: ExploredMap, now: ExploredMap): boolean {
+  if (before.width !== now.width || before.height !== now.height) return false;
+  return newRunsOf(now, before).length === 0;
+}
+
+// The known area of the new strips alone: only their subcells count as explored, and only the
+// walls whose box meets theirs can cross one.
+function knownAreaOfNewRuns(
+  map: ExploredMap,
+  runs: readonly ExploredRun[],
+  walls: readonly Wall[],
+): KnownArea {
+  if (runs.length === 0) return { rects: [], pieces: [] };
+  const fresh = mapWithRuns({ ...map, bits: new Uint8Array(map.bits.length) }, runs);
+  const box = boxOfRuns(runs);
+  const near = walls
+    .flatMap(wallSegments)
+    .map(inWorld)
+    .filter((segment) => meets(box, segment));
+  return knownAreaOfRuns(fresh, runs, near);
+}
+
+function knownAreaOfRuns(
+  map: ExploredMap,
+  runs: readonly ExploredRun[],
+  segments: readonly WorldSegment[],
+): KnownArea {
+  const crossed = crossedSubcellsOf(map, segments);
+  const rects = runs.flatMap((run) => rectsAround(run, map.width, crossed));
+  const pieces = [...crossed].map(([index, inside]) => {
     const corner = { x: (index % map.width) * SUBCELL_WORLD, y: rowOf(index, map) * SUBCELL_WORLD };
-    return visiblePieceOf(corner, segments);
+    return visiblePieceOf(corner, inside);
   });
   return { rects, pieces };
+}
+
+type WorldBox = Readonly<{ left: number; top: number; right: number; bottom: number }>;
+
+function boxOfRuns(runs: readonly ExploredRun[]): WorldBox {
+  const lefts = runs.map(([, start]) => start);
+  const rights = runs.map(([, start, length]) => start + length);
+  const rows = runs.map(([row]) => row);
+  return {
+    left: Math.min(...lefts) * SUBCELL_WORLD,
+    top: Math.min(...rows) * SUBCELL_WORLD,
+    right: Math.max(...rights) * SUBCELL_WORLD,
+    bottom: (Math.max(...rows) + 1) * SUBCELL_WORLD,
+  };
+}
+
+// Closed on every side: a wall on the edge of a subcell is walked into it (see `axisWalk`).
+function meets(box: WorldBox, { from, to }: WorldSegment): boolean {
+  if (Math.max(from.x, to.x) < box.left || Math.min(from.x, to.x) > box.right) return false;
+  return Math.max(from.y, to.y) >= box.top && Math.min(from.y, to.y) <= box.bottom;
 }
 
 function rowOf(index: number, map: ExploredMap): number {
   return Math.floor(index / map.width);
 }
 
-// Explored subcells (by `row * width + col`) that some wall goes through, with those walls.
-function crossedSubcellsOf(map: ExploredMap, walls: readonly Wall[]): Map<number, WorldSegment[]> {
+// Explored subcells (by `row * width + col`) that some wall segment goes through, with those.
+function crossedSubcellsOf(
+  map: ExploredMap,
+  segments: readonly WorldSegment[],
+): Map<number, WorldSegment[]> {
   const crossed = new Map<number, WorldSegment[]>();
-  for (const segment of walls.flatMap(wallSegments).map(inWorld)) {
+  for (const segment of segments) {
     const explored = subcellsAlong(segment).filter(([col, row]) => isExplored(map, col, row));
     for (const [col, row] of explored) {
       const index = row * map.width + col;

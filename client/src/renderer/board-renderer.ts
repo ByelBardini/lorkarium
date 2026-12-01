@@ -3,6 +3,7 @@ import type { Cell, TokenBox } from '@lorkarium/game-core';
 import type { CellPoint } from '@/lib/drawing-geometry';
 import type { BoardView } from './board-view';
 import type { Camera } from './camera';
+import type { FogLook } from './pixi-fog-layer';
 import type { SpeechBalloon } from './speech-balloon';
 
 export type { SpeechBalloon } from './speech-balloon';
@@ -187,6 +188,9 @@ export interface BoardRenderer {
    *  aura, until `resume`, which draws once what changed meanwhile. Safe before `mount`. */
   pause(): void;
   resume(): void;
+  /** How the fog looks in this browser ("Névoa leve" turns its fade and color wash off): the fog
+   *  is baked again once on the next frame, the view is not rebuilt. Safe before `mount`. */
+  setFogLook(look: FogLook): void;
   /** Safe at any time, even before `mount` resolves. */
   destroy(): void;
 }
