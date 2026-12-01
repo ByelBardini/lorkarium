@@ -6,6 +6,7 @@ import { OPEN_GATE, countGate } from '@/features/plans/plan-gate';
 import { usePlanLimits } from '@/features/plans/use-plan-limits';
 import {
   DropdownMenuItem,
+  DropdownMenuLabel,
   DropdownMenuRadioGroup,
   DropdownMenuRadioItem,
   DropdownMenuSub,
@@ -18,7 +19,6 @@ import {
   NO_SHEET_TEMPLATES,
   NO_SPARE_SHEETS,
   OPEN_SHEET,
-  SHEETS_SUBMENU,
   SHEET_VISIBILITY_LABEL,
   SHEET_VISIBILITY_TITLE,
   defaultSheetName,
@@ -26,29 +26,12 @@ import {
 import type { SheetRoom } from './sheet-room-context';
 import { useSheetLibrary } from './use-token-sheets';
 
-type SheetsProps = Readonly<{ room: SheetRoom; sheets: readonly SheetSummaryDto[] }>;
+type SheetProps = Readonly<{ room: SheetRoom; sheet: SheetSummaryDto }>;
 
-/** "Abrir ficha" for one sheet, "Fichas ▸ <names>" for several, nothing for none.
- *
- *  Example: `<OpenSheetItems room={room} sheets={sheets} />` */
-export function OpenSheetItems({ room, sheets }: SheetsProps): React.JSX.Element | null {
-  const [only] = sheets;
-  if (!only) return null;
-  if (sheets.length === 1)
-    return (
-      <DropdownMenuItem onSelect={() => room.actions.open(only)}>{OPEN_SHEET}</DropdownMenuItem>
-    );
+/** "Abrir ficha" of one sheet. Example: `<OpenSheetItem room={room} sheet={sheet} />` */
+export function OpenSheetItem({ room, sheet }: SheetProps): React.JSX.Element {
   return (
-    <DropdownMenuSub>
-      <DropdownMenuSubTrigger>{SHEETS_SUBMENU}</DropdownMenuSubTrigger>
-      <DropdownMenuSubContent>
-        {sheets.map((sheet) => (
-          <DropdownMenuItem key={sheet.id} onSelect={() => room.actions.open(sheet)}>
-            {sheet.name}
-          </DropdownMenuItem>
-        ))}
-      </DropdownMenuSubContent>
-    </DropdownMenuSub>
+    <DropdownMenuItem onSelect={() => room.actions.open(sheet)}>{OPEN_SHEET}</DropdownMenuItem>
   );
 }
 
@@ -71,6 +54,18 @@ export function NewSheetItems(props: NewSheetProps): React.JSX.Element {
         <TemplateItems {...props} />
       </DropdownMenuSubContent>
     </DropdownMenuSub>
+  );
+}
+
+/** The master's "Nova ficha" as a section of an open submenu: the label, then a template per item.
+ *
+ *  Example: `<NewSheetSection room={room} holder={{ tokenId }} holderName="Goblin" npc />` */
+export function NewSheetSection(props: NewSheetProps): React.JSX.Element {
+  return (
+    <>
+      <DropdownMenuLabel>{NEW_SHEET}</DropdownMenuLabel>
+      <TemplateItems {...props} />
+    </>
   );
 }
 
@@ -140,32 +135,28 @@ function SpareItems({ room, holder }: GiveSpareProps): React.JSX.Element {
   );
 }
 
-/** The master's "Quem vê a ficha ▸" of one sheet (a radio of its visibility).
+/** The master's "Quem vê a ficha" of one sheet as a section: the label, then a radio of its
+ *  visibility (picking the one it has sends nothing).
  *
- *  Example: `<SheetVisibilityItems room={room} sheet={sheet} />` */
-export function SheetVisibilityItems({
-  room,
-  sheet,
-}: Readonly<{ room: SheetRoom; sheet: SheetSummaryDto }>): React.JSX.Element {
+ *  Example: `<SheetVisibilitySection room={room} sheet={sheet} />` */
+export function SheetVisibilitySection({ room, sheet }: SheetProps): React.JSX.Element {
   return (
-    <DropdownMenuSub>
-      <DropdownMenuSubTrigger>{SHEET_VISIBILITY_TITLE}</DropdownMenuSubTrigger>
-      <DropdownMenuSubContent>
-        <DropdownMenuRadioGroup value={sheet.visibility}>
-          {sheetVisibilityDto.options.map((option) => (
-            <DropdownMenuRadioItem
-              key={option}
-              value={option}
-              onSelect={() =>
-                option !== sheet.visibility && room.actions.setVisibility(sheet, option)
-              }
-            >
-              {SHEET_VISIBILITY_LABEL[option]}
-            </DropdownMenuRadioItem>
-          ))}
-        </DropdownMenuRadioGroup>
-      </DropdownMenuSubContent>
-    </DropdownMenuSub>
+    <>
+      <DropdownMenuLabel>{SHEET_VISIBILITY_TITLE}</DropdownMenuLabel>
+      <DropdownMenuRadioGroup value={sheet.visibility}>
+        {sheetVisibilityDto.options.map((option) => (
+          <DropdownMenuRadioItem
+            key={option}
+            value={option}
+            onSelect={() =>
+              option !== sheet.visibility && room.actions.setVisibility(sheet, option)
+            }
+          >
+            {SHEET_VISIBILITY_LABEL[option]}
+          </DropdownMenuRadioItem>
+        ))}
+      </DropdownMenuRadioGroup>
+    </>
   );
 }
 

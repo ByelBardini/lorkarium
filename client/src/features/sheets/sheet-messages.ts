@@ -9,7 +9,7 @@ import type { SheetsFailure } from '@/services/sheets-api';
 
 export const OPEN_SHEET = 'Abrir ficha';
 export const OPEN_SHEET_WINDOW = 'Abrir ficha em janela';
-export const SHEETS_SUBMENU = 'Fichas';
+export const SHEET_GROUP_TITLE = 'Ficha';
 export const MAKE_MAIN_SHEET = 'Tornar principal';
 export const MAIN_SHEET_MARK = 'principal';
 export const NEW_SHEET = 'Nova ficha';

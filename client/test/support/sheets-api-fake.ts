@@ -55,6 +55,9 @@ export class SheetsApiFake implements SheetsApi {
   sheetsOfToken: Record<string, readonly SheetSummaryDto[]> = {};
   ofTokenResult: SheetsResult<readonly SheetSummaryDto[]> | null = null;
   readonly ofTokenCalls: string[] = [];
+  /** `holdTokenSheets` keeps the `ofToken` answers in `heldTokenSheets` until released. */
+  holdTokenSheets = false;
+  readonly heldTokenSheets: Held<readonly SheetSummaryDto[]>[] = [];
   /** `ofCharacter` answers the sheets of this character id, else none. */
   sheetsOfCharacter: Record<string, readonly SheetSummaryDto[]> = {};
   readonly ofCharacterCalls: string[] = [];
@@ -77,7 +80,12 @@ export class SheetsApiFake implements SheetsApi {
   }
   async ofToken(_: string, tokenId: string): Promise<SheetsResult<readonly SheetSummaryDto[]>> {
     this.ofTokenCalls.push(tokenId);
-    return this.ofTokenResult ?? { ok: true, value: this.sheetsOfToken[tokenId] ?? [] };
+    const answer = (): SheetsResult<readonly SheetSummaryDto[]> =>
+      this.ofTokenResult ?? { ok: true, value: this.sheetsOfToken[tokenId] ?? [] };
+    if (!this.holdTokenSheets) return answer();
+    return new Promise((resolve) =>
+      this.heldTokenSheets.push({ release: (held) => resolve(held ?? answer()) }),
+    );
   }
   async ofCharacter(
     _: string,

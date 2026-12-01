@@ -1,12 +1,13 @@
 import type { SheetSummaryDto, TokenDto } from '@lorkarium/contracts';
 import {
   DropdownMenuItem,
+  DropdownMenuSeparator,
   DropdownMenuSub,
   DropdownMenuSubContent,
   DropdownMenuSubTrigger,
 } from '@/components/ui/dropdown-menu';
-import { RELEASE_FROM_TOKEN } from './sheet-messages';
-import { NewSheetItems, OpenSheetItems, SheetVisibilityItems } from './sheet-menu-parts';
+import { RELEASE_FROM_TOKEN, SHEET_GROUP_TITLE } from './sheet-messages';
+import { NewSheetSection, OpenSheetItem, SheetVisibilitySection } from './sheet-menu-parts';
 import { useSheetRoom, type SheetRoom } from './sheet-room-context';
 import { sheetsOwnerOf, useTokenSheets } from './use-token-sheets';
 
@@ -20,63 +21,112 @@ export type TokenSheetItemsProps = Readonly<{
   isMaster: boolean;
 }>;
 
-/** The sheet items of a token's menu — a linked token's are its character's: "Abrir ficha" (one
- *  sheet) or "Fichas ▸" (several) for whoever may read them, and the master's "Nova ficha ▸
- *  <template>" (held by the token clicked; the server puts it on the character of a linked one)
- *  and, per sheet, "Quem vê a ficha ▸" and "Tirar do
- *  token". Nothing outside a room, or while the sheets are read.
+/** The "Ficha ▸" of a token's menu — a linked token's sheets are its character's. Inside it, the
+ *  reader's "Abrir ficha" (or the sheets by name); the master's sections "Nova ficha" (held by the
+ *  token clicked; the server puts it on the character of a linked one) and "Quem vê a ficha" and
+ *  "Tirar do token", or a submenu per sheet when there are several. Nothing outside a room, while
+ *  the sheets are read, or with nothing for this viewer.
  *
  *  Example: `<TokenSheetItems token={goblin} name={goblin.name} isMaster />` */
 export function TokenSheetItems(props: TokenSheetItemsProps): React.JSX.Element | null {
   const room = useSheetRoom();
   const read = useTokenSheets(room, sheetsOwnerOf(props.token));
   if (!room || read.status === 'loading') return null;
+  if (!props.isMaster && read.sheets.length === 0) return null;
   return (
-    <>
-      <OpenSheetItems room={room} sheets={read.sheets} />
-      {props.isMaster && (
-        <>
-          <NewSheetItems
-            room={room}
-            holder={{ tokenId: props.token.id }}
-            holderName={props.name}
-            npc={props.token.characterId === null}
-          />
-          <ManageSheetsItems room={room} sheets={read.sheets} />
-        </>
-      )}
-    </>
+    <DropdownMenuSub>
+      <DropdownMenuSubTrigger>{SHEET_GROUP_TITLE}</DropdownMenuSubTrigger>
+      <DropdownMenuSubContent>
+        {props.isMaster ? (
+          <MasterSheetItems {...props} room={room} sheets={read.sheets} />
+        ) : (
+          <ReaderSheetItems room={room} sheets={read.sheets} />
+        )}
+      </DropdownMenuSubContent>
+    </DropdownMenuSub>
   );
 }
 
-type ManageProps = Readonly<{ room: SheetRoom; sheets: readonly SheetSummaryDto[] }>;
+type SheetsProps = Readonly<{ room: SheetRoom; sheets: readonly SheetSummaryDto[] }>;
 
-// One sheet: its items flat; several: a submenu per sheet, by name.
-function ManageSheetsItems({ room, sheets }: ManageProps): React.JSX.Element | null {
+// One sheet: "Abrir ficha"; several: one item per name, each opening its sheet.
+function ReaderSheetItems({ room, sheets }: SheetsProps): React.JSX.Element {
   const [only] = sheets;
-  if (!only) return null;
-  if (sheets.length === 1) return <ManageSheetItems room={room} sheet={only} />;
+  if (only && sheets.length === 1) return <OpenSheetItem room={room} sheet={only} />;
   return (
     <>
       {sheets.map((sheet) => (
-        <DropdownMenuSub key={sheet.id}>
-          <DropdownMenuSubTrigger>{`Ficha ${sheet.name}`}</DropdownMenuSubTrigger>
-          <DropdownMenuSubContent>
-            <ManageSheetItems room={room} sheet={sheet} />
-          </DropdownMenuSubContent>
-        </DropdownMenuSub>
+        <DropdownMenuItem key={sheet.id} onSelect={() => room.actions.open(sheet)}>
+          {sheet.name}
+        </DropdownMenuItem>
       ))}
     </>
   );
 }
 
-function ManageSheetItems({
-  room,
-  sheet,
-}: Readonly<{ room: SheetRoom; sheet: SheetSummaryDto }>): React.JSX.Element {
+type MasterProps = SheetsProps & TokenSheetItemsProps;
+
+// One sheet: its items flat around "Nova ficha"; several: a submenu per sheet, then "Nova ficha".
+function MasterSheetItems(props: MasterProps): React.JSX.Element {
+  const { room, sheets } = props;
+  const newSheet = (
+    <NewSheetSection
+      room={room}
+      holder={{ tokenId: props.token.id }}
+      holderName={props.name}
+      npc={props.token.characterId === null}
+    />
+  );
+  const [only] = sheets;
+  if (only && sheets.length === 1)
+    return <OneSheetItems room={room} sheet={only} newSheet={newSheet} />;
   return (
     <>
-      <SheetVisibilityItems room={room} sheet={sheet} />
+      {sheets.map((sheet) => (
+        <SheetSubmenu key={sheet.id} room={room} sheet={sheet} />
+      ))}
+      {sheets.length > 0 && <DropdownMenuSeparator />}
+      {newSheet}
+    </>
+  );
+}
+
+type SheetProps = Readonly<{ room: SheetRoom; sheet: SheetSummaryDto }>;
+
+function OneSheetItems({
+  room,
+  sheet,
+  newSheet,
+}: SheetProps & Readonly<{ newSheet: React.JSX.Element }>): React.JSX.Element {
+  return (
+    <>
+      <OpenSheetItem room={room} sheet={sheet} />
+      <DropdownMenuSeparator />
+      {newSheet}
+      <ManageSheetItems room={room} sheet={sheet} />
+    </>
+  );
+}
+
+function SheetSubmenu({ room, sheet }: SheetProps): React.JSX.Element {
+  return (
+    <DropdownMenuSub>
+      <DropdownMenuSubTrigger>{sheet.name}</DropdownMenuSubTrigger>
+      <DropdownMenuSubContent>
+        <OpenSheetItem room={room} sheet={sheet} />
+        <ManageSheetItems room={room} sheet={sheet} />
+      </DropdownMenuSubContent>
+    </DropdownMenuSub>
+  );
+}
+
+// "Quem vê a ficha" and "Tirar do token", each after a separator.
+function ManageSheetItems({ room, sheet }: SheetProps): React.JSX.Element {
+  return (
+    <>
+      <DropdownMenuSeparator />
+      <SheetVisibilitySection room={room} sheet={sheet} />
+      <DropdownMenuSeparator />
       <DropdownMenuItem onSelect={() => room.actions.give(sheet, null)}>
         {RELEASE_FROM_TOKEN}
       </DropdownMenuItem>
