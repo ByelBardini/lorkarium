@@ -43,7 +43,8 @@ SPA React 19 + Vite 8 em `client/` (alias `@/*` → `src/*`). Tela em `src/featu
 | Tokens que bloqueiam a visão: contornos por asset, lista única de paredes de visão                     | [`sight-blockers.md`](client/sight-blockers.md)                 |
 | Luzes: estado, comandos, luz do token, ferramenta (L), ícones, acender                                 | [`lights.md`](client/lights.md)                                 |
 | Cone: campo de visão, lanterna, holofote mirado, contorno do mestre                                    | [`cones.md`](client/cones.md)                                   |
-| Desempenho: orçamento, regras que não podem ser desfeitas, cena de estresse, bench, painel             | [`performance.md`](client/performance.md)                       |
+| Desempenho: orçamento, regras que não podem ser desfeitas, cena de estresse, bench                     | [`performance.md`](client/performance.md)                       |
+| Desempenho: o painel `?perf=1` em dev (probe, métricas, o que cada uma conta)                          | [`performance-painel.md`](client/performance-painel.md)         |
 | Desempenho: medições de antes e depois (bench, painel, textura)                                        | [`performance-medicoes.md`](client/performance-medicoes.md)     |
 | Desempenho: armadilhas (render por quadro, GPU, `addressMode`, texto)                                  | [`performance-armadilhas.md`](client/performance-armadilhas.md) |
 | Desempenho do React: stores que não notificam à toa, painéis fora do arraste, linhas memo              | [`performance-react.md`](client/performance-react.md)           |
