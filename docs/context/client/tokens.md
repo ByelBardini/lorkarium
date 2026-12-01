@@ -1,6 +1,6 @@
 # Client · tokens
 
-Os tokens na sala: o que cada um vê, como se move e como se ajustam as barras. Server e redação em [`../tokens.md`](../tokens.md); a sala e o renderer em [`board.md`](board.md). Token ligado a personagem (composto com o personagem), "Ligar a personagem…" e "Adicionar jogadores": [`characters.md`](characters.md). O jogador que cria, edita e exclui os seus pelas chaves da mesa: [`token-rights.md`](token-rights.md).
+Os tokens na sala: o que cada um vê, como se move e como se ajustam as barras. Server e redação em [`../tokens.md`](../tokens.md); a sala e o renderer em [`board.md`](board.md). Token ligado a personagem (composto com o personagem), "Personagem ▸" e "Adicionar jogadores": [`characters.md`](characters.md). O jogador que cria, edita e exclui os seus pelas chaves da mesa: [`token-rights.md`](token-rights.md).
 
 ## Estado e comandos
 

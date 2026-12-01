@@ -147,6 +147,7 @@ export function TokenContextMenu(props: TokenContextMenuProps): React.JSX.Elemen
           <TokenPatrolItems
             token={token}
             targets={hiding}
+            alone={targetIdsOf(selected, token.id).length === 1}
             interaction={interaction}
             onEditPatrol={props.onEditPatrol}
           />

@@ -9,7 +9,7 @@ export type CharacterLinkTarget = Readonly<{
 }>;
 
 /** The table's characters, in the server's order, each with whether `tokens` (the grid's) already
- *  holds one of it. The master's "Ligar a personagem…".
+ *  holds one of it. The master's "Personagem ▸".
  *
  *  Example: `characterLinkTargetsOf(characters, board.tokens) // [{ characterId, name: 'Lyra', placed: true }]` */
 export function characterLinkTargetsOf(
