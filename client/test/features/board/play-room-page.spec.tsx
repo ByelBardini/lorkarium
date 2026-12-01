@@ -483,9 +483,16 @@ describe('play room page', () => {
       await renderBoardRoom();
       await userEvent.click(screen.getByRole('button', { name: 'Configurar cena' }));
       const dialog = await screen.findByRole('dialog', { name: 'Configurar cena' });
-      await userEvent.click(within(dialog).getByRole('button', { name: 'Salvar' }));
+      await userEvent.click(within(dialog).getByRole('tab', { name: 'Grid' }));
+      await userEvent.click(within(dialog).getByRole('combobox', { name: 'Unidade' }));
+      await userEvent.click(await screen.findByRole('option', { name: 'km' }));
+      await userEvent.click(within(dialog).getByRole('button', { name: 'Salvar cena' }));
       expect(deps.boardCommands.sent).toEqual([
-        expect.objectContaining({ name: 'configureScene', campaignId: VHARN.id }),
+        expect.objectContaining({
+          name: 'configureScene',
+          campaignId: VHARN.id,
+          fields: expect.objectContaining({ cellUnit: 'km' }),
+        }),
       ]);
       expect(screen.queryByRole('dialog', { name: 'Configurar cena' })).toBeNull();
     });
@@ -493,7 +500,7 @@ describe('play room page', () => {
     it('keys typed in the grid dialog are not room shortcuts', async () => {
       await renderBoardRoom();
       await userEvent.click(screen.getByRole('button', { name: 'Configurar cena' }));
-      await userEvent.type(await screen.findByLabelText('Unidade'), 'fr');
+      await userEvent.type(await screen.findByLabelText('Largura (casas)'), 'fr');
       // The modal hides the rest of the room from assistive tech, so look past it.
       const hidden = { hidden: true };
       expect(screen.getByRole('button', { name: 'Régua (R)', ...hidden })).toHaveAttribute(
