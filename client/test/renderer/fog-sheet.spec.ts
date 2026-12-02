@@ -2,8 +2,11 @@ import { describe, expect, it } from 'vitest';
 import type { Point } from '@/renderer/camera';
 import { boxOfOpenings, FogSheet, grownBy, patchAround } from '@/renderer/fog-sheet';
 import type { FogRect } from '@/renderer/fog-view';
+import { FogMemorySheet } from '@/renderer/fog-memory-sheet';
+import { PixiFogLayer } from '@/renderer/pixi-fog-layer';
 import { NO_PERF_PROBE } from '@/lib/perf-probe';
-import { FogRendererFake, fogViewOf } from '../support/fog-renderer-fake';
+import { blurredTexelsOf, FogRendererFake, fogViewOf } from '../support/fog-renderer-fake';
+import { stressFogStepOf } from '../support/stress-fog';
 
 function squareAt(x: number, y: number, side: number): Point[] {
   return [
@@ -137,4 +140,117 @@ describe('FogSheet with the fade turned off ("Névoa leve")', () => {
     const [bake] = renderer.bakes;
     expect([bake?.fade, bake?.openingsBlend]).toEqual([[], 'normal']);
   });
+});
+
+describe('FogSheet texture (8 texels per cell where it fades, whole where it does not)', () => {
+  // A scene of 100 cells: 2048 px a side whole (0.32), 800 at 8 texels per cell (0.125).
+  const BIG = fogViewOf('eye at 3,4', 6400);
+  const SEEN = { own: [BIG.dim], lit: [] } as const;
+
+  it('a sheet that fades bakes at 8 texels per cell through a blur of 3 passes and half a cell', () => {
+    const renderer = new FogRendererFake();
+
+    new FogSheet({ alpha: 1 }, NO_PERF_PROBE).bake(renderer, BIG, BIG.key, SEEN);
+
+    const [bake] = renderer.bakes;
+    expect([bake?.resolution, bake?.blurQuality]).toEqual([0.125, 3]);
+    expect((bake?.fade[0] as { strength?: number } | undefined)?.strength).toBe(32);
+  });
+
+  it('with the fade turned off it bakes whole and unblurred; turned on again, reduced, once', () => {
+    const sheet = new FogSheet({ alpha: 1 }, NO_PERF_PROBE);
+    const renderer = new FogRendererFake();
+    sheet.bake(renderer, BIG, BIG.key, SEEN);
+
+    sheet.setFade(false);
+    sheet.bake(renderer, BIG, BIG.key, SEEN);
+    sheet.setFade(true);
+    sheet.bake(renderer, BIG, BIG.key, SEEN);
+    sheet.bake(renderer, BIG, BIG.key, SEEN);
+
+    const looks = renderer.bakes.map(({ resolution, blurQuality }) => [resolution, blurQuality]);
+    expect(looks).toEqual([
+      [0.125, 3],
+      [0.32, null],
+      [0.125, 3],
+    ]);
+  });
+
+  it('a sheet built without the fade (the known area) always bakes whole', () => {
+    const sheet = new FogSheet({ alpha: 0, fade: false }, NO_PERF_PROBE);
+    const renderer = new FogRendererFake();
+
+    sheet.setFade(true);
+    sheet.bake(renderer, BIG, BIG.key, SEEN);
+
+    expect(renderer.bakes.map(({ resolution }) => resolution)).toEqual([0.32]);
+  });
+
+  it('the memory it copies under what is seen bakes at the same resolution as the sheet', () => {
+    const memory = new FogMemorySheet({ fade: true });
+    const sheet = new FogSheet({ alpha: 1 }, NO_PERF_PROBE);
+    const renderer = new FogRendererFake();
+    const rects = [{ x: 0, y: 0, width: 64, height: 16 }];
+    const texture = memory.sync(renderer, BIG, { rects, pieces: [], added: null });
+    if (!texture) throw new Error('expected the memory baked');
+
+    sheet.bake(renderer, BIG, BIG.key, SEEN, { texture, area: { rects, pieces: [] } });
+
+    expect(renderer.bakes.map(({ resolution }) => resolution)).toEqual([0.125, 0.125]);
+  });
+});
+
+describe('the blur a step of the eye costs on the stress scene', () => {
+  // Regression: before the sheets baked at 8 texels per cell, this same step blurred ~20.2
+  // million texels with 10% explored and ~12.6 million with 80% (the sheets at the 2048 px cap on
+  // the 6400 px scene), measured by this fake before the change.
+  const BLURRED_BEFORE = { '0.1': 20_227_031, '0.8': 12_561_940 } as const;
+
+  it.each(['0.1', '0.8'] as const)(
+    'with %s of the dungeon explored it blurs at most a sixth of what it did',
+    (fraction) => {
+      const { fogs, grownFogs } = stressFogStepOf(Number(fraction));
+      const [before, sight, grownFog] = [fogs[0], fogs[1], grownFogs[1]];
+      if (!before || !sight || !grownFog) throw new Error('expected the two steps of the eye');
+      const layer = new PixiFogLayer();
+      layer.sync(before, new FogRendererFake());
+      layer.knownArea(1);
+      const renderer = new FogRendererFake();
+
+      layer.sync(sight, renderer);
+      layer.knownArea(1);
+      layer.sync(grownFog, renderer);
+      layer.knownArea(1);
+
+      const blurred = renderer.bakes.reduce((sum, bake) => sum + blurredTexelsOf(bake), 0);
+      expect(blurred).toBeGreaterThan(0);
+      expect(blurred).toBeLessThanOrEqual(BLURRED_BEFORE[fraction] / 6);
+    },
+  );
+});
+
+describe('FogSheet blur strength', () => {
+  // Regression: the strength was set to half a cell times the texture's resolution, as if Pixi 8
+  // read it in texels; it reads it in logical units (`uInputSize = input.source.width` in the
+  // FilterSystem), so the fade shrank to 4 world px at 0.125 (and to ~10 px at 0.32 before).
+  it.each([
+    [640, 0.125],
+    [6400, 0.125],
+    [32768, 0.0625],
+  ])(
+    'the blur strength is half a cell in the world at any texture resolution (scene %i px, resolution %s)',
+    (size, resolution) => {
+      const fog = fogViewOf('eye at 3,4', size);
+      const renderer = new FogRendererFake();
+
+      new FogSheet({ alpha: 1 }, NO_PERF_PROBE).bake(renderer, fog, fog.key, {
+        own: [fog.dim],
+        lit: [],
+      });
+
+      const [bake] = renderer.bakes;
+      expect(bake?.resolution).toBe(resolution);
+      expect((bake?.fade[0] as { strength?: number } | undefined)?.strength).toBe(32);
+    },
+  );
 });

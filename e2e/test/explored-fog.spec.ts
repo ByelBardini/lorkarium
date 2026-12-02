@@ -26,17 +26,21 @@ const LINE_ROW = 1;
 const DARK = 0.02;
 // The ember fill over the dark floor: ~0.19 in sight, ~0.05 explored (a quarter of the light).
 const DIMMED = 0.1;
-// Ember is ~0.1 red over blue in sight; the explored is drawn without color: r = g = b.
+// Ember is ~0.1 red over blue in sight.
 const COLORED = 0.06;
-const COLORLESS = 0.03;
 // The player's grate line (thin, dashed, translucent) over the floor beside it: ~0.03 in sight,
 // ~0.07 explored. A player gets no wall line (it reads as the edge of the fog): ~0.01 at most.
 const LINE_SHOWN = 0.02;
-// "Névoa leve" drops the colorless pass: the explored ember keeps its tone (~0.03 red over blue,
-// ~0.06 luminance), still a quarter lit. COLORLESS lets that tone through; NO_TONE is r = g = b.
+// Drawings keep their tone in the explored with either look (the gray only washes the floor and
+// the background, below the token layer — a decision, not a gap): ~0.035 red over blue, a quarter
+// lit. The "Névoa leve" ember reads ~0.06 luminance.
 const TINTED = 0.02;
 const LIGHT_DIMMED = 0.08;
-const NO_TONE = 0.01;
+// Bare floor seen from the lookout and not from home: explored, with no drawing over it. The
+// floor (0x15181d) leans blue: ~2/255 blue over red at a quarter light with the "Névoa leve";
+// the explored gray is ~0/255 (`ExploredWash`), ~1/255 with the old `saturation` blend.
+const FLOOR_CELL: readonly [number, number] = [9, 3];
+const FLOOR_GRAY = 0.006;
 
 function luminanceOf({ r, g, b }: Channels): number {
   return 0.2126 * r + 0.7152 * g + 0.0722 * b;
@@ -53,6 +57,14 @@ async function squareLuminance(page: Page): Promise<number> {
 async function squareRedOverBlue(page: Page): Promise<number> {
   const { r, b } = await squareChannels(page);
   return r - b;
+}
+
+async function floorBlueOverRed(page: Page): Promise<number> {
+  const { r, b } = await meanChannelsAt(
+    page,
+    await cellCenterOf(page, FLOOR_CELL[0], FLOOR_CELL[1]),
+  );
+  return b - r;
 }
 
 // A 4 px strip one cell tall, centered on the line drawn through the centers of that column.
@@ -162,11 +174,13 @@ async function expectUnknown(bia: Page): Promise<void> {
   await expect.poll(() => lineStripLuminance(bia, WALL_COL)).toBeLessThan(DARK);
 }
 
-// Dark but not black, without the ember's color, the grate's line drawn over it and no wall line.
+// Dark but not black, a gray floor under the ember that keeps its tone, the grate's line drawn
+// over it and no wall line.
 async function expectExplored(bia: Page): Promise<void> {
   await expect.poll(() => squareLuminance(bia)).toBeGreaterThan(DARK);
   await expect.poll(() => squareLuminance(bia)).toBeLessThan(DIMMED);
-  await expect.poll(() => squareRedOverBlue(bia)).toBeLessThan(COLORLESS);
+  await expect.poll(() => floorBlueOverRed(bia)).toBeLessThan(FLOOR_GRAY);
+  await expect.poll(() => squareRedOverBlue(bia)).toBeGreaterThan(TINTED);
   await expect.poll(() => lineContrast(bia, GRATE_COL)).toBeGreaterThan(LINE_SHOWN);
   await expect.poll(() => lineContrast(bia, WALL_COL)).toBeLessThan(LINE_SHOWN);
 }
@@ -208,18 +222,70 @@ function fogLookButton(bia: Page): Locator {
     .getByRole('button', { name: 'Névoa leve' });
 }
 
-async function expectColorlessExplored(bia: Page): Promise<void> {
+// The pretty look: the floor washed gray, the drawing over it still in its tone.
+async function expectWashedExplored(bia: Page): Promise<void> {
   await expect.poll(() => squareLuminance(bia)).toBeGreaterThan(DARK);
-  await expect.poll(() => squareRedOverBlue(bia)).toBeLessThan(NO_TONE);
+  await expect.poll(() => floorBlueOverRed(bia)).toBeLessThan(FLOOR_GRAY);
+  await expect.poll(() => squareRedOverBlue(bia)).toBeGreaterThan(TINTED);
 }
 
 async function expectTintedExplored(bia: Page): Promise<void> {
   await expect.poll(() => squareRedOverBlue(bia)).toBeGreaterThan(TINTED);
+  await expect.poll(() => floorBlueOverRed(bia)).toBeGreaterThan(FLOOR_GRAY);
   await expect.poll(() => squareLuminance(bia)).toBeGreaterThan(DARK);
   await expect.poll(() => squareLuminance(bia)).toBeLessThan(LIGHT_DIMMED);
 }
 
-test('light fog: the explored keeps the ember tone while dark, the choice survives F5, and turning it off brings the colorless back', async ({
+// Every PixiJS renderer calls this global on init (Pixi's own devtools hook, also in the build).
+async function watchPixiRenderers(page: Page): Promise<void> {
+  await page.addInitScript(() => {
+    const seen: unknown[] = [];
+    Object.assign(globalThis, {
+      __lorkariumPixiRenderers: seen,
+      __PIXI_RENDERER_INIT__: (renderer: unknown) => seen.push(renderer),
+    });
+  });
+}
+
+// `useBackBuffer` of each live WebGL renderer (a destroyed one has no `backBuffer`).
+async function backBufferSwitchesOf(page: Page): Promise<boolean[]> {
+  return page.evaluate(() => {
+    type Seen = { backBuffer?: { useBackBuffer: boolean } | null };
+    const seen = (globalThis as { __lorkariumPixiRenderers?: Seen[] }).__lorkariumPixiRenderers;
+    return (seen ?? []).flatMap((r) => (r.backBuffer ? [r.backBuffer.useBackBuffer] : []));
+  });
+}
+
+// What PixiJS logs when a shader fails to compile or link.
+function collectShaderErrors(page: Page): string[] {
+  const errors: string[] = [];
+  page.on('console', (message) => {
+    const text = message.text();
+    if (message.type() === 'error' && /shader|program|glsl/i.test(text)) errors.push(text);
+  });
+  return errors;
+}
+
+test('explored fog: the colorless gray is an ordinary draw, without the WebGL back buffer or a shader error', async ({
+  newPlayerPage,
+}) => {
+  test.setTimeout(180_000);
+  const admin = await newPlayerPage(WIDE_ROOM);
+  const bia = await newPlayerPage(WIDE_ROOM);
+  await watchPixiRenderers(bia);
+  const shaderErrors = collectShaderErrors(bia);
+  await openTheStage(admin, bia);
+  await lookAndComeBack(bia);
+  // The memory is on screen and washed: the explored floor is gray.
+  await expect.poll(() => floorBlueOverRed(bia)).toBeLessThan(FLOOR_GRAY);
+
+  const switches = await backBufferSwitchesOf(bia);
+  expect(switches.length).toBeGreaterThan(0);
+  expect(switches).not.toContain(true);
+  expect(shaderErrors).toEqual([]);
+});
+
+test('light fog: the explored keeps the ember tone while dark, the choice survives F5, and turning it off washes the floor gray again', async ({
   newPlayerPage,
 }) => {
   test.setTimeout(240_000);
@@ -227,7 +293,7 @@ test('light fog: the explored keeps the ember tone while dark, the choice surviv
   const bia = await newPlayerPage(WIDE_ROOM);
   await openTheStage(admin, bia);
   await lookAndComeBack(bia);
-  await expectColorlessExplored(bia);
+  await expectWashedExplored(bia);
 
   const lightFog = fogLookButton(bia);
   await expect(lightFog).toHaveAttribute('aria-pressed', 'false');
@@ -245,10 +311,10 @@ test('light fog: the explored keeps the ember tone while dark, the choice surviv
 
   await fogLookButton(bia).click();
   await expect(fogLookButton(bia)).toHaveAttribute('aria-pressed', 'false');
-  await expectColorlessExplored(bia);
+  await expectWashedExplored(bia);
 });
 
-test('explored fog: what Bia saw stays dark and colorless with the grate line after F5, the master erases it, and with the memory off nothing is kept', async ({
+test('explored fog: what Bia saw stays dark on a gray floor with the grate line after F5, the master erases it, and with the memory off nothing is kept', async ({
   newPlayerPage,
 }) => {
   test.setTimeout(240_000);

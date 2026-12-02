@@ -209,3 +209,47 @@ describe('FogMemorySheet with the fade turned off ("Névoa leve")', () => {
     expect([bake?.fade, bake?.openingsBlend]).toEqual([[], 'normal']);
   });
 });
+
+describe('FogMemorySheet texture on a scene of 100 cells (6400 px)', () => {
+  const BIG = { width: 6400, height: 6400 };
+
+  function bigStepsOn(sheet: FogMemorySheet, steps: readonly MemoryStep[]): FogRendererFake {
+    const renderer = new FogRendererFake();
+    for (const step of steps) sheet.sync(renderer, BIG, step);
+    return renderer;
+  }
+
+  it('with the fade it bakes at 8 texels per cell (0.125), the same as the dark sheet it feeds', () => {
+    const renderer = bigStepsOn(new FogMemorySheet({ fade: true }), [FIRST]);
+
+    expect(renderer.bakes.map(({ resolution }) => resolution)).toEqual([0.125]);
+  });
+
+  it('without the fade (the known area) it bakes whole, at the 2048 px cap (0.32)', () => {
+    const renderer = bigStepsOn(new FogMemorySheet({ fade: false }), [FIRST]);
+
+    expect(renderer.bakes.map(({ resolution }) => resolution)).toEqual([0.32]);
+  });
+
+  it('a map that only grew still draws only the new part over the reduced texture', () => {
+    const renderer = bigStepsOn(new FogMemorySheet({ fade: true }), [FIRST, GREW]);
+
+    const [first, grew] = renderer.bakes;
+    expect([grew?.clear, grew?.resolution, grew?.clip]).toEqual([false, 0.125, grown(NEW, REACH)]);
+    expect(grew?.target).toBe(first?.target);
+  });
+
+  it('turning the fade off bakes the memory whole again at the whole resolution', () => {
+    const sheet = new FogMemorySheet({ fade: true });
+    const renderer = bigStepsOn(sheet, [FIRST]);
+
+    sheet.setFade(false);
+    sheet.sync(renderer, BIG, FIRST);
+
+    const looks = renderer.bakes.map(({ clear, resolution }) => [clear, resolution]);
+    expect(looks).toEqual([
+      [true, 0.125],
+      [true, 0.32],
+    ]);
+  });
+});
