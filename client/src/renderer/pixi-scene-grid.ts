@@ -12,7 +12,7 @@ import {
 } from './grid-geometry';
 
 // Design system tokens (client/src/index.css): the canvas cannot read CSS variables.
-const SCENE_COLOR = 0x15181d;
+export const SCENE_COLOR = 0x15181d;
 const GOLD_COLOR = 0xc5a46d;
 
 /** The scene's floor and its grid: the floor under everything, the grid as 1 px pixel lines over

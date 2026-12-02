@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest';
 import type { FogRect } from '@/renderer/fog-view';
 import { PixiFogLayer } from '@/renderer/pixi-fog-layer';
 import {
+  BackBufferRendererFake,
   FogRendererFake,
   filtersUnder,
   fogPartOf,
@@ -82,14 +83,14 @@ describe('PixiFogLayer bakes the fog once per key', () => {
     expect(renderer.bakes.map(sheetAlpha)).toEqual([0.55, 1]);
   });
 
-  it('a scene of 6400 px bakes into a texture of at most 2048 px a side', () => {
+  it('a scene of 6400 px bakes its fading sheets at 8 texels per cell (800 px a side)', () => {
     const fog = new PixiFogLayer();
     const renderer = new FogRendererFake();
 
     fog.sync(fogOf('big scene', 6400), renderer);
 
     const sides = renderer.bakes.map(({ target }) => target.source.pixelWidth);
-    expect(sides).toEqual([2048, 2048]);
+    expect(sides).toEqual([800, 800]);
   });
 
   it('without fog nothing is baked and the layer hides', () => {
@@ -120,19 +121,29 @@ describe('PixiFogLayer with the explored memory', () => {
     expect(base.texture).toBe(memory?.target);
   });
 
-  it('the explored sheet darkens to about 75% with the penumbra under it, and washes the color out', () => {
+  it('the explored sheet darkens to about 75% with the penumbra under it, and hands its texture to the wash', () => {
     const fog = new PixiFogLayer();
     const renderer = new FogRendererFake();
 
     fog.sync(fogOf('eye at 3,4', 640, SAW_ONE_CELL), renderer);
 
-    const { washed, explored } = sheetsOf(fog);
+    const { explored } = sheetsOf(fog);
     // The penumbra sheet (55%) covers the explored part too.
     const light = (1 - 0.55) * (1 - explored.alpha);
     expect(light).toBeCloseTo(0.25, 2);
-    expect(washed.blendMode).toBe('saturation');
-    expect(washed.texture).toBe(explored.texture);
-    expect([washed.visible, explored.visible]).toEqual([true, true]);
+    expect(explored.visible).toBe(true);
+    expect(fog.exploredMask()).toBe(explored.texture);
+    expect(lastBakeInto(renderer, explored).target).toBe(fog.exploredMask());
+  });
+
+  it('no sprite of the layer blends in an advanced mode (the saturation one is gone)', () => {
+    const fog = new PixiFogLayer();
+
+    fog.sync(fogOf('eye at 3,4', 640, SAW_ONE_CELL), new FogRendererFake());
+
+    const blends = fog.container.children.map(({ blendMode }) => blendMode);
+    expect(blends).not.toContain('saturation');
+    expect(fog.container.children).toHaveLength(3);
   });
 
   it('a new explored map with the same sight bakes the memory and the dark sheet alone', () => {
@@ -162,69 +173,80 @@ describe('PixiFogLayer with the explored memory', () => {
     );
   });
 
-  it('the fade is a filter on the openings only while baking, of half a cell', () => {
+  it('the fade is a filter on the openings only while baking, of half a cell (4 of its 8 texels)', () => {
     const fog = new PixiFogLayer();
     const renderer = new FogRendererFake();
 
     fog.sync(fogOf('eye at 3,4', 640, SAW_ONE_CELL), renderer);
 
     const strengths = renderer.bakes.map(({ fade }) => (fade[0] as { strength?: number }).strength);
-    expect(strengths).toEqual([32, 32, 32, 32]);
+    expect(strengths).toEqual([4, 4, 4, 4]);
     const leftOn = renderer.bakes.map(({ container }) => filtersUnder(container));
     expect(leftOn).toEqual([0, 0, 0, 0]);
   });
 
-  it('on a scene drawn smaller the fade shrinks with the texture', () => {
+  it('a big scene fades over the same 4 texels: the density per cell sets the texture, not the size', () => {
     const fog = new PixiFogLayer();
     const renderer = new FogRendererFake();
 
     fog.sync(fogOf('big scene', 6400), renderer);
 
     const strengths = renderer.bakes.map(({ fade }) => (fade[0] as { strength?: number }).strength);
-    expect(strengths).toEqual([10.24, 10.24]);
+    expect(strengths).toEqual([4, 4]);
   });
 
-  it('the back buffer the color wash needs is on only while explored is shown', () => {
+  it('never turns the WebGL back buffer on: with a memory, without one or without fog', () => {
+    const fog = new PixiFogLayer();
+    const renderer = new BackBufferRendererFake();
+    const switched: boolean[] = [];
+
+    for (const shown of [fogOf('eye at 3,4', 640, SAW_ONE_CELL), fogOf('eye at 3,4'), null]) {
+      fog.sync(shown, renderer);
+      switched.push(renderer.backBuffer.useBackBuffer);
+    }
+
+    expect(switched).toEqual([false, false, false]);
+  });
+
+  it('without a memory the explored sprite hides, its sheet is not baked and there is no mask', () => {
     const fog = new PixiFogLayer();
     const renderer = new FogRendererFake();
 
-    fog.sync(fogOf('eye at 3,4', 640, SAW_ONE_CELL), renderer);
-    const withMemory = renderer.backBuffer.useBackBuffer;
-    fog.sync(fogOf('eye at 3,4'), renderer);
-    const withoutMemory = renderer.backBuffer.useBackBuffer;
-
-    expect([withMemory, withoutMemory]).toEqual([true, false]);
-  });
-
-  it('without a memory the explored sprites hide and their sheet is not baked', () => {
-    const fog = new PixiFogLayer();
-    const renderer = new FogRendererFake();
-
     fog.sync(fogOf('eye at 3,4'), renderer);
 
-    const { washed, explored } = sheetsOf(fog);
-    expect([washed.visible, explored.visible]).toEqual([false, false]);
+    expect(sheetsOf(fog).explored.visible).toBe(false);
+    expect(fog.exploredMask()).toBeNull();
     expect(renderer.bakes).toHaveLength(2);
   });
 
-  it('an empty memory (nothing explored yet) hides them as well', () => {
+  it('an empty memory (nothing explored yet) hides it as well', () => {
     const fog = new PixiFogLayer();
     const renderer = new FogRendererFake();
 
     fog.sync(fogOf('eye at 3,4', 640, exploredMapOf(10, 10)), renderer);
 
     expect(sheetsOf(fog).explored.visible).toBe(false);
-    expect(renderer.backBuffer.useBackBuffer).toBe(false);
+    expect(fog.exploredMask()).toBeNull();
   });
 
-  it('the fog going away turns the back buffer off', () => {
+  it('the memory going away (the master, a scene that does not remember) takes the mask away', () => {
     const fog = new PixiFogLayer();
     const renderer = new FogRendererFake();
     fog.sync(fogOf('eye at 3,4', 640, SAW_ONE_CELL), renderer);
 
-    fog.sync(null, renderer);
+    fog.sync(fogOf('eye at 3,4'), renderer);
 
-    expect(renderer.backBuffer.useBackBuffer).toBe(false);
+    expect(fog.exploredMask()).toBeNull();
+  });
+
+  it('the fog going away takes the mask away, and before any sync there is none', () => {
+    const fog = new PixiFogLayer();
+    const before = fog.exploredMask();
+    fog.sync(fogOf('eye at 3,4', 640, SAW_ONE_CELL), new FogRendererFake());
+
+    fog.sync(null, new FogRendererFake());
+
+    expect([before, fog.exploredMask()]).toEqual([null, null]);
   });
 });
 
@@ -368,16 +390,16 @@ describe('PixiFogLayer tells the probe (?perf=1) what it bakes', () => {
     expect([once, probe.counts['fog.bake']]).toEqual([6, 6]);
   });
 
-  it('gauges fog.backBuffer at 1 while explored is shown and at 0 without a memory', () => {
+  it('gauges nothing (no back buffer switch to show) while it still counts its bakes', () => {
     const probe = new PerfProbeFake();
     const fog = new PixiFogLayer(probe);
     const renderer = new FogRendererFake();
 
     fog.sync(fogOf('eye at 3,4', 640, SAW_ONE_CELL), renderer);
-    const withMemory = probe.gauges['fog.backBuffer'];
     fog.sync(fogOf('eye at 3,4'), renderer);
 
-    expect([withMemory, probe.gauges['fog.backBuffer']]).toEqual([1, 0]);
+    expect(probe.gauges).toEqual({});
+    expect(probe.counts['fog.bake']).toBe(renderer.bakes.length);
   });
 
   it('without a probe (NO_PERF_PROBE, the default) it still bakes the sheets, the memories and the known area', () => {

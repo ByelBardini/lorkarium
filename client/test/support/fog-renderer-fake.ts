@@ -1,4 +1,5 @@
 import {
+  BlurFilter,
   Graphics,
   Rectangle,
   type Container,
@@ -27,13 +28,16 @@ export type FogBake = Readonly<{
   openingsBlend: string;
   /** Whether fog was laid under the openings (`fog-ground` drawn). */
   groundLaid: boolean;
+  /** The `resolution` of the target texture at that moment. */
+  resolution: number;
+  /** The `quality` (passes) of the fade's blur (`null`: no blur). */
+  blurQuality: number | null;
 }>;
 
 /** The GPU without WebGL: keeps every bake (`render` into a texture) the fog asks for, as it was
- *  drawn, and the back buffer switch the blend modes need. */
+ *  drawn. */
 export class FogRendererFake implements FogRenderer {
   readonly bakes: FogBake[] = [];
-  readonly backBuffer = { useBackBuffer: false };
 
   render({ container, target, clear }: Parameters<FogRenderer['render']>[0]): void {
     const openings = fogPartOf(container, 'fog-openings');
@@ -52,8 +56,26 @@ export class FogRendererFake implements FogRenderer {
       rects: rectsOf(container),
       openingsBlend: openings.blendMode,
       groundLaid: ground.context.instructions.length > 0,
+      resolution: target.source.resolution,
+      blurQuality: blurQualityOf(fade),
     });
   }
+}
+
+function blurQualityOf(fade: readonly Filter[]): number | null {
+  const blur = fade.find((filter): filter is BlurFilter => filter instanceof BlurFilter);
+  return blur ? blur.quality : null;
+}
+
+/** The texels `bake` blurs with the fade: its `filterArea` inside the texture (the whole texture
+ *  without one), at the texture's resolution. What the GPU pays per pass of the blur. */
+export function blurredTexelsOf({ fade, filterArea, target, resolution }: FogBake): number {
+  if (fade.length === 0) return 0;
+  if (!filterArea) return target.source.pixelWidth * target.source.pixelHeight;
+  const { x, y, width, height } = filterArea;
+  const across = Math.min(x + width, target.width) - Math.max(x, 0);
+  const down = Math.min(y + height, target.height) - Math.max(y, 0);
+  return Math.max(across, 0) * Math.max(down, 0) * resolution ** 2;
 }
 
 /** A labeled part of a fog sheet's drawing (`fog-ground`, `fog-openings`, `fog-own`). */
@@ -146,11 +168,17 @@ export function fogViewOf(
   };
 }
 
-/** The four sprites of the fog layer, bottom to top. */
-export function fogSheetsOf(
-  fog: PixiFogLayer,
-): Record<'dimmed' | 'washed' | 'explored' | 'dark', Sprite> {
-  const [dimmed, washed, explored, dark] = fog.container.children as Sprite[];
-  if (!dimmed || !washed || !explored || !dark) throw new Error('expected four fog sprites');
-  return { dimmed, washed, explored, dark };
+/** The three sprites of the fog layer, bottom to top. */
+export function fogSheetsOf(fog: PixiFogLayer): Record<'dimmed' | 'explored' | 'dark', Sprite> {
+  const sprites = fog.container.children as Sprite[];
+  const [dimmed, explored, dark] = sprites;
+  if (sprites.length !== 3 || !dimmed || !explored || !dark) {
+    throw new Error(`expected three fog sprites, got ${sprites.length}`);
+  }
+  return { dimmed, explored, dark };
+}
+
+/** A renderer that also offers the WebGL back buffer switch, to prove nothing turns it on. */
+export class BackBufferRendererFake extends FogRendererFake {
+  readonly backBuffer = { useBackBuffer: false };
 }

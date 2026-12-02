@@ -36,6 +36,8 @@ import { followContextLoss, followHostSize, holdBackBrowserMenu } from './host-l
 import { PixiTextureGauge } from './pixi-texture-gauge';
 import { cellAtWorld, visibleWorldRect } from './grid-geometry';
 import { DrawingGestures } from './drawing-gestures';
+import { ExploredWash } from './explored-wash';
+import { exploredWashInputOf } from './explored-wash-input';
 import { EffectAreaGestures } from './effect-area-gestures';
 import { LightGestures } from './light-gestures';
 import { erasedStrokesOf, wallTargetAt } from './wall-view';
@@ -99,6 +101,7 @@ class PixiBoardRenderer implements BoardRenderer {
   private readonly effectAreas = new PixiEffectAreaLayer();
   private readonly lightTint = new PixiLightTintLayer();
   private readonly fog: PixiFogLayer;
+  private readonly wash = new ExploredWash();
   private readonly pings = new PixiPingLayer(prefersReducedMotion);
   private readonly speech = new PixiSpeechLayer();
   private readonly overlays: PixiBoardOverlays;
@@ -190,6 +193,7 @@ class PixiBoardRenderer implements BoardRenderer {
     this.world.addChild(
       this.sceneGrid.floor,
       this.background.container,
+      this.wash.container,
       this.sceneGrid.grid,
       tokenLayer,
       this.lightTint.container,
@@ -297,10 +301,8 @@ class PixiBoardRenderer implements BoardRenderer {
   destroy(): void {
     this.destroyed = true;
     for (const dispose of this.disposers.splice(0)) dispose();
-    this.textures.destroy();
-    this.auraSources.destroy();
-    this.lightTint.destroy();
-    this.fog.destroy();
+    for (const owned of [this.textures, this.auraSources, this.lightTint, this.fog, this.wash])
+      owned.destroy();
     this.app?.destroy(true, { children: true });
     this.app = null;
   }
@@ -317,8 +319,7 @@ class PixiBoardRenderer implements BoardRenderer {
     const gridBandLeft = this.view
       ? this.sceneGrid.leavesBand(this.view, this.shown, this.screenSize())
       : false;
-    const { zoom } = this.shown;
-    this.frame.cameraChanged({ zoom, gridBandLeft, atMs: performance.now() });
+    this.frame.cameraChanged({ zoom: this.shown.zoom, gridBandLeft, atMs: performance.now() });
     this.cameraUnreported = true;
   }
 
@@ -365,6 +366,7 @@ class PixiBoardRenderer implements BoardRenderer {
     this.speech.syncTokens(view.tokens);
     this.lightTint.sync(view.lightTint, app.renderer);
     this.fog.sync(view.fog, app.renderer);
+    this.wash.sync(exploredWashInputOf(view, this.textures, this.fog.exploredMask()));
   }
 
   private listen(host: HTMLElement, canvas: HTMLCanvasElement): void {
@@ -422,8 +424,7 @@ class PixiBoardRenderer implements BoardRenderer {
     this.press.pointerMoved(this.pressContext(), at);
   }
 
-  // The name of the token under the pointer and the stretch cursor over a handle.
-  // Answers the token under the pointer, whose card the room may show.
+  // The token's name and the stretch cursor over a handle; answers the token (its card may show).
   private hoverAt(event: PointerEvent): string | null {
     const world = this.worldOf(event);
     if (!this.view) return null;

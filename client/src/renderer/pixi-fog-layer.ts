@@ -1,4 +1,3 @@
-import 'pixi.js/advanced-blend-modes';
 import {
   EXPLORED_SUBDIVISION,
   newRunsOf,
@@ -6,7 +5,7 @@ import {
   type ExploredMap,
   type ExploredRun,
 } from '@lorkarium/game-core';
-import { Container, Sprite, Texture } from 'pixi.js';
+import { Container, Texture } from 'pixi.js';
 import { NO_PERF_PROBE, type PerfProbe } from '@/lib/perf-probe';
 import { CELL_WORLD_SIZE } from './camera';
 import { exploredOnlyGrew, KnownAreaMemory } from './explored-known-area';
@@ -26,7 +25,7 @@ const KNOWN_ZOOM_STEPS_PER_OCTAVE = 4;
 export type { FogRenderer } from './fog-sheet';
 
 /** How the fog looks: its edges `fade` (the blur) and the explored part's color is washed out
- *  (`wash`, the `saturation` sprite over the WebGL back buffer). "Névoa leve" turns both off. */
+ *  (`wash`, the `ExploredWash` fed by `exploredMask`). "Névoa leve" turns both off. */
 export type FogLook = Readonly<{ fade: boolean; wash: boolean }>;
 
 const FULL_LOOK: FogLook = { fade: true, wash: true };
@@ -38,20 +37,18 @@ const FULL_LOOK: FogLook = { fade: true, wash: true };
  *  a reach around them, and shown as a plain sprite: no mask nor filter on the board. The memory
  *  of the opaque sheet accumulates in a texture of its own (`FogMemorySheet`) that takes only the
  *  new strips; the opaque sheet copies it and opens what is seen now over it, so a step costs what
- *  was walked, not what was ever explored. The explored sheet shows twice (a `saturation` sprite
- *  that washes the color under it and a dark one) and only with a memory to show: its blend needs
- *  the WebGL back buffer, turned on only then. Above the board and its tokens, under the ruler,
- *  the handles and the walls. Every bake counts `fog.bake` on the probe, and the back buffer
- *  switch is gauged as `fog.backBuffer` (the `?perf=1` panel). `setLook` turns the fade and the
- *  wash off ("Névoa leve"). Proven by `pixi-fog-layer.spec.ts`, `pixi-fog-layer-look.spec.ts` and
- *  the e2e.
+ *  was walked, not what was ever explored. The explored sheet shows only with a memory to show,
+ *  and its texture is also the mask the board's `ExploredWash` greys the background through
+ *  (`exploredMask`): an ordinary draw, so no advanced blend and never the WebGL back buffer.
+ *  Above the board and its tokens, under the ruler, the handles and the walls. Every bake counts
+ *  `fog.bake` on the probe (the `?perf=1` panel). `setLook` turns the fade and the wash off
+ *  ("Névoa leve"). Proven by `pixi-fog-layer.spec.ts`, `pixi-fog-layer-look.spec.ts` and the e2e.
  *
  *  Example: `new PixiFogLayer(probe).sync(view.fog, app.renderer)` */
 export class PixiFogLayer {
   readonly container = new Container();
   private readonly dimmed: FogSheet;
   private readonly explored: FogSheet;
-  private readonly washed = new Sprite(Texture.EMPTY);
   private readonly dark: FogSheet;
   private readonly darkMemory: FogMemorySheet;
   // Never shown: the mask of the player's wall lines, so a line on the edge is not cut in half.
@@ -61,37 +58,34 @@ export class PixiFogLayer {
   private readonly knownArea_ = new KnownAreaMemory();
   private synced: Readonly<{ fog: FogView; renderer: FogRenderer }> | null = null;
   private look = FULL_LOOK;
+  private washes = false;
 
-  constructor(private readonly probe: PerfProbe = NO_PERF_PROBE) {
+  constructor(probe: PerfProbe = NO_PERF_PROBE) {
     this.dimmed = new FogSheet({ alpha: PENUMBRA_ALPHA }, probe);
     this.explored = new FogSheet({ alpha: 1 }, probe);
     this.dark = new FogSheet({ alpha: 1 }, probe);
     this.darkMemory = new FogMemorySheet({ fade: true }, probe);
     this.known = new FogSheet({ alpha: 0, fade: false }, probe);
     this.knownMemory = new FogMemorySheet({ fade: false }, probe);
-    this.washed.blendMode = 'saturation';
     this.explored.sprite.alpha = EXPLORED_ALPHA;
-    const { dimmed, washed, explored, dark } = this;
-    this.container.addChild(dimmed.sprite, washed, explored.sprite, dark.sprite);
+    this.container.addChild(this.dimmed.sprite, this.explored.sprite, this.dark.sprite);
   }
 
   sync(fog: FogView | null, renderer: FogRenderer): void {
     this.container.visible = fog !== null;
     this.synced = fog && { fog, renderer };
-    const remembers = this.showMemory(fog, renderer);
+    const remembers = this.showMemory(fog);
     if (!fog) return;
     const bright = [fog.bright, fog.blockerHoles.bright];
     this.dimmed.bake(renderer, fog, fog.sightKey, { own: bright, lit: fog.lit.bright });
     if (remembers) this.explored.bake(renderer, fog, fog.sightKey, seenNowOf(fog));
-    this.washed.texture = this.explored.sprite.texture;
     const step = this.memory.of(fog.explored);
     const memory = memoryOf(this.darkMemory.sync(renderer, fog, step), step);
     this.dark.bake(renderer, fog, fog.key, seenNowOf(fog), memory);
   }
 
   /** Takes `look` from the next `sync` on: another fade bakes every sheet and the memory again
-   *  (once); the wash only shows (and the back buffer only turns on) with `wash`. Safe before
-   *  any `sync`.
+   *  (once); `exploredMask` only hands the mask with `wash`. Safe before any `sync`.
    *
    *  Example: `fog.setLook({ fade: false, wash: false })` */
   setLook(look: FogLook): void {
@@ -99,6 +93,15 @@ export class PixiFogLayer {
     for (const sheet of [this.dimmed, this.explored, this.dark, this.darkMemory]) {
       sheet.setFade(look.fade);
     }
+  }
+
+  /** The explored sheet's texture, for the `ExploredWash` to grey the background through, as of
+   *  the last `sync`: `null` without a memory to show (the master, a scene that does not
+   *  remember, nothing explored yet, no fog) and with the wash off ("Névoa leve").
+   *
+   *  Example: `wash.sync({ background, floor, scene, mask: fog.exploredMask() })` */
+  exploredMask(): Texture | null {
+    return this.washes ? this.explored.sprite.texture : null;
   }
 
   /** What the viewer sees now or explored (white where known, clear elsewhere), with no fade, for
@@ -125,13 +128,10 @@ export class PixiFogLayer {
     this.knownMemory.destroy();
   }
 
-  private showMemory(fog: FogView | null, renderer: FogRenderer): boolean {
+  private showMemory(fog: FogView | null): boolean {
     const remembers = fog !== null && this.memory.of(fog.explored).rects.length > 0;
-    const washes = remembers && this.look.wash;
-    this.washed.visible = washes;
+    this.washes = remembers && this.look.wash;
     this.explored.sprite.visible = remembers;
-    if (renderer.backBuffer) renderer.backBuffer.useBackBuffer = washes;
-    this.probe.gauge('fog.backBuffer', washes ? 1 : 0);
     return remembers;
   }
 }

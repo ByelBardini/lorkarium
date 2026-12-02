@@ -1,7 +1,12 @@
 import { exploredMapOf, mapWithRuns } from '@lorkarium/game-core';
 import { describe, expect, it } from 'vitest';
 import { PixiFogLayer } from '@/renderer/pixi-fog-layer';
-import { FogRendererFake, fogSheetsOf, fogViewOf } from '../support/fog-renderer-fake';
+import {
+  BackBufferRendererFake,
+  FogRendererFake,
+  fogSheetsOf,
+  fogViewOf,
+} from '../support/fog-renderer-fake';
 
 // A scene of 10 × 10 cells (640 px) where Bia explored the first cell.
 const SAW_ONE_CELL = mapWithRuns(exploredMapOf(10, 10), [[0, 0, 4]]);
@@ -30,15 +35,15 @@ describe('PixiFogLayer with the light look ("Névoa leve": no fade, no wash)', (
     expect(renderer.bakes.slice(0, before).every(({ fade }) => fade.length > 0)).toBe(true);
   });
 
-  it('hides the wash, turns the back buffer off and keeps the explored dark at ~75%', () => {
+  it('hands no mask to the wash and keeps the explored dark at ~75%', () => {
     const { fog, renderer } = shownFog();
 
     fog.setLook(LIGHT);
     fog.sync(FOG, renderer);
 
-    const { washed, explored } = fogSheetsOf(fog);
-    expect([washed.visible, explored.visible]).toEqual([false, true]);
-    expect(renderer.backBuffer.useBackBuffer).toBe(false);
+    const { explored } = fogSheetsOf(fog);
+    expect(explored.visible).toBe(true);
+    expect(fog.exploredMask()).toBeNull();
     // The penumbra sheet (55%) covers the explored part too: the same darkness as the full look.
     expect((1 - 0.55) * (1 - explored.alpha)).toBeCloseTo(0.25, 2);
   });
@@ -55,7 +60,7 @@ describe('PixiFogLayer with the light look ("Névoa leve": no fade, no wash)', (
     expect(renderer.bakes).toHaveLength(before);
   });
 
-  it('back to the full look, it bakes again through the blur and turns the back buffer on', () => {
+  it('back to the full look, it bakes again through the blur and hands the mask again', () => {
     const { fog, renderer } = shownFog();
     fog.setLook(LIGHT);
     fog.sync(FOG, renderer);
@@ -67,18 +72,30 @@ describe('PixiFogLayer with the light look ("Névoa leve": no fade, no wash)', (
     const full = renderer.bakes.slice(before);
     expect(full).toHaveLength(4);
     expect(full.every(({ fade }) => fade.length > 0)).toBe(true);
-    expect(fogSheetsOf(fog).washed.visible).toBe(true);
-    expect(renderer.backBuffer.useBackBuffer).toBe(true);
+    expect(fog.exploredMask()).toBe(fogSheetsOf(fog).explored.texture);
   });
 
-  it('the fade alone off keeps the wash and its back buffer', () => {
+  it('the fade alone off keeps the mask of the wash', () => {
     const { fog, renderer } = shownFog();
 
     fog.setLook({ fade: false, wash: true });
     fog.sync(FOG, renderer);
 
-    expect(fogSheetsOf(fog).washed.visible).toBe(true);
-    expect(renderer.backBuffer.useBackBuffer).toBe(true);
+    expect(fog.exploredMask()).toBe(fogSheetsOf(fog).explored.texture);
+  });
+
+  it('no look turns the WebGL back buffer on', () => {
+    const fog = new PixiFogLayer();
+    const renderer = new BackBufferRendererFake();
+    const switched: boolean[] = [];
+
+    for (const look of [FULL, LIGHT, { fade: false, wash: true }, FULL]) {
+      fog.setLook(look);
+      fog.sync(FOG, renderer);
+      switched.push(renderer.backBuffer.useBackBuffer);
+    }
+
+    expect(switched).toEqual([false, false, false, false]);
   });
 
   it('a look set before any fog is shown is the one the first sync bakes with', () => {
@@ -89,6 +106,6 @@ describe('PixiFogLayer with the light look ("Névoa leve": no fade, no wash)', (
     fog.sync(FOG, renderer);
 
     expect(renderer.bakes.filter(({ fade }) => fade.length > 0)).toEqual([]);
-    expect(renderer.backBuffer.useBackBuffer).toBe(false);
+    expect(fog.exploredMask()).toBeNull();
   });
 });

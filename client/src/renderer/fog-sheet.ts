@@ -18,14 +18,16 @@ const FADE_WORLD = CELL_WORLD_SIZE / 2;
 /** How far the fade's blur reaches from an edge (world px): the `BlurFilter` pads twice its
  *  strength. A pixel farther than this from every opening is untouched by them. */
 export const FADE_REACH = 2 * FADE_WORLD;
+/** Texels per cell of a sheet that fades: the blur of half a cell (4 texels) hides the stairs of
+ *  its edge, and it blurs ~6× fewer texels than the 2048 px cap on a scene of 100 cells. A sheet
+ *  without the fade stays whole: its edge would show the stairs. */
+export const FADE_TEXELS_PER_CELL = 8;
 
 export type FogAreas = FogView['dim'];
 
-/** What the fog bakes its sheets with: the app's renderer, or a fake in the specs. The back
- *  buffer (WebGL only) is what the color wash of the explored sheet blends against. */
+/** What the fog bakes its sheets with: the app's renderer, or a fake in the specs. */
 export interface FogRenderer {
   render(options: Readonly<{ container: Container; target: RenderTexture; clear: boolean }>): void;
-  backBuffer?: { useBackBuffer: boolean };
 }
 
 /** A sheet's look: its fog `alpha` (0: clear, the openings drawn white on it) and whether its
@@ -87,8 +89,9 @@ export class FogSheet {
   private readonly sightLines = new Graphics();
   // Drawn smaller on a big scene: a blurred edge does not show in the fog.
   private readonly target = new SceneRenderTexture();
-  // The children draw plainly into the blur; its last pass erases them out of the sheet.
-  private readonly fade = new BlurFilter({ resolution: 'inherit' });
+  // The children draw plainly into the blur; its last pass erases them out of the sheet. Two
+  // passes on a reduced texture: the half-cell fade hides the softer edge.
+  private readonly fade = new BlurFilter({ resolution: 'inherit', quality: 2 });
   private baked: string | null = null;
   private fades: boolean;
 
@@ -149,9 +152,11 @@ export class FogSheet {
     return target;
   }
 
-  /** The texture this sheet bakes into for a scene of `size` (a new one when the size changes). */
+  /** The texture this sheet bakes into for a scene of `size` (a new one when the size changes, or
+   *  when the fade turns on or off: only a sheet that fades is drawn at `FADE_TEXELS_PER_CELL`). */
   textureOf(size: SceneSize): RenderTexture {
-    return this.target.of(size.width, size.height);
+    const density = this.fades ? FADE_TEXELS_PER_CELL : undefined;
+    return this.target.of(size.width, size.height, density);
   }
 
   destroy(): void {
