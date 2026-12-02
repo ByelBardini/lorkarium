@@ -19,9 +19,8 @@ const METRICS: readonly PerfMetric[] = [
   'fog.bake',
 ];
 
-/** A level measured now and then, not counted: the texture memory of the scene in MB, and
- *  whether the WebGL back buffer (the explored color wash) is on (1) or off (0). */
-export type PerfGauge = 'texture.mb' | 'fog.backBuffer';
+/** A level measured now and then, not counted: the texture memory of the scene in MB. */
+export type PerfGauge = 'texture.mb';
 
 /** The frames of the window, per second since the last snapshot each redraw, and the last value
  *  of each gauge (a gauge never measured is absent, not 0). */

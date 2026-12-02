@@ -57,23 +57,28 @@ describe('PerfPanel', () => {
     );
   });
 
-  it.each([
-    [1, 'back buffer ligado'],
-    [0, 'back buffer desligado'],
-  ])('with the fog.backBuffer gauge at %s shows %s', (value, line) => {
-    const probe = new PerfProbeFake();
-    probe.answer({ gauges: { 'fog.backBuffer': value } });
-    render(<PerfPanel probe={probe} now={() => 1000} />);
+  it.each([1, 0])(
+    'shows no back buffer line, even beside a stale fog.backBuffer gauge at %s',
+    (value) => {
+      const probe = new PerfProbeFake();
+      // A gauge the fog no longer records (the back buffer is never on): the panel must not read it.
+      const stale: Record<string, number> = { 'fog.backBuffer': value };
+      probe.answer({
+        perSecond: { ...probe.snapshot(0).perSecond, 'fog.bake': 3 },
+        gauges: stale,
+      });
+      render(<PerfPanel probe={probe} now={() => 1000} />);
 
-    expect(screen.getByRole('status', { name: 'Desempenho' })).toHaveTextContent(line);
-  });
+      const panel = screen.getByRole('status', { name: 'Desempenho' });
+      expect(panel).toHaveTextContent('névoa · 3 assar/s');
+      expect(panel).not.toHaveTextContent('back buffer');
+    },
+  );
 
-  it('leaves the fog and back buffer lines out while the fog was never measured', () => {
+  it('leaves the fog line out while the fog was never measured', () => {
     render(<PerfPanel probe={new PerfProbeFake()} now={() => 1000} />);
 
-    const panel = screen.getByRole('status', { name: 'Desempenho' });
-    expect(panel).not.toHaveTextContent('névoa');
-    expect(panel).not.toHaveTextContent('back buffer');
+    expect(screen.getByRole('status', { name: 'Desempenho' })).not.toHaveTextContent('névoa');
   });
 
   it('asks the probe again at every interval', () => {
