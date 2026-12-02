@@ -18,8 +18,8 @@ const FADE_WORLD = CELL_WORLD_SIZE / 2;
 /** How far the fade's blur reaches from an edge (world px): the `BlurFilter` pads twice its
  *  strength. A pixel farther than this from every opening is untouched by them. */
 export const FADE_REACH = 2 * FADE_WORLD;
-/** Texels per cell of a sheet that fades: the blur of half a cell (4 texels) hides the stairs of
- *  its edge, and it blurs ~6.5× fewer texels than the 2048 px cap on a scene of 100 cells. More
+/** Texels per cell of a sheet that fades: the blur of half a cell (32 world px, ~4 texels of this
+ *  texture) hides the stairs of its edge, and it blurs ~6.5× fewer texels than the 2048 px cap on a scene of 100 cells. More
  *  texels do not make the edge smoother: the texture stretched over the scene is what smooths it
  *  (bilinear), and 12 texels with 2 passes strayed further from the old edge (6.9/255) than 8 with
  *  3 (1.0/255) — the user's call, 2026-12-01. A sheet without the fade stays whole: its edge would
@@ -149,7 +149,7 @@ export class FogSheet {
     this.drawGround(size, paint);
     this.drawOpenings(paint.openings);
     this.openings.blendMode = !this.fades && this.style.alpha > 0 ? 'erase' : 'normal';
-    this.openings.filters = this.fadeOver(target, paint);
+    this.openings.filters = this.fadeOver(paint);
     renderer.render({ container: this.drawing, target, clear: paint.clear });
     this.openings.filters = null;
     this.sprite.texture = target;
@@ -208,13 +208,16 @@ export class FogSheet {
   }
 
   // The blur reads a reach past what changes, so the edges in it fade as in a whole bake.
-  private fadeOver(target: RenderTexture, { zone, openings }: SheetPaint): BlurFilter[] | null {
+  private fadeOver({ zone, openings }: SheetPaint): BlurFilter[] | null {
     const changed = zone ?? boxOfOpenings(openings);
     this.openings.filterArea = undefined;
     if (!this.fades || !changed) return null;
     const { x, y, width, height } = grownBy(changed, FADE_REACH);
     this.openings.filterArea = new Rectangle(x, y, width, height);
-    this.fade.strength = FADE_WORLD * target.source.resolution;
+    // Pixi 8's blur strength is in logical units (world px here), whatever the texture's
+    // resolution: the FilterSystem sets `uInputSize = input.source.width` (not `pixelWidth`) and
+    // the blur steps `uInputSize.z * uStrength`. Times the resolution, the fade shrank to 4 px.
+    this.fade.strength = FADE_WORLD;
     return [this.fade];
   }
 }

@@ -77,11 +77,9 @@ async function lineStripLuminance(page: Page, col: number, offsetCells = 0): Pro
   return luminanceOf(await meanChannelsIn(page, clip));
 }
 
-// The line shows over the floor beside it, a quarter cell to the right, in the same light. Half a
-// cell is the grid's own line: with the half-cell fade the floor there is fully lit in sight, and
-// the gold grid line reads as bright as the grate.
+// The line shows over the floor beside it, half a cell to the right, in the same light.
 async function lineContrast(page: Page, col: number): Promise<number> {
-  return (await lineStripLuminance(page, col)) - (await lineStripLuminance(page, col, 0.25));
+  return (await lineStripLuminance(page, col)) - (await lineStripLuminance(page, col, 0.5));
 }
 
 async function openSceneVisionTab(admin: Page): Promise<Locator> {

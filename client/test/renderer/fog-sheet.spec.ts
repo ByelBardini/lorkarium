@@ -154,7 +154,7 @@ describe('FogSheet texture (8 texels per cell where it fades, whole where it doe
 
     const [bake] = renderer.bakes;
     expect([bake?.resolution, bake?.blurQuality]).toEqual([0.125, 3]);
-    expect((bake?.fade[0] as { strength?: number } | undefined)?.strength).toBe(4);
+    expect((bake?.fade[0] as { strength?: number } | undefined)?.strength).toBe(32);
   });
 
   it('with the fade turned off it bakes whole and unblurred; turned on again, reduced, once', () => {
@@ -225,6 +225,32 @@ describe('the blur a step of the eye costs on the stress scene', () => {
       const blurred = renderer.bakes.reduce((sum, bake) => sum + blurredTexelsOf(bake), 0);
       expect(blurred).toBeGreaterThan(0);
       expect(blurred).toBeLessThanOrEqual(BLURRED_BEFORE[fraction] / 6);
+    },
+  );
+});
+
+describe('FogSheet blur strength', () => {
+  // Regression: the strength was set to half a cell times the texture's resolution, as if Pixi 8
+  // read it in texels; it reads it in logical units (`uInputSize = input.source.width` in the
+  // FilterSystem), so the fade shrank to 4 world px at 0.125 (and to ~10 px at 0.32 before).
+  it.each([
+    [640, 0.125],
+    [6400, 0.125],
+    [32768, 0.0625],
+  ])(
+    'the blur strength is half a cell in the world at any texture resolution (scene %i px, resolution %s)',
+    (size, resolution) => {
+      const fog = fogViewOf('eye at 3,4', size);
+      const renderer = new FogRendererFake();
+
+      new FogSheet({ alpha: 1 }, NO_PERF_PROBE).bake(renderer, fog, fog.key, {
+        own: [fog.dim],
+        lit: [],
+      });
+
+      const [bake] = renderer.bakes;
+      expect(bake?.resolution).toBe(resolution);
+      expect((bake?.fade[0] as { strength?: number } | undefined)?.strength).toBe(32);
     },
   );
 });

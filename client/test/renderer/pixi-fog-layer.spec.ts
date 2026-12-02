@@ -173,26 +173,26 @@ describe('PixiFogLayer with the explored memory', () => {
     );
   });
 
-  it('the fade is a filter on the openings only while baking, of half a cell (4 of its 8 texels)', () => {
+  it('the fade is a filter on the openings only while baking, of half a cell (32 world px)', () => {
     const fog = new PixiFogLayer();
     const renderer = new FogRendererFake();
 
     fog.sync(fogOf('eye at 3,4', 640, SAW_ONE_CELL), renderer);
 
     const strengths = renderer.bakes.map(({ fade }) => (fade[0] as { strength?: number }).strength);
-    expect(strengths).toEqual([4, 4, 4, 4]);
+    expect(strengths).toEqual([32, 32, 32, 32]);
     const leftOn = renderer.bakes.map(({ container }) => filtersUnder(container));
     expect(leftOn).toEqual([0, 0, 0, 0]);
   });
 
-  it('a big scene fades over the same 4 texels: the density per cell sets the texture, not the size', () => {
+  it('a big scene fades over the same half cell in the world: the blur strength is in world px, not texels', () => {
     const fog = new PixiFogLayer();
     const renderer = new FogRendererFake();
 
     fog.sync(fogOf('big scene', 6400), renderer);
 
     const strengths = renderer.bakes.map(({ fade }) => (fade[0] as { strength?: number }).strength);
-    expect(strengths).toEqual([4, 4]);
+    expect(strengths).toEqual([32, 32]);
   });
 
   it('never turns the WebGL back buffer on: with a memory, without one or without fog', () => {
