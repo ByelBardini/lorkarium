@@ -18,10 +18,11 @@ const FADE_WORLD = CELL_WORLD_SIZE / 2;
 /** How far the fade's blur reaches from an edge (world px): the `BlurFilter` pads twice its
  *  strength. A pixel farther than this from every opening is untouched by them. */
 export const FADE_REACH = 2 * FADE_WORLD;
-/** Texels per cell of a sheet that fades: the blur of half a cell (4 texels) hides the stairs of
- *  its edge, and it blurs ~6× fewer texels than the 2048 px cap on a scene of 100 cells. A sheet
- *  without the fade stays whole: its edge would show the stairs. */
-export const FADE_TEXELS_PER_CELL = 8;
+/** Texels per cell of a sheet that fades: the blur of half a cell (6 texels) hides the stairs of
+ *  its edge, and it blurs ~2.9× fewer texels than the 2048 px cap on a scene of 100 cells. 12, not
+ *  8: at 8 the fade lost quality (the user's call, 2026-12-01). A sheet without the fade stays
+ *  whole: its edge would show the stairs. */
+export const FADE_TEXELS_PER_CELL = 12;
 
 export type FogAreas = FogView['dim'];
 

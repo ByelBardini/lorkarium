@@ -6,13 +6,13 @@ describe('sceneTextureResolution', () => {
     expect(sceneTextureResolution(6400, 6400)).toBe(0.32);
   });
 
-  it('with 8 texels per cell a scene of 100 cells is drawn at 8 / 64', () => {
-    expect(sceneTextureResolution(6400, 6400, 8)).toBe(0.125);
+  it('with 12 texels per cell a scene of 100 cells is drawn at 12 / 64', () => {
+    expect(sceneTextureResolution(6400, 6400, 12)).toBe(0.1875);
   });
 
-  it('a small scene (1280 px) is drawn whole without a density, at 8 / 64 with one', () => {
+  it('a small scene (1280 px) is drawn whole without a density, at 12 / 64 with one', () => {
     expect(sceneTextureResolution(1280, 1280)).toBe(1);
-    expect(sceneTextureResolution(1280, 1280, 8)).toBe(0.125);
+    expect(sceneTextureResolution(1280, 1280, 12)).toBe(0.1875);
   });
 
   it('a density past the cap on a giant scene gives way to the cap (the least of the three)', () => {
@@ -28,15 +28,15 @@ describe('SceneRenderTexture', () => {
   it('the same scene and the same density give back the same texture', () => {
     const scene = new SceneRenderTexture();
 
-    const first = scene.of(6400, 6400, 8);
+    const first = scene.of(6400, 6400, 12);
 
-    expect(scene.of(6400, 6400, 8)).toBe(first);
-    expect(first.source.resolution).toBe(0.125);
+    expect(scene.of(6400, 6400, 12)).toBe(first);
+    expect(first.source.resolution).toBe(0.1875);
   });
 
   it('another density makes a new texture at its resolution and destroys the old one', () => {
     const scene = new SceneRenderTexture();
-    const reduced = scene.of(6400, 6400, 8);
+    const reduced = scene.of(6400, 6400, 12);
 
     const whole = scene.of(6400, 6400);
 

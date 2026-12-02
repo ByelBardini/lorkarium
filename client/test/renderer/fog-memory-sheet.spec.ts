@@ -219,10 +219,10 @@ describe('FogMemorySheet texture on a scene of 100 cells (6400 px)', () => {
     return renderer;
   }
 
-  it('with the fade it bakes at 8 texels per cell (0.125), the same as the dark sheet it feeds', () => {
+  it('with the fade it bakes at 12 texels per cell (0.1875), the same as the dark sheet it feeds', () => {
     const renderer = bigStepsOn(new FogMemorySheet({ fade: true }), [FIRST]);
 
-    expect(renderer.bakes.map(({ resolution }) => resolution)).toEqual([0.125]);
+    expect(renderer.bakes.map(({ resolution }) => resolution)).toEqual([0.1875]);
   });
 
   it('without the fade (the known area) it bakes whole, at the 2048 px cap (0.32)', () => {
@@ -235,7 +235,7 @@ describe('FogMemorySheet texture on a scene of 100 cells (6400 px)', () => {
     const renderer = bigStepsOn(new FogMemorySheet({ fade: true }), [FIRST, GREW]);
 
     const [first, grew] = renderer.bakes;
-    expect([grew?.clear, grew?.resolution, grew?.clip]).toEqual([false, 0.125, grown(NEW, REACH)]);
+    expect([grew?.clear, grew?.resolution, grew?.clip]).toEqual([false, 0.1875, grown(NEW, REACH)]);
     expect(grew?.target).toBe(first?.target);
   });
 
@@ -248,7 +248,7 @@ describe('FogMemorySheet texture on a scene of 100 cells (6400 px)', () => {
 
     const looks = renderer.bakes.map(({ clear, resolution }) => [clear, resolution]);
     expect(looks).toEqual([
-      [true, 0.125],
+      [true, 0.1875],
       [true, 0.32],
     ]);
   });

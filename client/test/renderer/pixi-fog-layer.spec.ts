@@ -83,14 +83,14 @@ describe('PixiFogLayer bakes the fog once per key', () => {
     expect(renderer.bakes.map(sheetAlpha)).toEqual([0.55, 1]);
   });
 
-  it('a scene of 6400 px bakes its fading sheets at 8 texels per cell (800 px a side)', () => {
+  it('a scene of 6400 px bakes its fading sheets at 12 texels per cell (1200 px a side)', () => {
     const fog = new PixiFogLayer();
     const renderer = new FogRendererFake();
 
     fog.sync(fogOf('big scene', 6400), renderer);
 
     const sides = renderer.bakes.map(({ target }) => target.source.pixelWidth);
-    expect(sides).toEqual([800, 800]);
+    expect(sides).toEqual([1200, 1200]);
   });
 
   it('without fog nothing is baked and the layer hides', () => {
@@ -173,26 +173,26 @@ describe('PixiFogLayer with the explored memory', () => {
     );
   });
 
-  it('the fade is a filter on the openings only while baking, of half a cell (4 of its 8 texels)', () => {
+  it('the fade is a filter on the openings only while baking, of half a cell (6 of its 12 texels)', () => {
     const fog = new PixiFogLayer();
     const renderer = new FogRendererFake();
 
     fog.sync(fogOf('eye at 3,4', 640, SAW_ONE_CELL), renderer);
 
     const strengths = renderer.bakes.map(({ fade }) => (fade[0] as { strength?: number }).strength);
-    expect(strengths).toEqual([4, 4, 4, 4]);
+    expect(strengths).toEqual([6, 6, 6, 6]);
     const leftOn = renderer.bakes.map(({ container }) => filtersUnder(container));
     expect(leftOn).toEqual([0, 0, 0, 0]);
   });
 
-  it('a big scene fades over the same 4 texels: the density per cell sets the texture, not the size', () => {
+  it('a big scene fades over the same 6 texels: the density per cell sets the texture, not the size', () => {
     const fog = new PixiFogLayer();
     const renderer = new FogRendererFake();
 
     fog.sync(fogOf('big scene', 6400), renderer);
 
     const strengths = renderer.bakes.map(({ fade }) => (fade[0] as { strength?: number }).strength);
-    expect(strengths).toEqual([4, 4]);
+    expect(strengths).toEqual([6, 6]);
   });
 
   it('never turns the WebGL back buffer on: with a memory, without one or without fog', () => {
