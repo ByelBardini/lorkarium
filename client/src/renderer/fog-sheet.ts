@@ -18,11 +18,13 @@ const FADE_WORLD = CELL_WORLD_SIZE / 2;
 /** How far the fade's blur reaches from an edge (world px): the `BlurFilter` pads twice its
  *  strength. A pixel farther than this from every opening is untouched by them. */
 export const FADE_REACH = 2 * FADE_WORLD;
-/** Texels per cell of a sheet that fades: the blur of half a cell (6 texels) hides the stairs of
- *  its edge, and it blurs ~2.9× fewer texels than the 2048 px cap on a scene of 100 cells. 12, not
- *  8: at 8 the fade lost quality (the user's call, 2026-12-01). A sheet without the fade stays
- *  whole: its edge would show the stairs. */
-export const FADE_TEXELS_PER_CELL = 12;
+/** Texels per cell of a sheet that fades: the blur of half a cell (4 texels) hides the stairs of
+ *  its edge, and it blurs ~6.5× fewer texels than the 2048 px cap on a scene of 100 cells. More
+ *  texels do not make the edge smoother: the texture stretched over the scene is what smooths it
+ *  (bilinear), and 12 texels with 2 passes strayed further from the old edge (6.9/255) than 8 with
+ *  3 (1.0/255) — the user's call, 2026-12-01. A sheet without the fade stays whole: its edge would
+ *  show the stairs. */
+export const FADE_TEXELS_PER_CELL = 8;
 
 export type FogAreas = FogView['dim'];
 
@@ -90,9 +92,10 @@ export class FogSheet {
   private readonly sightLines = new Graphics();
   // Drawn smaller on a big scene: a blurred edge does not show in the fog.
   private readonly target = new SceneRenderTexture();
-  // The children draw plainly into the blur; its last pass erases them out of the sheet. Two
-  // passes on a reduced texture: the half-cell fade hides the softer edge.
-  private readonly fade = new BlurFilter({ resolution: 'inherit', quality: 2 });
+  // The children draw plainly into the blur; its last pass erases them out of the sheet. Three
+  // passes: each samples 5 spaced taps, so 2 leave steps across the edge (4.1/255 off the old
+  // edge) and the third smooths them (1.0/255); a 4th adds nothing (the user's call, 2026-12-01).
+  private readonly fade = new BlurFilter({ resolution: 'inherit', quality: 3 });
   private baked: string | null = null;
   private fades: boolean;
 

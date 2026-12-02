@@ -142,19 +142,19 @@ describe('FogSheet with the fade turned off ("Névoa leve")', () => {
   });
 });
 
-describe('FogSheet texture (12 texels per cell where it fades, whole where it does not)', () => {
-  // A scene of 100 cells: 2048 px a side whole (0.32), 1200 at 12 texels per cell (0.1875).
+describe('FogSheet texture (8 texels per cell where it fades, whole where it does not)', () => {
+  // A scene of 100 cells: 2048 px a side whole (0.32), 800 at 8 texels per cell (0.125).
   const BIG = fogViewOf('eye at 3,4', 6400);
   const SEEN = { own: [BIG.dim], lit: [] } as const;
 
-  it('a sheet that fades bakes at 12 texels per cell through a blur of 2 passes and half a cell', () => {
+  it('a sheet that fades bakes at 8 texels per cell through a blur of 3 passes and half a cell', () => {
     const renderer = new FogRendererFake();
 
     new FogSheet({ alpha: 1 }, NO_PERF_PROBE).bake(renderer, BIG, BIG.key, SEEN);
 
     const [bake] = renderer.bakes;
-    expect([bake?.resolution, bake?.blurQuality]).toEqual([0.1875, 2]);
-    expect((bake?.fade[0] as { strength?: number } | undefined)?.strength).toBe(6);
+    expect([bake?.resolution, bake?.blurQuality]).toEqual([0.125, 3]);
+    expect((bake?.fade[0] as { strength?: number } | undefined)?.strength).toBe(4);
   });
 
   it('with the fade turned off it bakes whole and unblurred; turned on again, reduced, once', () => {
@@ -170,9 +170,9 @@ describe('FogSheet texture (12 texels per cell where it fades, whole where it do
 
     const looks = renderer.bakes.map(({ resolution, blurQuality }) => [resolution, blurQuality]);
     expect(looks).toEqual([
-      [0.1875, 2],
+      [0.125, 3],
       [0.32, null],
-      [0.1875, 2],
+      [0.125, 3],
     ]);
   });
 
@@ -196,18 +196,18 @@ describe('FogSheet texture (12 texels per cell where it fades, whole where it do
 
     sheet.bake(renderer, BIG, BIG.key, SEEN, { texture, area: { rects, pieces: [] } });
 
-    expect(renderer.bakes.map(({ resolution }) => resolution)).toEqual([0.1875, 0.1875]);
+    expect(renderer.bakes.map(({ resolution }) => resolution)).toEqual([0.125, 0.125]);
   });
 });
 
 describe('the blur a step of the eye costs on the stress scene', () => {
-  // Regression: before the sheets baked at 12 texels per cell, this same step blurred ~20.2
+  // Regression: before the sheets baked at 8 texels per cell, this same step blurred ~20.2
   // million texels with 10% explored and ~12.6 million with 80% (the sheets at the 2048 px cap on
   // the 6400 px scene), measured by this fake before the change.
   const BLURRED_BEFORE = { '0.1': 20_227_031, '0.8': 12_561_940 } as const;
 
   it.each(['0.1', '0.8'] as const)(
-    'with %s of the dungeon explored it blurs at most 1/2.5 of what it did',
+    'with %s of the dungeon explored it blurs at most a sixth of what it did',
     (fraction) => {
       const { fogs, grownFogs } = stressFogStepOf(Number(fraction));
       const [before, sight, grownFog] = [fogs[0], fogs[1], grownFogs[1]];
@@ -224,9 +224,7 @@ describe('the blur a step of the eye costs on the stress scene', () => {
 
       const blurred = renderer.bakes.reduce((sum, bake) => sum + blurredTexelsOf(bake), 0);
       expect(blurred).toBeGreaterThan(0);
-      // 12 texels per cell (the user's call, 2026-12-01) blur (0.1875 / 0.32)² ≈ 1/2.9 of what the
-      // 2048 px cap did: a ceiling of 1/2.5 still fails if the density goes back to the cap.
-      expect(blurred).toBeLessThanOrEqual(BLURRED_BEFORE[fraction] / 2.5);
+      expect(blurred).toBeLessThanOrEqual(BLURRED_BEFORE[fraction] / 6);
     },
   );
 });

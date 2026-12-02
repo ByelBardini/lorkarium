@@ -38,7 +38,7 @@ export class SceneRenderTexture {
 /** The resolution a scene texture of this size is drawn at: 1, or less on a scene past 2048 px,
  *  or less still with a density of `texelsPerCell` texels per cell (the least of the three).
  *
- *  Example: `sceneTextureResolution(6400, 6400, 12)` → 0.1875 (without the density: 0.32) */
+ *  Example: `sceneTextureResolution(6400, 6400, 8)` → 0.125 (without the density: 0.32) */
 export function sceneTextureResolution(
   width: number,
   height: number,

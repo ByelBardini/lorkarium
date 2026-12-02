@@ -61,7 +61,16 @@ Legibilidade do balão (2026-10-28, uma rodada antes/depois sob carga): Hanken 1
 
 Por passo, o renderer fake contou ~3,9 assados (penumbra, explorado, opaca e área conhecida: 4 quando a visão e a memória mudam juntas) e ~12,1 milhões de texels desfocados (3 folhas × 2048² na cena de 6400 px), com 10% ou 80%: o desfoque é a cena inteira a cada passo, qualquer que seja o trecho novo. A área conhecida cresce com o explorado (×5,8 de 10% para 80%); o raster e o passo da memória não dependem dele. O assar no node mede só a montagem dos `Graphics` (o custo de GPU fica nos texels).
 
-Depois das folhas com fade a 12 texels por casa e do `BlurFilter` em `quality: 2` (2026-12-01), medido pelo mesmo renderer fake no passo do olho de `fog-sheet.spec.ts` (o olho anda uma casa e a memória cresce, sem as repetições do aquecimento do bench, por isso o antes passa dos ~12,1 milhões acima): **10%** de ~20,2 para ~6,9 milhões de texels desfocados por passo e **80%** de ~12,6 para ~4,3 milhões (÷ 2,9, a razão (0,32 / 0,1875)²), com metade dos passes de desfoque. A densidade começou em 8 (÷ 6,55) e subiu para 12 por decisão do usuário (2026-12-01): a 8 o fade perdia qualidade. O `pnpm bench` do depois ainda não foi rodado com a máquina quieta (sob carga ele não mede nada).
+Depois das folhas com fade a 8 texels por casa e do `BlurFilter` em `quality: 3` (2026-12-01), medido pelo mesmo renderer fake no passo do olho de `fog-sheet.spec.ts` (o olho anda uma casa e a memória cresce, sem as repetições do aquecimento do bench, por isso o antes passa dos ~12,1 milhões acima): **10%** de ~20,2 para ~3,09 milhões de texels desfocados por passo e **80%** de ~12,6 para ~1,92 milhões (÷ 6,55, a razão (0,32 / 0,125)²), com 3 passes em vez de 4.
+
+A densidade e os passes (decisão do usuário, 2026-12-01) saíram de uma simulação 1D do blur do Pixi (kernel de 5, força repartida entre passes, textura esticada em bilinear) sobre uma borda dura; a largura da borda é a mesma em todos (~110 px de 10% a 90%):
+
+| Densidade, passes      | Desvio máx. da borda de antes (0,32, 4 passes) | Trabalho (texels × passes) contra antes |
+| ---------------------- | ---------------------------------------------- | --------------------------------------- |
+| 8 texels, 2 passes     | 4,1/255 (degraus)                              | ~13× menos                              |
+| 12 texels, 2 passes    | 6,9/255 (tentado e descartado)                 | ~5,8× menos                             |
+| **8 texels, 3 passes** | **1,0/255**                                    | **~8,7× menos**                         |
+| 8 texels, 4 passes     | 1,1/255                                        | —                                       | O `pnpm bench` do depois ainda não foi rodado com a máquina quieta (sob carga ele não mede nada). |
 
 Painel `?perf=1` na Mesa de estresse (FPS, quadro p95 e `névoa · assar/s`, névoa bonita × leve: parado com "Animar auras", pan contínuo, zoom e o próprio token andando 10 casas; critério: a bonita até 20% acima da leve no p95). Rodada de 2026-12-01 (Windows 11, `pnpm dev`, Caio na Mesa de estresse, viewport emulado 1280 × 800 no navegador do painel do app): **FPS e p95 ainda não medidos (pendente)**: as quatro situações nas duas aparências, com o painel do navegador à mostra ou num Chrome comum (`?perf=1`). Com o painel do navegador escondido, o host limita a página a 15 quadros por segundo. As duas aparências ficaram presas em 15 FPS e p50/p95 em 66,7/66,9 ms, com o tabuleiro parado (vista 0/s) e a thread principal livre (maior intervalo entre mensagens: 8 ms). A comparação pede a medição com o painel à mostra ou num Chrome comum. O que a rodada mediu:
 
@@ -69,7 +78,7 @@ Painel `?perf=1` na Mesa de estresse (FPS, quadro p95 e `névoa · assar/s`, né
 | --------------------------------- | ------------ | ---------- |
 | `texturas` (GPU)                  | 86,8 MB      | 141,0 MB   |
 
-A leve pesa mais em textura porque as folhas sem fade ficam na resolução cheia; as com fade assam a 12 texels por casa. O back buffer nunca liga: o e2e `explored-fog.spec.ts` lê o `useBackBuffer` de cada renderer pelo gancho `__PIXI_RENDERER_INIT__` do Pixi e confere que o console não tem erro de shader.
+A leve pesa mais em textura porque as folhas sem fade ficam na resolução cheia; as com fade assam a 8 texels por casa (3 passes). O back buffer nunca liga: o e2e `explored-fog.spec.ts` lê o `useBackBuffer` de cada renderer pelo gancho `__PIXI_RENDERER_INIT__` do Pixi e confere que o console não tem erro de shader.
 
 ## Bundle inicial (`client/dist`, linha de base 2026-11)
 
