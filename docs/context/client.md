@@ -39,7 +39,7 @@ SPA React 19 + Vite 8 em `client/` (alias `@/*` → `src/*`). Tela em `src/featu
 | Paredes e portas na sala: estado, ferramenta (P), linhas, edição, portas                               | [`walls.md`](client/walls.md)                                   |
 | Visão: alcance do token, modo da cena, filtro, névoa, rota, prévia do mestre                           | [`vision.md`](client/vision.md)                                 |
 | Névoa explorada: a memória de cada jogador na store, `fog:*`, `fog-commands.ts`                        | [`explored-fog.md`](client/explored-fog.md)                     |
-| Camada da névoa: as três folhas, o explorado sem cor, o fade no assar, o back buffer                   | [`fog-layer.md`](client/fog-layer.md)                           |
+| Camada da névoa: as três folhas, o explorado sem cor, o fade no assar, o cinza (wash)                  | [`fog-layer.md`](client/fog-layer.md)                           |
 | Tokens que bloqueiam a visão: contornos por asset, lista única de paredes de visão                     | [`sight-blockers.md`](client/sight-blockers.md)                 |
 | Luzes: estado, comandos, luz do token, ferramenta (L), ícones, acender                                 | [`lights.md`](client/lights.md)                                 |
 | Cone: campo de visão, lanterna, holofote mirado, contorno do mestre                                    | [`cones.md`](client/cones.md)                                   |

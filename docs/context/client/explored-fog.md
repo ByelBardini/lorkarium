@@ -10,7 +10,7 @@ O que cada jogador já viu de um grid fica guardado no server (grid × conta) e 
 ## Na névoa
 
 - `src/lib/shown-explored.ts` — `shownExploredOf({ explored, viewer, scene, sight, tokens })` → `ExploredMap | null`. O jogador mostra o próprio mapa; a prévia do mestre, a soma (`unionOfMaps`) dos donos (`controllerIds`) dos tokens previstos; o espectador, a soma de todos; o mestre sem prévia, a cena `off` e o `rememberExplored` desligado, `null`. A mesma entrada devolve a mesma instância (o mapa do próprio jogador, ou a última soma guardada pela identidade do `explored` e pelos ids somados). No canvas, `useShownExplored(board, sight)` (`use-board-sight.ts`, sobre o `shownExploredNowOf`) dá o `BoardViewInput.explored`, que o `buildBoardView` repassa à `fogViewOf`. Token no explorado continua escondido: o filtro não muda.
-- A aparência (a folha do explorado, ~75% de escuro e sem cor, e o fade de meia casa) está em [`vision.md`](vision.md), A névoa.
+- A aparência (a folha do explorado, ~75% de escuro e sem cor, e o fade de meia casa) está em [`vision.md`](vision.md), A névoa. O "sem cor" é o `ExploredWash` ([`fog-layer.md`](fog-layer.md), A aparência): cinza no piso e no fundo da cena, abaixo da camada dos tokens. Desenhos e áreas de efeito moram nessa camada e, no explorado, **mantêm o tom** (escurecido, como na "Névoa leve"), por decisão: o cinza vale para o piso e o fundo. O `explored-fog.spec.ts` prova o piso cinza e o desenho com o tom.
 
 ## Quem grava (jogador)
 
