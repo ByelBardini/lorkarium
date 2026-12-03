@@ -9,7 +9,7 @@
   "devDependencies": {
     "@lorkarium/tsconfig": "workspace:*",
     "@playwright/test": "^1.65.1",
-    "@types/node": "^26.6.6",
+    "@types/node": "^26.6.11",
     "otpauth": "^9.6.0"
   }
 }
