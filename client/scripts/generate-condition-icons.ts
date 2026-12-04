@@ -11,7 +11,14 @@ import { CONDITION_ICONS_VERSION } from '../src/lib/condition-icon-version';
 import { conditionIconFileOf } from '../src/lib/condition-icons';
 
 type IconifyIcon = Readonly<{ body: string; width?: number; height?: number }>;
-type IconifySet = Readonly<{ width?: number; height?: number; icons: Record<string, IconifyIcon> }>;
+// An alias with hFlip, vFlip or rotate draws its parent transformed; only a plain rename is read.
+type IconifyAlias = Readonly<{ parent: string; hFlip?: boolean; vFlip?: boolean; rotate?: number }>;
+type IconifySet = Readonly<{
+  width?: number;
+  height?: number;
+  icons: Record<string, IconifyIcon>;
+  aliases?: Record<string, IconifyAlias>;
+}>;
 export type IconSets = Readonly<
   Record<'game-icons' | 'lucide' | 'tabler' | 'ph' | 'mdi', IconifySet>
 >;
@@ -33,11 +40,18 @@ export function readIconSets(): IconSets {
   return Object.fromEntries(LIBRARIES.map((library) => [library, read(library)])) as IconSets;
 }
 
-/** The icon of a key in its package, or `undefined` when the package has none by that name.
+/** The icon of a key in its package, following a plain alias (a name the package renamed, as
+ *  `lucide:battery-warning`, kept so saved conditions still draw), or `undefined` when none.
  *
  *  Example: `sourceOf(sets, 'skull')?.body` */
 export function sourceOf(sets: IconSets, key: string): IconifyIcon | undefined {
-  return sets[conditionIconLibraryOf(key)].icons[conditionIconNameOf(key)];
+  const set = sets[conditionIconLibraryOf(key)];
+  const name = conditionIconNameOf(key);
+  const icon = set.icons[name];
+  if (icon) return icon;
+  const alias = set.aliases?.[name];
+  if (!alias || alias.hFlip || alias.vFlip || alias.rotate) return undefined;
+  return set.icons[alias.parent];
 }
 
 /** The icon as a white SVG (fill or stroke), so the board tints it and the DOM masks it; strokes
