@@ -82,15 +82,19 @@ describe('mixed library entries', () => {
     expect(sheetTemplateIdOf(sheetKey('s1'))).toBeNull();
     expect(sheetIdOf('sheet-template:t1')).toBeNull();
   });
-  it('the sheet filter keeps only sheets: public when the table reads them, the holder line given', () => {
+  it('the sheet filter keeps only sheets: public when the table reads them, held or not, the holder line given', () => {
     const table = lyraSummary({ visibility: 'table' });
     const nobodys = spareSummary({ visibility: 'table' });
-    const library = { ...masterLibrary(), sheets: [table, nobodys, lyraSummary({ id: 'c' })] };
-    const entries = libraryEntries(library, 'sheet', (sheet) => `de ${sheet.name}`);
+    const mastersOnly = spareSummary({ id: 'm' });
+    const sheets = [table, nobodys, lyraSummary({ id: 'c' }), mastersOnly];
+    const entries = libraryEntries({ ...masterLibrary(), sheets }, 'sheet', (sheet) => {
+      return `de ${sheet.name}`;
+    });
     expect(entries.map((entry) => [entry.id, entry.visibility])).toEqual([
       [sheetKey(table.id), 'public'],
-      [sheetKey(nobodys.id), 'private'],
+      [sheetKey(nobodys.id), 'public'],
       [sheetKey('c'), 'private'],
+      [sheetKey('m'), 'private'],
     ]);
     expect(entries[0]).toMatchObject({ kind: 'sheet', holderLabel: 'de Lyra de Vharn' });
   });

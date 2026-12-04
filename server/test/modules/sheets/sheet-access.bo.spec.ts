@@ -140,12 +140,30 @@ describe('SheetAccessBo, a sheet of a loose token', () => {
 });
 
 describe('SheetAccessBo, a sheet nobody holds', () => {
-  it('masters read, edit and manage it, nobody else finds it', () => {
+  const table = { holder: null, visibility: 'table' } as const;
+
+  it('masters read, edit and manage it', () => {
     expect(abilitiesOf(rulesOf(ANA_ID, 'master', { holder: null }))).toEqual(ALL);
-    const table = { holder: null, visibility: 'table' } as const;
-    expect(abilitiesOf(rulesOf(BIA_ID, 'player', table))).toEqual(NOTHING);
+  });
+
+  it("a controllers one is the masters' alone: SHEET_NOT_FOUND for anyone else", () => {
+    expect(abilitiesOf(rulesOf(BIA_ID, 'player', { holder: null }))).toEqual(NOTHING);
     expect(() => rulesOf(DUDA_ID, 'spectator', { holder: null }).requireRead()).toThrow(
       expect.objectContaining({ code: 'SHEET_NOT_FOUND' }),
     );
+  });
+
+  it('a table one is read by players and spectators, edited and managed only by masters', () => {
+    expect(abilitiesOf(rulesOf(BIA_ID, 'player', table))).toEqual(READS);
+    expect(abilitiesOf(rulesOf(DUDA_ID, 'spectator', table))).toEqual(READS);
+    expect(() => rulesOf(BIA_ID, 'player', table).requireEdit('write values of')).toThrow(
+      expect.objectContaining({ code: 'FORBIDDEN' }),
+    );
+  });
+
+  it("a table one inside a private folder stays the masters' alone", () => {
+    const hidden = { ...table, hiddenByFolder: true };
+    expect(rulesOf(BIA_ID, 'player', hidden).canRead()).toBe(false);
+    expect(rulesOf(ANA_ID, 'master', hidden).canRead()).toBe(true);
   });
 });

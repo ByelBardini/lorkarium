@@ -211,7 +211,7 @@ export async function setSheetVisibility(
 }
 
 /** The library's "Novo item" → "Ficha": the dialog's name, the first template and the
- *  `holderIndex`-th option of "Dono" (0 = "Ninguém (só mestres)"). The new sheet is picked
+ *  `holderIndex`-th option of "Dono" (0 = "Ninguém"). The new sheet is picked
  *  ("Ficha escolhida"); the library stays open. Answers the sheet from the server.
  *
  *  Example: `const npc = await createSheetInLibrary(library, 'Diário de viagem')` */

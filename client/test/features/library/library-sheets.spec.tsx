@@ -87,14 +87,27 @@ async function filterSheets(): Promise<void> {
 }
 
 describe('sheets in the library', () => {
-  it('"Fichas" shows the sheets with their folders, each saying who holds it', async () => {
-    const deps = withSheets();
+  it('"Fichas" shows the sheets with their folders, each saying who holds it and who reads it', async () => {
+    const spareForTable = spareSummary({ id: 'f0a1b2c3-d4e5-4f6a-8b7c-9d0e1f2a3b4c' });
+    const deps = withSheets([
+      ...[CAIO_SHEET, GOBLIN_SHEET, SPARE],
+      { ...spareForTable, name: 'Ficha aberta', visibility: 'table' },
+    ]);
     await openWithHolders(deps);
     await filterSheets();
-    expect(treeItemNames()).toEqual(['Ato 1', 'Kael de Vharn', 'Goblin chefe', 'Ficha reserva']);
-    expect(treeItem('Kael de Vharn')).toHaveAccessibleDescription('Ficha · de Caio (Kael)');
-    expect(treeItem('Goblin chefe')).toHaveAccessibleDescription('Ficha · token Goblin');
-    expect(treeItem('Ficha reserva')).toHaveAccessibleDescription('Ficha · sem dono, só mestres');
+    expect(treeItemNames()).toEqual([
+      ...['Ato 1', 'Kael de Vharn', 'Goblin chefe', 'Ficha reserva', 'Ficha aberta'],
+    ]);
+    expect(treeItem('Kael de Vharn')).toHaveAccessibleDescription(
+      'Ficha · de Caio (Kael) · Só quem controla',
+    );
+    expect(treeItem('Goblin chefe')).toHaveAccessibleDescription(
+      'Ficha · token Goblin · Só quem controla',
+    );
+    expect(treeItem('Ficha reserva')).toHaveAccessibleDescription('Ficha · sem dono · Só mestres');
+    expect(treeItem('Ficha aberta')).toHaveAccessibleDescription(
+      'Ficha · sem dono · A mesa toda (só leitura)',
+    );
   });
 
   it('picking a sheet shows it with only "Abrir ficha em janela"; a double click opens its tab behind the library', async () => {
@@ -102,7 +115,7 @@ describe('sheets in the library', () => {
     const { router } = await openWithHolders(deps);
     await userEvent.click(treeItem('Ficha reserva'));
     const panel = screen.getByRole('region', { name: 'Ficha escolhida' });
-    expect(within(panel).getByText('Ficha · sem dono, só mestres')).toBeInTheDocument();
+    expect(within(panel).getByText('Ficha · sem dono · Só mestres')).toBeInTheDocument();
     expect(within(panel).getByText('Modelo · Ficha Tormenta')).toBeInTheDocument();
     expect(
       within(panel)
@@ -331,7 +344,7 @@ describe('a new sheet from the library', () => {
     const menu = await openTreeMenu(treeItem('Ato 1'));
     await userEvent.click(within(menu).getByRole('menuitem', { name: 'Criar novo item' }));
     await pickNewItemKind('Ficha');
-    const dialog = await fillNewSheet('Capitão', 'Ninguém (só mestres)');
+    const dialog = await fillNewSheet('Capitão', 'Ninguém');
     await userEvent.click(within(dialog).getByRole('button', { name: 'Criar' }));
     await waitFor(() => expect(deps.sheetsApi.creates).toHaveLength(1));
     expect(deps.sheetsApi.creates[0]).toEqual({

@@ -33,7 +33,7 @@ export type SheetHolderDto = z.infer<typeof sheetHolderDto>;
 
 /** A sheet in the library, without its values: `tokenId` is the token that holds it (the anchor
  *  of a character), `memberId` the player whose character that anchor is; both `null` = no holder
- *  (only masters see it).
+ *  (only masters see it, unless `visibility` is `table`).
  *
  *  Example: `sheetSummaryDto.parse({ id, name: 'Lyra', folderId: null, templateId, tokenId: null, memberId: null, visibility: 'controllers', version: 0 })` */
 export const sheetSummaryDto = z.strictObject({
@@ -73,7 +73,8 @@ export const tokenSheetsResponseDto = z.strictObject({ sheets: z.array(sheetSumm
 export type TokenSheetsResponseDto = z.infer<typeof tokenSheetsResponseDto>;
 
 /** Body of `POST /campaigns/:campaignId/sheets` (master only): a sheet of `templateId` in the
- *  library; no `holder` = nobody's (only masters see it), no visibility = `controllers`.
+ *  library; no `holder` = nobody's (only masters see it unless `table`), no visibility =
+ *  `controllers`.
  *
  *  Example: `createSheetRequestDto.parse({ actionId, templateId, name: 'Lyra', holder: { memberId: biaId } })` */
 export const createSheetRequestDto = z.strictObject({

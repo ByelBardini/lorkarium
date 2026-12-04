@@ -46,7 +46,7 @@ O `.lksheet` que o mestre exporta e importa: um JSON com o nome, os arquivos, o 
 
 ## Ficha (`sheet.dto.ts`)
 
-- `sheetVisibilityDto`: `controllers` (padrão: mestres e controladores) | `table` (a mesa toda lê, e só mestres e controladores editam).
+- `sheetVisibilityDto`: `controllers` (padrão: mestres e controladores) | `table` (a mesa toda lê, e só mestres e controladores editam; na ficha sem dono também vale: a mesa lê, só mestres editam).
 - `SHEET_NAME_MAX_LENGTH` (60) e `sheetNameDto` (aparado, 1–60).
 - `sheetHolderDto`: `{ tokenId }` | `{ memberId }` (cada um estrito: os dois juntos, nenhum ou `userId` são recusados). O server resolve `{ memberId }` para o personagem do jogador e `{ tokenId }` de um token ligado para o personagem dele (não há `{ characterId }` no contrato).
 - `sheetSummaryDto` (a linha da biblioteca, **sem valores**): `id`, `name`, `folderId` (nulo = raiz), `templateId`, `tokenId` (o token solto que guarda; nulo na ficha de personagem e na sem dono), `memberId` (o jogador do personagem que guarda; nulo em token solto, sem dono ou personagem sem jogador), `visibility`, `version`. O client lê `tokenId === null && memberId === null` como "sem dono". O DTO ainda descreve o `tokenId` como "a âncora de um personagem" (comentário velho em `packages/contracts`, não editado nesta fase).

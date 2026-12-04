@@ -158,6 +158,20 @@ describe('sheets in the library', () => {
     expect(caio.sheets?.[0]).not.toHaveProperty('values');
   });
 
+  it('a table sheet nobody holds, in a public folder, is read by Caio with its folder; he cannot write it', async () => {
+    const ato = await folderOf(live.ana, live.vharn, 'Ato 1');
+    const sheet = await created({ name: 'C', folderId: ato, visibility: 'table' });
+
+    const caio = await libraryOf(live.caio);
+    const read = sheetResponseDto.parse((await readSheet(live.caio, sheet.id)).json());
+    const write = await manage(sheet.id, { name: 'Outra' }, live.caio);
+
+    expect(sheetNamesOf(caio)).toEqual(['C']);
+    expect(caio.folders.map(({ id }) => id)).toContain(ato);
+    expect(read.sheet).toMatchObject({ canEdit: false, canManage: false });
+    expect(write.statusCode).toBe(403);
+  });
+
   it("Ana takes the sheet from Bia: it is nobody's and Bia no longer reads it", async () => {
     const { lyra } = await lyraPoisonedAtVharn(live);
     const sheet = await created({ holder: { tokenId: lyra.id } });

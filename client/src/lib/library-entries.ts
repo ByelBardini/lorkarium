@@ -7,7 +7,6 @@ import type {
   SheetSummaryDto,
   SheetTemplateSummaryDto,
 } from '@lorkarium/contracts';
-import { isSpareSheet } from './sheet-holder';
 
 export type ImageEntry = LibraryImageDto & Readonly<{ kind: 'image' }>;
 export type MapEntry = LibraryMapSummaryDto & Readonly<{ kind: 'map' }>;
@@ -15,8 +14,8 @@ export type DocumentEntry = DocumentSummaryDto & Readonly<{ kind: 'document' }>;
 // A template is the masters' only: it sits in the tree as a private item.
 export type SheetTemplateEntry = SheetTemplateSummaryDto &
   Readonly<{ kind: 'sheet-template'; visibility: 'private' }>;
-// A sheet the whole table reads is public; one only its holder (or only the masters) reads is
-// private, for the visibility filter. `holderLabel` is the line the tree says about its holder.
+// A sheet the whole table reads (held or not) is public; one only its holder's controllers (or,
+// held by nobody, only the masters) read is private, for the visibility filter and the seal. `holderLabel` is the line the tree says about its holder.
 export type SheetEntry = Omit<SheetSummaryDto, 'visibility'> &
   Readonly<{
     kind: 'sheet';
@@ -133,7 +132,7 @@ function sheetEntries(library: MixedLibrary, holderLabel: SheetHolderLabeler): S
     ...sheet,
     id: sheetKey(sheet.id),
     kind: 'sheet',
-    visibility: !isSpareSheet(sheet) && sheet.visibility === 'table' ? 'public' : 'private',
+    visibility: sheet.visibility === 'table' ? 'public' : 'private',
     sheetVisibility: sheet.visibility,
     holderLabel: holderLabel(sheet),
   }));
