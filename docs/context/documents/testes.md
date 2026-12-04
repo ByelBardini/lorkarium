@@ -33,3 +33,7 @@ pnpm test:e2e --project=library character.spec.ts --workers=1
 ```
 
 Cada boot limpa exclusivamente banco `_e2e` e bucket `-e2e` isolados. Chromium não prova o menu/cópia/colagem do WebView2 real; essa conferência pertence à casca Windows.
+
+## Armadilhas
+
+- E2E do editor rico: nunca deixe o cursor recolhido no início do documento logo depois do foco. Até 200 ms do foco o `prosemirror-view` toma isso por reset do navegador e repõe a própria seleção, e desde o 1.43 ele lê a seleção antes de cada tecla: `Home` seguido de `Shift+ArrowRight` não selecionava nada. Para selecionar o começo do texto, volte com `ArrowLeft` até o fim da palavra e use `Shift+Home`.

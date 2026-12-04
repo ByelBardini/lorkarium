@@ -36,10 +36,13 @@ test('rich document formats a selection, expands a table, and survives reload', 
   const editor = panel.getByRole('textbox', { name: 'Conteúdo do documento' });
   await editor.fill('Carta secreta');
   await editor.click();
-  await editor.press('Home');
-  for (let index = 0; index < 5; index++) {
-    await editor.press('Shift+ArrowRight');
+  // Never a caret at the document start: within 200 ms of focus prosemirror-view takes one for the
+  // browser resetting the selection and puts its own back, and since 1.43 it reads the selection
+  // before each key, so Home followed by Shift+ArrowRight selected nothing.
+  for (let index = 0; index < ' secreta'.length; index++) {
+    await editor.press('ArrowLeft');
   }
+  await editor.press('Shift+Home');
   await expect
     .poll(() => master.evaluate<string>('window.getSelection()?.toString()'))
     .toBe('Carta');
