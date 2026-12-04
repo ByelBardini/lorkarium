@@ -66,7 +66,7 @@ test('Ana opens the template in a tab, gives a library sheet to Bia before she h
   const library = await openLibrary(admin);
   const diary = await createSheetInLibrary(library, 'Diário de viagem');
   await expect(library.getByRole('region', { name: 'Ficha escolhida' })).toContainText(
-    'sem dono, só mestres',
+    'sem dono · Só mestres',
   );
   expect((await readSheet(bia, campaignId, diary.sheetId)).status).toBe(404);
   await showRoomTab(bia, 'Na mesa');

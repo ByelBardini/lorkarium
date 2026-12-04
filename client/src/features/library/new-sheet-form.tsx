@@ -112,7 +112,7 @@ function HolderField({ players, value, onChange }: HolderFieldProps) {
           <SelectValue />
         </SelectTrigger>
         <SelectContent>
-          <SelectItem value={NOBODY}>Ninguém (só mestres)</SelectItem>
+          <SelectItem value={NOBODY}>Ninguém</SelectItem>
           {players.map((player) => (
             <SelectItem key={player.userId} value={player.userId}>
               {player.label}

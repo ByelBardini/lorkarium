@@ -17,8 +17,8 @@ import {
   OPEN_SHEET,
   OPEN_SHEET_WINDOW,
   RELEASE_FROM_HOLDER,
-  SHEET_VISIBILITY_LABEL,
   SHEET_VISIBILITY_TITLE,
+  sheetAudienceLabel,
 } from '@/features/sheets/sheet-messages';
 import { DeleteConfirmDialog } from './delete-scene-dialog';
 import type { LibraryIntent } from './library-intents';
@@ -115,7 +115,7 @@ function VisibilityItems({ master, sheet, change }: ChangeProps): React.JSX.Elem
               value={option}
               onSelect={() => option !== sheet.visibility && change({ visibility: option })}
             >
-              {SHEET_VISIBILITY_LABEL[option]}
+              {sheetAudienceLabel({ ...sheet, visibility: option })}
             </ContextMenuRadioItem>
           ))}
         </ContextMenuRadioGroup>

@@ -1,8 +1,7 @@
 import type { SheetSummaryDto } from '@lorkarium/contracts';
 import { PanelsTopLeftIcon, ScrollTextIcon } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import { isSpareSheet } from '@/lib/sheet-holder';
-import { OPEN_SHEET_WINDOW, SHEET_VISIBILITY_LABEL } from '@/features/sheets/sheet-messages';
+import { OPEN_SHEET_WINDOW, sheetAudienceLabel } from '@/features/sheets/sheet-messages';
 
 export type SheetDetailsProps = Readonly<{
   sheet: SheetSummaryDto;
@@ -20,10 +19,7 @@ export type SheetDetailsProps = Readonly<{
  *  Example: `<SheetDetails sheet={sheet} holderLabel="Ficha · de Bia (Lyra)" templateName="Ficha Tormenta" onOpenWindow={openWindow} />` */
 export function SheetDetails(props: SheetDetailsProps): React.JSX.Element {
   const { sheet } = props;
-  // A sheet nobody holds already says "só mestres".
-  const meta = isSpareSheet(sheet)
-    ? props.holderLabel
-    : `${props.holderLabel} · ${SHEET_VISIBILITY_LABEL[sheet.visibility]}`;
+  const meta = `${props.holderLabel} · ${sheetAudienceLabel(sheet)}`;
   return (
     <section
       aria-label="Ficha escolhida"

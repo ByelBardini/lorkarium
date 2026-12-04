@@ -5,6 +5,7 @@ import {
   type SheetVisibilityDto,
 } from '@lorkarium/contracts';
 import { planLimitMessage } from '@/lib/plan-limit-message';
+import { isSpareSheet } from '@/lib/sheet-holder';
 import type { SheetsFailure } from '@/services/sheets-api';
 
 export const OPEN_SHEET = 'Abrir ficha';
@@ -79,9 +80,20 @@ export function sheetHolderLabel(
   names: SheetHolderNames,
 ): string {
   if (sheet.memberId !== null) return `Ficha · de ${memberLabelOf(sheet.memberId, names)}`;
-  if (sheet.tokenId === null) return 'Ficha · sem dono, só mestres';
+  if (sheet.tokenId === null) return 'Ficha · sem dono';
   const token = names.tokenName(sheet.tokenId);
   return token === null ? 'Ficha · num token' : `Ficha · token ${token}`;
+}
+
+/** Who reads a sheet besides the masters: a `controllers` sheet nobody holds has no controller,
+ *  so it is the masters' alone.
+ *
+ *  Example: `sheetAudienceLabel({ tokenId: null, memberId: null, visibility: 'table' }) // 'A mesa toda (só leitura)'` */
+export function sheetAudienceLabel(
+  sheet: Pick<SheetSummaryDto, 'tokenId' | 'memberId' | 'visibility'>,
+): string {
+  if (isSpareSheet(sheet) && sheet.visibility === 'controllers') return 'Só mestres';
+  return SHEET_VISIBILITY_LABEL[sheet.visibility];
 }
 
 function memberLabelOf(userId: string, names: SheetHolderNames): string {

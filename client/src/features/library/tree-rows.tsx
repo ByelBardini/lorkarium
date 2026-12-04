@@ -26,6 +26,7 @@ import {
   sheetIdOf,
   type LibraryEntry,
   type MapEntry,
+  type SheetEntry,
 } from '@/lib/library-entries';
 import type { FolderNode } from '@/lib/folder-tree';
 import type { PlanReadOnlyResource } from '@/lib/plan-limit-message';
@@ -33,6 +34,7 @@ import { cn } from '@/lib/utils';
 import { OPEN_GATE, planLockGate, type PlanGate } from '@/features/plans/plan-gate';
 import { PLAN_LOCK_NAME, PlanLockSeal } from '@/features/plans/plan-lock-seal';
 import { usePlanLimits } from '@/features/plans/use-plan-limits';
+import { sheetAudienceLabel } from '@/features/sheets/sheet-messages';
 import { folderDescription, sceneDescription } from './library-messages';
 import { sceneIdOf, sceneKey } from './library-view';
 import { HiddenItemSeal, TreeFolderIcon } from './tree-icons';
@@ -180,7 +182,7 @@ type EntryLook = Readonly<{
   icon: ReactNode;
   isGroupGrid: boolean;
   isMainMap?: boolean;
-  /** Templates and sheets say who sees them in the description, without the seal. */
+  /** Templates say who sees them in the description, without the seal. */
   showsHiddenSeal: boolean;
 }>;
 
@@ -193,14 +195,21 @@ function entryLookOf(entry: LibraryEntry, context: TreeContext): EntryLook {
     showsHiddenSeal,
   });
   if ('kind' in entry && entry.kind === 'map') return mapLookOf(entry, shown);
-  if ('kind' in entry && entry.kind === 'sheet')
-    return look(entry.holderLabel, <ScrollTextIcon aria-hidden="true" />, false);
+  if ('kind' in entry && entry.kind === 'sheet') return sheetLookOf(entry, look);
   if ('kind' in entry && entry.kind === 'sheet-template')
     return look('Modelo de ficha · só mestres', <FileCode2Icon aria-hidden="true" />, false);
   if ('kind' in entry && entry.kind === 'document')
     return look(`Documento · ${shown}`, <FileTextIcon aria-hidden="true" />);
   if ('asset' in entry) return look(`Imagem · ${shown}`, <ImageIcon aria-hidden="true" />);
   return gridLookOf(entry, context);
+}
+
+function sheetLookOf(
+  sheet: SheetEntry,
+  look: (description: string, icon: ReactNode) => EntryLook,
+): EntryLook {
+  const audience = sheetAudienceLabel({ ...sheet, visibility: sheet.sheetVisibility });
+  return look(`${sheet.holderLabel} · ${audience}`, <ScrollTextIcon aria-hidden="true" />);
 }
 
 function mapLookOf(map: MapEntry, shown: string): EntryLook {
