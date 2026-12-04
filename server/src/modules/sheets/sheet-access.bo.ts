@@ -25,7 +25,9 @@ type HolderRights = Readonly<{ seen: boolean; controlled: boolean }>;
  *  edit it; with `table` every member (spectators too) who sees the holder reads it; only the
  *  masters manage it. A character holder is controlled by its player, its controllers and the
  *  masters, and seen by the table only while its player plays (a stored one is the masters'). A
- *  sheet nobody holds is the masters' alone. A sheet that may not be read is SHEET_NOT_FOUND,
+ *  sheet nobody holds is edited and managed by the masters alone; with `table` every member reads
+ *  it too, there being no holder to see (a `controllers` one stays the masters'). A sheet that
+ *  may not be read is SHEET_NOT_FOUND,
  *  never FORBIDDEN, so its existence never leaks.
  *
  *  Example: `new SheetAccessBo(access, reach).requireEdit('write values of') // FORBIDDEN for Caio on a table sheet` */
@@ -40,10 +42,10 @@ export class SheetAccessBo {
   }
 
   canRead(): boolean {
-    if (!this.holder) return this.access.isMaster();
+    if (!this.holder) return this.access.isMaster() || this.isOpenToTable();
     if (!this.holder.seen) return false;
     if (this.holder.controlled) return true;
-    return this.sheet.visibility === 'table' && !this.sheet.hiddenByFolder;
+    return this.isOpenToTable();
   }
 
   /** Writes values and bars: what the reader already does by hand with the holder. */
@@ -55,6 +57,10 @@ export class SheetAccessBo {
   /** Name, folder, holder, visibility, template and deletion. */
   canManage(): boolean {
     return this.canRead() && this.access.isMaster();
+  }
+
+  private isOpenToTable(): boolean {
+    return this.sheet.visibility === 'table' && !this.sheet.hiddenByFolder;
   }
 
   requireRead(): void {

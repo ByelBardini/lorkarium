@@ -12,7 +12,7 @@ export const campaignLibraryDto = libraryDto.extend({
   documents: z.array(documentSummaryDto),
   // Only masters receive it: the template code runs on every screen, so players never browse it.
   sheetTemplates: z.array(sheetTemplateSummaryDto).optional(),
-  // A master gets every sheet; anyone else only those they read (none without a holder).
+  // A master gets every sheet; anyone else only those they read (without a holder, only the `table` ones).
   sheets: z.array(sheetSummaryDto).optional(),
 });
 export type CampaignLibraryDto = z.infer<typeof campaignLibraryDto>;
