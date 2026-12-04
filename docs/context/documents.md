@@ -8,7 +8,7 @@ Documentos livres de texto da biblioteca, independentes de sistema de RPG. O det
 - [Contratos](documents/contratos.md): conteúdo, comandos, limites e respostas.
 - [Persistência e serviços](documents/server.md): tabelas, transações, recibos e rotas.
 - [Imagens](documents/imagens.md): preparação, referência confirmada e autorização dos bytes.
-- [Testes](documents/testes.md): provas e execução isolada.
+- [Testes](documents/testes.md): provas, execução isolada e armadilhas do e2e do editor.
 - [Cliente](client/documents.md): editor, rascunho e biblioteca.
 - [Fichas que leem documentos](sheets/documentos.md): só os públicos e as abas `document`, igual para todos.
 
