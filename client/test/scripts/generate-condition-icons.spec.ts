@@ -24,6 +24,10 @@ const SETS: IconSets = {
         body: '<path fill="none" stroke="currentColor" stroke-width="2" d="M1 1h2"/>',
       },
     },
+    aliases: {
+      'skull-old': { parent: 'skull' },
+      'skull-flipped': { parent: 'skull', hFlip: true },
+    },
   },
   tabler: {
     width: 24,
@@ -33,6 +37,16 @@ const SETS: IconSets = {
   ph: { width: 256, height: 256, icons: { drop: { body: '<path fill="currentColor" d="M2"/>' } } },
   mdi: { width: 24, height: 24, icons: {} },
 };
+
+describe('sourceOf', () => {
+  it('a name the package turned into an alias reads the body of its parent', () => {
+    expect(sourceOf(SETS, 'lucide:skull-old')).toBe(SETS.lucide.icons['skull']);
+  });
+
+  it('an alias that transforms its parent is no source, since the body alone would draw it wrong', () => {
+    expect(sourceOf(SETS, 'lucide:skull-flipped')).toBeUndefined();
+  });
+});
 
 describe('whiteSvgOf', () => {
   it('a Game-icons path becomes a white filled SVG on its 512 viewBox', () => {
