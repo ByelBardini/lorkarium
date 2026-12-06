@@ -1,19 +1,9 @@
-type LibraryDragged = Readonly<{
-  kind: 'folder' | 'scene' | 'image' | 'map' | 'document' | 'sheet-template' | 'sheet';
-  id: string;
-}>;
-import { useState, type DragEvent } from 'react';
+import { useRef, useState, type DragEvent, type PointerEvent } from 'react';
 import { canDrop } from '@/lib/folder-tree';
-import {
-  documentIdOf,
-  imageIdOf,
-  mapIdOf,
-  sheetIdOf,
-  sheetTemplateIdOf,
-  type MixedLibrary,
-} from '@/lib/library-entries';
+import type { MixedLibrary } from '@/lib/library-entries';
 import type { LibraryIntent } from './library-intents';
-import { NO_FOLDER, sceneIdOf } from './library-view';
+import { movablePieceOf, moveIntentOf, type MoveRef } from './library-move';
+import { NO_FOLDER } from './library-view';
 import { isLeafKey } from './tree-navigation';
 import type { LibrarySubmit } from './use-library-submit';
 
@@ -43,11 +33,17 @@ type DragOptions = Readonly<{
  *
  *  Example: `const drag = useLibraryDrag({ library, enabled: isMaster && live, submit })` */
 export function useLibraryDrag({ library, enabled, submit }: DragOptions): LibraryDrag {
-  const [dragged, setDragged] = useState<LibraryDragged | null>(null);
-  const sources = (item: LibraryDragged, name: string): DragProps => ({
+  const [dragged, setDragged] = useState<MoveRef | null>(null);
+  const pressedBy = useRef<string | null>(null);
+  const sources = (item: MoveRef, name: string): DragProps => ({
     draggable: true,
+    onPointerDown: (event: PointerEvent) => {
+      pressedBy.current = event.pointerType;
+    },
     onDragStart: (event: DragEvent) => {
       event.stopPropagation();
+      // Phones start the native drag on the long press that opens the item's menu.
+      if (pressedBy.current === 'touch') return event.preventDefault();
       event.dataTransfer.effectAllowed = 'move';
       event.dataTransfer.setData(DRAG_TYPE, JSON.stringify(item));
       event.dataTransfer.setData('text/plain', name);
@@ -76,33 +72,15 @@ export function useLibraryDrag({ library, enabled, submit }: DragOptions): Libra
 function sourceOf(
   library: MixedLibrary,
   key: string,
-  sources: (item: LibraryDragged, name: string) => DragProps,
+  sources: (item: MoveRef, name: string) => DragProps,
 ): DragProps {
-  const document = library.documents?.find(({ id }) => id === documentIdOf(key));
-  if (document)
-    return document.canManage ? sources({ kind: 'document', id: document.id }, document.name) : {};
-  const image = library.images?.find(({ id }) => id === imageIdOf(key));
-  if (image) return sources({ kind: 'image', id: image.id }, image.name);
-  // The folder of a map, template or grid past the plan's ceiling is read only.
-  const map = library.maps?.find(({ id }) => id === mapIdOf(key));
-  if (map) return map.planLocked ? {} : sources({ kind: 'map', id: map.id }, map.name);
-  const template = library.sheetTemplates?.find(({ id }) => id === sheetTemplateIdOf(key));
-  if (template)
-    return template.planLocked
-      ? {}
-      : sources({ kind: 'sheet-template', id: template.id }, template.name);
-  const sheet = library.sheets?.find(({ id }) => id === sheetIdOf(key));
-  if (sheet) return sources({ kind: 'sheet', id: sheet.id }, sheet.name);
-  const sceneId = sceneIdOf(key);
-  const scene = library.scenes.find(({ id }) => id === sceneId);
-  if (scene) return scene.planLocked ? {} : sources({ kind: 'scene', id: scene.id }, scene.name);
-  const folder = library.folders.find(({ id }) => id === key);
-  return folder ? sources({ kind: 'folder', id: folder.id }, folder.name) : {};
+  const piece = movablePieceOf(library, key);
+  return piece ? sources({ kind: piece.kind, id: piece.id }, piece.name) : {};
 }
 
 function dropTarget(
   library: MixedLibrary,
-  dragged: LibraryDragged,
+  dragged: MoveRef,
   key: string,
   onDrop: (intent: LibraryIntent | null) => void,
 ): DragProps {
@@ -124,78 +102,14 @@ function dropTarget(
     onDrop: (event: DragEvent) => {
       event.preventDefault();
       event.stopPropagation();
-      onDrop(allowed ? moveIntent(library, dragged, folderId) : null);
+      onDrop(allowed ? moveIntentOf(library, dragged, folderId) : null);
     },
   };
-}
-
-// The move to send, or `null` when the piece is already there.
-function moveIntent(
-  library: MixedLibrary,
-  dragged: LibraryDragged,
-  folderId: string | null,
-): LibraryIntent | null {
-  if (dragged.kind === 'sheet-template') return templateMove(library, dragged.id, folderId);
-  if (dragged.kind === 'sheet') return sheetMove(library, dragged.id, folderId);
-  if (dragged.kind === 'map') return mapMove(library, dragged.id, folderId);
-  if (dragged.kind === 'document') {
-    const document = library.documents?.find(({ id }) => id === dragged.id);
-    if (!document || !document.canManage || document.folderId === folderId) return null;
-    return {
-      intent: 'updateDocument',
-      documentId: document.id,
-      changes: { actionId: crypto.randomUUID(), expectedVersion: document.version, folderId },
-    };
-  }
-  if (dragged.kind === 'image') {
-    const image = library.images?.find(({ id }) => id === dragged.id);
-    if (!image || image.folderId === folderId) return null;
-    return { intent: 'updateImage', imageId: image.id, changes: { folderId } };
-  }
-  if (dragged.kind === 'scene') {
-    const scene = library.scenes.find(({ id }) => id === dragged.id);
-    if (!scene || scene.folderId === folderId) return null;
-    return { intent: 'updateScene', sceneId: scene.id, changes: { folderId } };
-  }
-  const folder = library.folders.find(({ id }) => id === dragged.id);
-  if (!folder || folder.parentId === folderId) return null;
-  return { intent: 'updateFolder', folderId: folder.id, changes: { parentId: folderId } };
-}
-
-function templateMove(
-  library: MixedLibrary,
-  templateId: string,
-  folderId: string | null,
-): LibraryIntent | null {
-  const template = library.sheetTemplates?.find(({ id }) => id === templateId);
-  if (!template || template.folderId === folderId) return null;
-  const changes = { expectedVersion: template.version, folderId };
-  return { intent: 'updateSheetTemplate', templateId, changes };
-}
-
-function mapMove(
-  library: MixedLibrary,
-  mapId: string,
-  folderId: string | null,
-): LibraryIntent | null {
-  const map = library.maps?.find(({ id }) => id === mapId);
-  if (!map || map.folderId === folderId) return null;
-  return { intent: 'updateMap', mapId, changes: { folderId } };
 }
 
 function withMapMoved(library: MixedLibrary, mapId: string, folderId: string | null): MixedLibrary {
   const maps = library.maps?.map((map) => (map.id === mapId ? { ...map, folderId } : map));
   return { ...library, maps };
-}
-
-function sheetMove(
-  library: MixedLibrary,
-  sheetId: string,
-  folderId: string | null,
-): LibraryIntent | null {
-  const sheet = library.sheets?.find(({ id }) => id === sheetId);
-  if (!sheet || sheet.folderId === folderId) return null;
-  return { intent: 'updateSheet', sheetId, changes: { actionId: crypto.randomUUID(), folderId } };
 }
 
 /** The library as it will be once the move being sent lands: the grid or folder already in

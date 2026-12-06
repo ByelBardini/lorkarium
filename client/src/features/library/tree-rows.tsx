@@ -300,6 +300,8 @@ function TreeRowLine(props: TreeRowLineProps): React.JSX.Element {
         'flex h-9 items-center gap-2 rounded-md pr-2 text-sm font-medium text-muted-foreground hover:bg-muted hover:text-foreground [&_svg]:size-5 [&_svg]:shrink-0',
         selected &&
           'bg-primary/10 text-foreground shadow-[inset_2px_0_var(--color-primary)] hover:bg-primary/15 [&_svg]:text-primary',
+        // The long touch opens the menu: no text selection nor iPhone callout over the name.
+        !props.renaming && 'select-none [-webkit-touch-callout:none]',
       )}
     >
       <Chevron {...props} />

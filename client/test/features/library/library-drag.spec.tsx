@@ -102,6 +102,38 @@ describe('dragging in the library', () => {
     ).toHaveTextContent('Essa pasta não existe mais.');
   });
 
+  describe('by pointer', () => {
+    function pressThenDrag(pointerType: string): boolean {
+      const dataTransfer = new DataTransferFake();
+      const [source, target] = [treeItem('Ossuário'), treeItem('Lugares fixos')];
+      fireEvent.pointerDown(source, { pointerType, pointerId: 1, button: 0 });
+      const started = fireEvent.dragStart(source, { dataTransfer });
+      fireEvent.dragOver(target, { dataTransfer });
+      fireEvent.drop(target, { dataTransfer });
+      fireEvent.dragEnd(source, { dataTransfer });
+      return started;
+    }
+
+    it('a touch never starts the native drag (its long press is the menu), so nothing moves', async () => {
+      await openLibrary(deps);
+      await openCatacumbas();
+      expect(pressThenDrag('touch')).toBe(false);
+      await act(() => Promise.resolve());
+      expect(deps.libraryApi.callsOf('updateScene')).toEqual([]);
+    });
+
+    it('a mouse press still drags the grid to the folder', async () => {
+      await openLibrary(deps);
+      await openCatacumbas();
+      expect(pressThenDrag('mouse')).toBe(true);
+      await waitFor(() =>
+        expect(deps.libraryApi.callsOf('updateScene')).toEqual([
+          [OSSUARIO.id, { folderId: LUGARES_FIXOS.id }],
+        ]),
+      );
+    });
+  });
+
   it('nothing drags for a player', async () => {
     deps.libraryApi.answer('list', { ok: true, value: playerLibrary() });
     await openLibrary(deps, { role: 'player' });

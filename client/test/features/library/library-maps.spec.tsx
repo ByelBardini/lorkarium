@@ -176,6 +176,7 @@ describe('a map in the tree', () => {
       'Renomear',
       'Marcar como principal',
       'Excluir mapa',
+      'Mover para…',
     ]);
     await userEvent.click(within(menu).getByRole('menuitem', { name: 'Renomear' }));
     const field = await screen.findByRole('textbox', { name: 'Nome do mapa' });

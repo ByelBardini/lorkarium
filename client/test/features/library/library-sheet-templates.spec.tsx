@@ -105,7 +105,7 @@ describe('sheet templates in the library', () => {
     deps.sheetTemplatesApi.answer = { ok: false, failure: { kind: 'in_use' } };
     await openLibrary(deps);
     const menu = await openTreeMenu(treeItem('Ficha Tormenta'));
-    expect(menuItemNames(menu)).toEqual(['Exportar modelo', 'Excluir modelo']);
+    expect(menuItemNames(menu)).toEqual(['Exportar modelo', 'Excluir modelo', 'Mover para…']);
     await userEvent.click(within(menu).getByRole('menuitem', { name: 'Excluir modelo' }));
     await userEvent.click(await screen.findByRole('button', { name: 'Excluir' }));
     expect(await screen.findByText(/ligado a fichas/u)).toBeInTheDocument();

@@ -33,7 +33,8 @@ import { CreateItems, DeleteTemplateTask, TemplateItems } from './library-templa
 import type { LibraryOpener } from './use-library-opener';
 import type { SheetPlayer } from './use-sheet-holder-names';
 import { sceneIdOf, sceneKey } from './library-view';
-import { MoveFolderDialog } from './move-folder-dialog';
+import { movablePieceOf, moveIntentOf, type MovablePiece } from './library-move';
+import { MoveToFolderDialog } from './move-folder-dialog';
 import type { LibrarySubmit } from './use-library-submit';
 import { usePlanLock } from '@/features/plans/use-plan-limits';
 import { useLibraryPlanGates } from './library-plan-gates';
@@ -79,7 +80,8 @@ type MenuTask =
   | Readonly<{ kind: 'deleteDocument'; document: DocumentSummaryDto }>
   | Readonly<{ kind: 'deleteTemplate'; template: SheetTemplateSummaryDto }>
   | Readonly<{ kind: 'deleteSheet'; sheet: SheetSummaryDto }>
-  | Readonly<{ kind: 'deleteFolder' | 'moveFolder'; folder: SceneFolderDto }>
+  | Readonly<{ kind: 'deleteFolder'; folder: SceneFolderDto }>
+  | Readonly<{ kind: 'move'; piece: MovablePiece }>
   | null;
 
 export type MenuActions = LibraryTreeMenuProps & Readonly<{ setTask: (task: MenuTask) => void }>;
@@ -97,6 +99,8 @@ export function LibraryTreeMenu(props: LibraryTreeMenuProps): React.JSX.Element 
         <ContextMenuTrigger
           asChild
           disabled={props.disabled}
+          // Radix opens on a long touch without a `contextmenu` event: the press picks the target.
+          onPointerDown={(event) => setTargetKey(treeKeyAt(event.target))}
           onContextMenu={(event) => setTargetKey(treeKeyAt(event.target))}
         >
           {props.children}
@@ -121,7 +125,37 @@ function treeKeyAt(target: EventTarget): string | null {
   return target.closest('[data-tree-key]')?.getAttribute('data-tree-key') ?? null;
 }
 
-function TargetItems(props: MenuActions & Readonly<{ targetKey: string | null }>) {
+type TargetProps = MenuActions & Readonly<{ targetKey: string | null }>;
+
+function TargetItems(props: TargetProps) {
+  const folder = props.master.library.folders.find(({ id }) => id === props.targetKey);
+  if (folder) return <FolderItems {...props} folder={folder} />;
+  const own = ownItemsOf(props);
+  if (!own) return <CreateItems master={props.master} folderId={null} />;
+  // Without a drag on touch, "Mover para…" is how any item changes folder.
+  return (
+    <>
+      {own}
+      <ContextMenuSeparator />
+      <MoveItem {...props} targetKey={props.targetKey} />
+    </>
+  );
+}
+
+function MoveItem(props: TargetProps) {
+  const piece = movablePieceOf(props.master.library, props.targetKey);
+  return (
+    <ContextMenuItem
+      disabled={!props.master.live || !piece}
+      onSelect={() => piece && props.setTask({ kind: 'move', piece })}
+    >
+      Mover para…
+    </ContextMenuItem>
+  );
+}
+
+// The menu an item has of its own, or `null` when the target is no item.
+function ownItemsOf(props: TargetProps): React.JSX.Element | null {
   const { library } = props.master;
   const document = library.documents?.find(({ id }) => id === documentIdOf(props.targetKey));
   if (document) return <DocumentItems {...props} document={document} />;
@@ -152,10 +186,7 @@ function TargetItems(props: MenuActions & Readonly<{ targetKey: string | null }>
   if (image) return <ImageItems {...props} image={image} />;
   const sceneId = sceneIdOf(props.targetKey);
   const scene = library.scenes.find(({ id }) => id === sceneId);
-  if (scene) return <SceneItems {...props} scene={scene} />;
-  const folder = library.folders.find(({ id }) => id === props.targetKey);
-  if (folder) return <FolderItems {...props} folder={folder} />;
-  return <CreateItems master={props.master} folderId={null} />;
+  return scene ? <SceneItems {...props} scene={scene} /> : null;
 }
 
 function FolderItems(props: MenuActions & Readonly<{ folder: SceneFolderDto }>) {
@@ -180,9 +211,7 @@ function FolderItems(props: MenuActions & Readonly<{ folder: SceneFolderDto }>) 
       <ContextMenuItem disabled={off} onSelect={() => props.startRename(folder.id)}>
         Renomear
       </ContextMenuItem>
-      <ContextMenuItem disabled={off} onSelect={() => setTask({ kind: 'moveFolder', folder })}>
-        Mover para…
-      </ContextMenuItem>
+      <MoveItem {...props} targetKey={folder.id} />
       <ContextMenuItem
         variant="destructive"
         disabled={off}
@@ -273,8 +302,8 @@ function TaskDialog({ master, task, onClose }: TaskDialogProps): React.JSX.Eleme
   if (task?.kind === 'deleteFolder') {
     return <DeleteFolderTask master={master} folder={task.folder} onClose={onClose} />;
   }
-  if (task?.kind === 'moveFolder') {
-    return <MoveFolderTask master={master} folder={task.folder} onClose={onClose} />;
+  if (task?.kind === 'move') {
+    return <MoveTask master={master} piece={task.piece} onClose={onClose} />;
   }
   return null;
 }
@@ -333,13 +362,16 @@ function DeleteFolderTask({ master, folder, onClose }: FolderTaskProps): React.J
   );
 }
 
-function MoveFolderTask({ master, folder, onClose }: FolderTaskProps): React.JSX.Element {
-  const move = (parentId: string | null): void => {
+type MoveTaskProps = Readonly<{ master: TreeMaster; piece: MovablePiece; onClose: () => void }>;
+
+function MoveTask({ master, piece, onClose }: MoveTaskProps): React.JSX.Element {
+  const move = (folderId: string | null): void => {
     onClose();
-    void master.submit({ intent: 'updateFolder', folderId: folder.id, changes: { parentId } });
+    const intent = moveIntentOf(master.library, piece, folderId);
+    if (intent) void master.submit(intent);
   };
   return (
-    <MoveFolderDialog folder={folder} library={master.library} onMove={move} onClose={onClose} />
+    <MoveToFolderDialog piece={piece} library={master.library} onMove={move} onClose={onClose} />
   );
 }
 

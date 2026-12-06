@@ -1,13 +1,15 @@
-import { fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { testDependencies, type TestDependencies } from '../../support/app-dependencies';
+import { documentFixture } from '../../support/documents-fixtures';
 import { NEW_GRID } from '../../support/library-api-fake';
 import {
   ATO_1,
   CATACUMBAS,
   LUGARES_FIXOS,
   OSSUARIO,
+  PORTRAIT,
   masterLibrary,
 } from '../../support/library-fixtures';
 import { openLibrary } from '../../support/library-harness';
@@ -50,13 +52,14 @@ describe('the context menu of the library tree', () => {
       ]);
     });
 
-    it('a grid offers renaming, duplicating and deleting it', async () => {
+    it('a grid offers renaming, duplicating, deleting and moving it', async () => {
       await openLibrary(deps);
       await openCatacumbas();
       expect(menuItemNames(await openTreeMenu(treeItem('Ossuário')))).toEqual([
         'Renomear',
         'Duplicar',
         'Excluir grid',
+        'Mover para…',
       ]);
     });
 
@@ -288,6 +291,141 @@ describe('the context menu of the library tree', () => {
           'Uma pasta não entra nela mesma nem numa pasta de dentro dela.',
         ),
       );
+    });
+  });
+
+  describe('moving any item', () => {
+    function moveDialog(name: string): HTMLElement {
+      return screen.getByRole('dialog', { name: `Mover ${name}` });
+    }
+
+    async function moveTo(dialog: HTMLElement, folderId: string | null): Promise<void> {
+      const picker = within(dialog).getByRole('combobox', { name: 'Para dentro de' });
+      await userEvent.selectOptions(picker, folderId ?? '');
+      await userEvent.click(within(dialog).getByRole('button', { name: 'Mover' }));
+    }
+
+    function menuItem(menu: HTMLElement, name: string): HTMLElement {
+      return within(menu).getByRole('menuitem', { name });
+    }
+
+    it('"Mover para…" of an image opens "Mover Retrato" and moves it into the folder picked', async () => {
+      deps.libraryApi.answer('list', { ok: true, value: masterLibrary({ images: [PORTRAIT] }) });
+      await openLibrary(deps);
+      await choose(treeItem('Retrato'), 'Mover para…');
+      await moveTo(moveDialog('Retrato'), ATO_1.id);
+      expect(deps.libraryApi.callsOf('updateImage')).toEqual([
+        [PORTRAIT.id, { folderId: ATO_1.id }],
+      ]);
+      expect(screen.queryByRole('dialog')).toBeNull();
+    });
+
+    it('a grid moved to "Sem pasta" leaves its folder', async () => {
+      await openLibrary(deps);
+      await openCatacumbas();
+      await choose(treeItem('Ossuário'), 'Mover para…');
+      await moveTo(moveDialog('Ossuário'), null);
+      expect(deps.libraryApi.callsOf('updateScene')).toEqual([[OSSUARIO.id, { folderId: null }]]);
+    });
+
+    it('picking the folder the item is already in closes without sending', async () => {
+      const retrato = { ...PORTRAIT, folderId: ATO_1.id };
+      deps.libraryApi.answer('list', { ok: true, value: masterLibrary({ images: [retrato] }) });
+      await openLibrary(deps);
+      await userEvent.click(treeItem('Ato 1'));
+      await choose(treeItem('Retrato'), 'Mover para…');
+      const dialog = moveDialog('Retrato');
+      expect(within(dialog).getByRole('combobox', { name: 'Para dentro de' })).toHaveValue(
+        ATO_1.id,
+      );
+      await moveTo(dialog, ATO_1.id);
+      expect(screen.queryByRole('dialog')).toBeNull();
+      expect(deps.libraryApi.callsOf('updateImage')).toEqual([]);
+    });
+
+    it('a document the master does not manage cannot be moved', async () => {
+      const carta = documentFixture({ name: 'Carta', canManage: false });
+      deps.libraryApi.answer('list', { ok: true, value: masterLibrary({ documents: [carta] }) });
+      await openLibrary(deps);
+      const menu = await openTreeMenu(treeItem('Carta'));
+      expect(menuItem(menu, 'Mover para…')).toHaveAttribute('aria-disabled', 'true');
+    });
+
+    it('a grid locked by the plan cannot be moved', async () => {
+      const [cena, ...rest] = masterLibrary().scenes;
+      if (!cena) throw new Error('masterLibrary() lost Cena 1');
+      const scenes = [{ ...cena, planLocked: true }, ...rest];
+      deps.libraryApi.answer('list', { ok: true, value: masterLibrary({ scenes }) });
+      await openLibrary(deps);
+      const menu = await openTreeMenu(treeItem(VHARN_SCENE.name));
+      expect(menuItem(menu, 'Mover para…')).toHaveAttribute('aria-disabled', 'true');
+    });
+
+    it('while reconnecting "Mover para…" of an item is disabled', async () => {
+      deps.libraryApi.answer('list', { ok: true, value: masterLibrary({ images: [PORTRAIT] }) });
+      await openLibrary(deps);
+      deps.tableSessionApi.emit({ kind: 'status', status: 'reconnecting' });
+      const menu = await openTreeMenu(treeItem('Retrato'));
+      expect(menuItem(menu, 'Mover para…')).toHaveAttribute('aria-disabled', 'true');
+    });
+
+    it('the root offers no "Mover para…"', async () => {
+      await openLibrary(deps);
+      expect(menuItemNames(await openTreeMenu(treeArea()))).not.toContain('Mover para…');
+    });
+  });
+
+  describe('on touch', () => {
+    // Radix opens a ContextMenu on a touch held for 700 ms, without a `contextmenu` event.
+    const RADIX_LONG_PRESS_MS = 700;
+
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
+    function holdTouch(target: HTMLElement): HTMLElement {
+      vi.useFakeTimers();
+      fireEvent.pointerDown(target, { pointerType: 'touch', pointerId: 1, button: 0 });
+      act(() => vi.advanceTimersByTime(RADIX_LONG_PRESS_MS));
+      fireEvent.pointerUp(target, { pointerType: 'touch', pointerId: 1, button: 0 });
+      vi.useRealTimers();
+      return screen.getByRole('menu');
+    }
+
+    async function closeMenu(menu: HTMLElement): Promise<void> {
+      fireEvent.keyDown(menu, { key: 'Escape' });
+      await waitFor(() => expect(screen.queryByRole('menu')).toBeNull());
+    }
+
+    it('holding a grid opens the menu of that grid, not the one of the root', async () => {
+      await openLibrary(deps);
+      await openCatacumbas();
+      expect(menuItemNames(holdTouch(treeItem('Ossuário')))).toEqual([
+        'Renomear',
+        'Duplicar',
+        'Excluir grid',
+        'Mover para…',
+      ]);
+    });
+
+    it('holding a folder opens its menu, and then holding the empty area opens the root one', async () => {
+      await openLibrary(deps);
+      const folderMenu = holdTouch(treeItem('Lugares fixos'));
+      expect(menuItemNames(folderMenu)).toContain('Excluir pasta');
+      await closeMenu(folderMenu);
+      expect(menuItemNames(holdTouch(treeArea()))).toEqual(['Criar novo item', 'Importar modelo…']);
+    });
+
+    it('a right click with the mouse on a grid still opens the menu of that grid', async () => {
+      await openLibrary(deps);
+      await openCatacumbas();
+      fireEvent.pointerDown(treeItem('Ossuário'), { pointerType: 'mouse', button: 2 });
+      expect(menuItemNames(await openTreeMenu(treeItem('Ossuário')))).toEqual([
+        'Renomear',
+        'Duplicar',
+        'Excluir grid',
+        'Mover para…',
+      ]);
     });
   });
 
