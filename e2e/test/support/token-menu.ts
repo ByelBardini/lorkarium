@@ -12,9 +12,17 @@ export type TokenMenuItemRole = 'menuitem' | 'menuitemcheckbox' | 'menuitemradio
  *  Example: `const menu = await openTokenMenuAt(admin, await cellCenterOf(admin, 6, 8), 'Zed')` */
 export async function openTokenMenuAt(page: Page, at: PagePoint, token: string): Promise<Locator> {
   await page.mouse.click(at.x, at.y, { button: 'right' });
-  const menu = page.getByRole('menu', { name: `Ações de ${token}` });
+  const menu = tokenMenuOf(page, token);
   await expect(menu).toBeVisible();
   return menu;
+}
+
+/** The "Ações de <token>" menu, open or not: the right click opens it, and so does a finger held
+ *  still on the token.
+ *
+ *  Example: `await touch.hold(zedAt, 600); await expect(tokenMenuOf(phone, 'Zed')).toBeVisible()` */
+export function tokenMenuOf(page: Page, token: string): Locator {
+  return page.getByRole('menu', { name: `Ações de ${token}` });
 }
 
 /** Opens each group of `groups` in turn from `menu` (the trigger is a `menuitem` with

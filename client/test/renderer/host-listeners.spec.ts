@@ -1,5 +1,9 @@
 import { afterEach, describe, expect, it } from 'vitest';
-import { followContextLoss, holdBackBrowserMenu } from '@/renderer/host-listeners';
+import {
+  followContextLoss,
+  holdBackBrowserMenu,
+  holdBackBrowserTouch,
+} from '@/renderer/host-listeners';
 import { CanvasEventsFake } from '../support/canvas-events-fake';
 
 const BOARD_RECT = { left: 100, top: 100, right: 500, bottom: 400, width: 400, height: 300 };
@@ -73,5 +77,35 @@ describe('followContextLoss', () => {
     canvas.loseContext();
     expect(losses).toBe(2);
     dispose();
+  });
+});
+
+describe('holdBackBrowserTouch', () => {
+  afterEach(() => document.body.replaceChildren());
+
+  function mountedBoard(): { host: HTMLElement; canvas: HTMLCanvasElement } {
+    const host = boardHost();
+    const canvas = document.createElement('canvas');
+    host.append(canvas);
+    return { host, canvas };
+  }
+
+  it('the canvas refuses the browser scroll and zoom, the host its text selection and callout', () => {
+    const { host, canvas } = mountedBoard();
+    const dispose = holdBackBrowserTouch(host, canvas);
+
+    expect(canvas.style.getPropertyValue('touch-action')).toBe('none');
+    expect(host.style.getPropertyValue('user-select')).toBe('none');
+    // jsdom's cssstyle drops -webkit-touch-callout: the callout is checked on the device.
+    dispose();
+  });
+
+  it('after the disposer runs, the styles the host and canvas had are back', () => {
+    const { host, canvas } = mountedBoard();
+    canvas.style.setProperty('touch-action', 'pan-y');
+    holdBackBrowserTouch(host, canvas)();
+
+    expect(canvas.style.getPropertyValue('touch-action')).toBe('pan-y');
+    expect(host.style.getPropertyValue('user-select')).toBe('');
   });
 });

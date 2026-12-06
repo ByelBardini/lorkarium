@@ -4,7 +4,7 @@ O que cada spec de `e2e/test/` prova. Encanamento, servidores e helpers: [`e2e.m
 
 Conta, backoffice e planos (`account`, `backoffice`, `plans`): [`e2e-specs-conta.md`](e2e-specs-conta.md).
 
-Topo, painel e chat da sala (`room-top`, `chat`, grupo `table`): [`e2e-specs-sala.md`](e2e-specs-sala.md).
+Topo, painel, chat e toque da sala (`room-top`, `chat`, `touch`, grupo `table`): [`e2e-specs-sala.md`](e2e-specs-sala.md).
 
 - `e2e/test/smoke.spec.ts`: a home abre sem erro de página/console e `/api/health` responde 200 **pela origem do client** (prova proxy + server + banco).
 - `e2e/test/home.spec.ts`: loga com o admin semeado, cria "Mesa E2E <timestamp>" (Tormenta20), vê "Mesa criada" com código `XXXX-XXXX`, acha a linha na lista, abre o modal, "Entrar na mesa" chega ao tabuleiro da sala e, de volta pelo "Mesas" do trilho, a faixa "Continuar" mostra a mesa.

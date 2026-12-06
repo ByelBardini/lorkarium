@@ -12,7 +12,7 @@ import type { PixiResizeHandles } from './pixi-resize-handles';
 import type { PixiSpawnGhost } from './pixi-spawn-ghost';
 import { isAltPing, movePingHold, pingHoldDue, startPingHold, type PingHold } from './ping-hold';
 import type { PixiTokenLayer } from './pixi-token-layer';
-import { pressRouteOf, type PressRoute } from './press-route';
+import { menuIntentOf, menuRouteOf, pressRouteOf, type PressRoute } from './press-route';
 import { spawnLandingOf } from './spawn-ghost';
 import {
   dropCellOf,
@@ -24,8 +24,12 @@ import {
   type TokenPress,
 } from './token-drag';
 
+/** What pressed: a finger reads some gestures differently (`'touch'`); the pen is a mouse. */
+export type PointerKind = 'mouse' | 'pen' | 'touch';
+
 /** The primary pointer at one instant: screen and world px, the cell under it, the modifier
- *  keys and when (`event.timeStamp`, the clock of `performance.now()`). */
+ *  keys, when (`event.timeStamp`, the clock of `performance.now()`), what pressed and where in
+ *  the page (`clientX`/`clientY`, where a menu is anchored). */
 export type PressPoint = Readonly<{
   screen: Point;
   world: Point;
@@ -35,6 +39,8 @@ export type PressPoint = Readonly<{
   ctrlKey: boolean;
   metaKey: boolean;
   time: number;
+  pointer: PointerKind;
+  page: Point;
 }>;
 
 /** What the press reads of the board: the last view (`null` before the first) and the zoom. */
@@ -58,6 +64,11 @@ export type PressParts = Readonly<{
 // Holding still pings only where holding is not already part of the gesture: a token or the
 // empty board of Selecionar.
 const HOLD_ROUTES: ReadonlySet<PressRoute['kind']> = new Set(['token', 'marquee']);
+// A finger has no right button: held on a door it opens the door's menu, so the door waits for
+// the release to toggle.
+const TOUCH_HOLD_ROUTES: ReadonlySet<PressRoute['kind']> = new Set([...HOLD_ROUTES, 'door']);
+
+type Hold = Readonly<{ hold: PingHold; world: Point; page: Point; pointer: PointerKind }>;
 
 /** The primary button from press to release: which gesture takes it (`pressRouteOf`), the token
  *  drag, the plain pointer of the other tools and the ping (Alt + press, or held still in
@@ -68,7 +79,9 @@ export class PrimaryPress {
   private primaryDown = false;
   private tokenPress: TokenPress | null = null;
   private dragCellKey: string | null = null;
-  private hold: Readonly<{ hold: PingHold; world: Point }> | null = null;
+  private hold: Hold | null = null;
+  // The door a finger pressed: toggled on the release, unless the hold opened its menu.
+  private touchedDoorId: string | null = null;
   // Once a hold became a ping, the rest of that press (moves and the release) means nothing.
   private pinged = false;
   private lastTickAt: number | null = null;
@@ -79,14 +92,19 @@ export class PrimaryPress {
     const { view, zoom } = context;
     if (isAltPing({ button: 0, ...at })) return this.ping(view, at.world);
     const route: PressRoute = view ? pressRouteOf(view, at.world, zoom) : { kind: 'pointer' };
-    this.take(route, context, at);
-    if (view?.tool === 'select' && HOLD_ROUTES.has(route.kind)) {
-      this.hold = { hold: startPingHold(at.screen, at.time), world: at.world };
-    }
+    const touch = at.pointer === 'touch';
+    if (touch && route.kind === 'door') this.touchedDoorId = route.wallId;
+    else this.take(route, context, at);
+    const holds = touch ? TOUCH_HOLD_ROUTES : HOLD_ROUTES;
+    if (view?.tool !== 'select' || !holds.has(route.kind)) return;
+    const { world, page, pointer } = at;
+    this.hold = { hold: startPingHold(at.screen, at.time), world, page, pointer };
   }
 
-  /** Called every frame: a hold that lasted 500 ms in place becomes a ping, and what the press
-   *  had started (a token press, a marquee) is dropped without a pick or a selection.
+  /** Called every frame: a hold that lasted 500 ms in place becomes a ping — or, by a finger on a
+   *  token, door or light, the menu a right click opens there (on touch the hold is the right
+   *  click) — and what the press had started (a token press, a marquee) is dropped without a
+   *  pick or a selection.
    *
    *  Example: `press.tick(context, performance.now())` */
   tick(context: PressContext, now: number): void {
@@ -95,13 +113,12 @@ export class PrimaryPress {
     const settledAt = this.lastTickAt;
     this.lastTickAt = now;
     if (!this.hold || settledAt === null || !pingHoldDue(this.hold.hold, settledAt)) return;
-    const { world } = this.hold;
-    this.hold = null;
+    const held = this.hold;
+    this.dropPress();
     this.pinged = true;
-    if (this.tokenPress) this.endTokenPress();
-    if (this.primaryDown) this.parts.overlays.marquee.end(null, false);
-    this.primaryDown = false;
-    this.ping(context.view, world);
+    const menu = held.pointer === 'touch' ? holdMenuOf(context, held) : null;
+    if (menu) return this.parts.onIntent(menu);
+    this.ping(context.view, held.world);
   }
 
   /** Whether a gesture took the move; if not, the renderer reports the hover. */
@@ -130,6 +147,7 @@ export class PrimaryPress {
   up(context: PressContext, at: PressPoint): void {
     this.hold = null;
     if (this.pinged) return void (this.pinged = false);
+    if (this.touchedDoorId) return this.releaseTouchedDoor(this.touchedDoorId);
     const { overlays, lights, sketches, areas } = this.parts;
     const { screen, world, shiftKey } = at;
     if (overlays.release()) return;
@@ -149,6 +167,30 @@ export class PrimaryPress {
     if (this.tokenPress?.dragging) return this.cancelTokenDrag(this.tokenPress);
     const { overlays, lights, sketches, areas } = this.parts;
     return sketches.cancel() || areas.cancel() || overlays.cancel() || lights.cancel();
+  }
+
+  /** A second finger landed: the press is dropped whole, like Esc, and its release (if the
+   *  renderer still sends one) says nothing — no pick, no toggle, no ping later.
+   *
+   *  Example: `if (step.kind === 'cancelSingle') press.abandon()` */
+  abandon(): void {
+    this.cancel();
+    this.dropPress();
+    this.pinged = false;
+  }
+
+  // What a press started and has not released: the token press, the marquee, the door, the hold.
+  private dropPress(): void {
+    this.hold = null;
+    this.touchedDoorId = null;
+    if (this.tokenPress) this.endTokenPress();
+    if (this.primaryDown) this.parts.overlays.marquee.end(null, false);
+    this.primaryDown = false;
+  }
+
+  private releaseTouchedDoor(wallId: string): void {
+    this.touchedDoorId = null;
+    this.parts.onIntent({ kind: 'doorPressed', wallId });
   }
 
   // The route is decided by `pressRouteOf`; this only starts what it names.
@@ -209,7 +251,9 @@ export class PrimaryPress {
 
   private pressPointer(route: PressRoute, at: PressPoint): void {
     this.primaryDown = true;
-    if (route.kind === 'marquee') this.parts.overlays.marquee.start(at.screen, at.world);
+    // No marquee by finger: dragging the empty board moves the view (the touch input decides).
+    const marquee = route.kind === 'marquee' && at.pointer !== 'touch';
+    if (marquee) this.parts.overlays.marquee.start(at.screen, at.world);
     // Shift keeps the selection: the marquee about to be drawn adds to it.
     if (route.kind === 'marquee' && at.shiftKey) return;
     this.parts.onIntent({ kind: 'pointerDown', cell: at.cell });
@@ -256,6 +300,11 @@ export class PrimaryPress {
     this.dragCellKey = null;
     this.parts.tokens.release();
   }
+}
+
+// The menu the right click would open where the finger was held, anchored where it is in the page.
+function holdMenuOf({ view, zoom }: PressContext, held: Hold): ReturnType<typeof menuIntentOf> {
+  return view ? menuIntentOf(menuRouteOf(view, held.world, zoom), held.page) : null;
 }
 
 function dropCellAt(view: BoardView | null, press: TokenPress, world: Point): Cell | null {

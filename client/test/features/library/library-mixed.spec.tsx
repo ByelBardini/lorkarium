@@ -79,6 +79,7 @@ describe('mixed library browser', () => {
     expect(menuItemNames(await openTreeMenu(treeItem('Retrato')))).toEqual([
       'Renomear',
       'Excluir imagem',
+      'Mover para…',
     ]);
   });
   it('image type combines accent-insensitive search and visibility and removes unrelated folders', async () => {

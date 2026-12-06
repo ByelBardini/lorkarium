@@ -171,6 +171,7 @@ describe('sheets in the library', () => {
       'Tirar do dono',
       'Quem vê a ficha',
       'Excluir ficha…',
+      'Mover para…',
     ]);
     expect(within(menu).getByRole('menuitem', { name: 'Tirar do dono' })).toHaveAttribute(
       'aria-disabled',

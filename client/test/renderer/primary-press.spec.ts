@@ -8,8 +8,12 @@ import { CELL_WORLD_SIZE } from '@/renderer/camera';
 import { PrimaryPress, type PressContext, type PressPoint } from '@/renderer/primary-press';
 import { PressPartsFake } from '../support/press-parts-fake';
 import { BIA_AT_TABLE, LYRA_ID, VHARN_SCENE, lyra } from '../support/table-session-fixtures';
+import { CELL_DOOR_ID, cellDoor } from '../support/wall-fixtures';
+import { CORRIDOR_TORCH_ID, corridorTorch } from '../support/light-fixtures';
 
 const T0 = 1000;
+// Where the board sits in the page: the menus are anchored in page px, not board px.
+const PAGE_OFFSET = { x: 100, y: 50 };
 
 function boardView(overrides: Partial<Parameters<typeof buildBoardView>[0]> = {}): BoardView {
   return buildBoardView({
@@ -41,7 +45,13 @@ function boardView(overrides: Partial<Parameters<typeof buildBoardView>[0]> = {}
 function pointAt(col: number, row: number, extra: Partial<PressPoint> = {}): PressPoint {
   const world = { x: col * CELL_WORLD_SIZE, y: row * CELL_WORLD_SIZE };
   const keys = { shiftKey: false, altKey: false, ctrlKey: false, metaKey: false };
-  return { screen: world, world, cell: null, time: T0, ...keys, ...extra };
+  const page = { x: world.x + PAGE_OFFSET.x, y: world.y + PAGE_OFFSET.y };
+  return { screen: world, world, cell: null, time: T0, pointer: 'mouse', page, ...keys, ...extra };
+}
+
+// The finger over (col, row): the same point, from a touch screen.
+function touchAt(col: number, row: number, extra: Partial<PressPoint> = {}): PressPoint {
+  return pointAt(col, row, { pointer: 'touch', ...extra });
 }
 
 describe('PrimaryPress ping', () => {
@@ -159,6 +169,161 @@ describe('PrimaryPress ping', () => {
     press.tick(select, T0 + 900);
 
     expect(parts.kinds()).toEqual(['pointerDown', 'pointerUp']);
+  });
+});
+
+describe('PrimaryPress held by a finger: the hold is the right click', () => {
+  let parts: PressPartsFake;
+  let press: PrimaryPress;
+  const select: PressContext = { view: boardView(), zoom: 1 };
+  const master = { userId: 'ana', isMaster: true };
+  // The cell door and the torch both stand at x = 7, on row 5.
+  const masterSelect = (more: Partial<Parameters<typeof buildBoardView>[0]>): PressContext => ({
+    view: boardView({ viewer: master, canChooseLayer: true, tokens: [], ...more }),
+    zoom: 1,
+  });
+  const withDoor = masterSelect({ walls: [cellDoor()] });
+  const withTorch = masterSelect({ lights: [corridorTorch({ x: 7, y: 5.5 })] });
+
+  beforeEach(() => {
+    parts = new PressPartsFake();
+    press = new PrimaryPress(parts);
+  });
+
+  function holdStill(context: PressContext, finger: PressPoint): void {
+    press.down(context, finger);
+    press.tick(context, T0 + 500);
+    press.tick(context, T0 + 516);
+    press.up(context, finger);
+  }
+
+  it('a finger held still on a token for 500 ms opens its menu where the finger is, with no ping or pick', () => {
+    holdStill(select, touchAt(3.5, 4.5));
+
+    expect(parts.intents).toEqual([
+      {
+        kind: 'tokenMenuRequested',
+        tokenId: LYRA_ID,
+        x: 3.5 * CELL_WORLD_SIZE + 100,
+        y: 4.5 * CELL_WORLD_SIZE + 50,
+      },
+    ]);
+    expect(parts.log).toEqual(['token:release']);
+  });
+
+  it('a finger held still on the master’s door opens the door menu and never toggles it', () => {
+    holdStill(withDoor, touchAt(7, 5.5));
+
+    expect(parts.intents).toEqual([
+      {
+        kind: 'doorMenuRequested',
+        wallId: CELL_DOOR_ID,
+        x: 7 * CELL_WORLD_SIZE + 100,
+        y: 5.5 * CELL_WORLD_SIZE + 50,
+      },
+    ]);
+  });
+
+  it('a short tap on a door still toggles it, on the release', () => {
+    press.down(withDoor, touchAt(7, 5.5));
+    const onPress = parts.kinds();
+    press.up(withDoor, touchAt(7, 5.5));
+
+    expect(onPress).toEqual([]);
+    expect(parts.intents).toEqual([{ kind: 'doorPressed', wallId: CELL_DOOR_ID }]);
+  });
+
+  it('a finger held still on the master’s light opens the light menu', () => {
+    holdStill(withTorch, touchAt(7, 5.5));
+
+    expect(parts.kinds()).toEqual(['pointerDown', 'lightMenuRequested']);
+    expect(parts.intents.at(-1)).toMatchObject({ lightId: CORRIDOR_TORCH_ID });
+  });
+
+  it('a finger held still on the empty board still pings', () => {
+    holdStill(select, touchAt(8.5, 8.5));
+
+    expect(parts.kinds()).toEqual(['pointerDown', 'pingRequested']);
+  });
+
+  it('a finger dragged over the empty board draws no marquee', () => {
+    press.down(select, touchAt(8.5, 8.5));
+    press.move(select, touchAt(10.5, 9.5));
+    press.up(select, touchAt(10.5, 9.5));
+
+    expect(parts.log).toEqual([]);
+  });
+
+  it('a finger moving 4 px before the 500 ms drags the token and opens no menu', () => {
+    press.down(select, touchAt(3.5, 4.5));
+    press.move(select, touchAt(3.5 + 4 / CELL_WORLD_SIZE, 4.5));
+    press.tick(select, T0 + 900);
+    press.tick(select, T0 + 916);
+
+    expect(parts.kinds()).not.toContain('tokenMenuRequested');
+    expect(parts.log).toContain(`token:drag:${LYRA_ID}`);
+  });
+
+  // Regression guard: the mouse keeps its right button for the menu; holding still pings.
+  it('the mouse held still on a token for 500 ms still pings', () => {
+    holdStill(select, pointAt(3.5, 4.5));
+
+    expect(parts.kinds()).toEqual(['pingRequested']);
+  });
+});
+
+describe('PrimaryPress abandoned (a second finger landed)', () => {
+  let parts: PressPartsFake;
+  let press: PrimaryPress;
+  const select: PressContext = { view: boardView(), zoom: 1 };
+
+  beforeEach(() => {
+    parts = new PressPartsFake();
+    press = new PrimaryPress(parts);
+  });
+
+  it('a token being dragged goes back, and the release that follows says nothing', () => {
+    press.down(select, touchAt(3.5, 4.5));
+    press.move(select, touchAt(5.5, 4.5));
+
+    press.abandon();
+    press.up(select, touchAt(5.5, 4.5));
+
+    expect(parts.kinds()).toEqual(['tokenDragged', 'tokenDragCancelled']);
+  });
+
+  it('a token pressed but not yet dragged is neither picked nor pinged later', () => {
+    press.down(select, touchAt(3.5, 4.5));
+
+    press.abandon();
+    press.tick(select, T0 + 500);
+    press.tick(select, T0 + 516);
+    press.up(select, touchAt(3.5, 4.5));
+
+    expect(parts.kinds()).toEqual([]);
+  });
+
+  it('a press on the empty board sends no release and never pings', () => {
+    press.down(select, touchAt(8.5, 8.5));
+
+    press.abandon();
+    press.tick(select, T0 + 500);
+    press.tick(select, T0 + 516);
+    press.up(select, touchAt(8.5, 8.5));
+
+    expect(parts.kinds()).toEqual(['pointerDown']);
+  });
+
+  it('a door pressed by a finger is not toggled', () => {
+    const master = { userId: 'ana', isMaster: true };
+    const view = boardView({ viewer: master, canChooseLayer: true, walls: [cellDoor()] });
+    const withDoor: PressContext = { view, zoom: 1 };
+    press.down(withDoor, touchAt(7, 5.5));
+
+    press.abandon();
+    press.up(withDoor, touchAt(7, 5.5));
+
+    expect(parts.kinds()).toEqual([]);
   });
 });
 

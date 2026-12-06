@@ -11,6 +11,9 @@ const PLAIN: PointerFields = {
   ctrlKey: false,
   metaKey: false,
   timeStamp: 0,
+  pointerType: 'mouse',
+  clientX: 0,
+  clientY: 0,
 };
 
 describe('pressPointAt', () => {
@@ -31,6 +34,26 @@ describe('pressPointAt', () => {
     const point = pressPointAt(event, camera, SCENE);
 
     expect(point).toMatchObject({ shiftKey: true, altKey: false, metaKey: true, time: 1234 });
+  });
+
+  it.each(['touch', 'pen', 'mouse'] as const)('a %s press says so', (pointerType) => {
+    const camera = { offsetX: 0, offsetY: 0, zoom: 1 };
+
+    expect(pressPointAt({ ...PLAIN, pointerType }, camera, SCENE).pointer).toBe(pointerType);
+  });
+
+  it('a pointer type the board does not know counts as the mouse', () => {
+    const camera = { offsetX: 0, offsetY: 0, zoom: 1 };
+
+    expect(pressPointAt({ ...PLAIN, pointerType: '' }, camera, SCENE).pointer).toBe('mouse');
+  });
+
+  // The menu a hold opens is anchored in the page, not on the board.
+  it('keeps the point in the page apart from the point on the board', () => {
+    const camera = { offsetX: 0, offsetY: 0, zoom: 1 };
+    const event = { ...PLAIN, offsetX: 20, offsetY: 30, clientX: 320, clientY: 230 };
+
+    expect(pressPointAt(event, camera, SCENE).page).toEqual({ x: 320, y: 230 });
   });
 
   it('no cell off the scene or before the first view', () => {

@@ -58,6 +58,7 @@ const SPEC_GROUPS: Readonly<Record<string, readonly string[]>> = {
     'co-masters',
     'chat',
     'room-top',
+    'touch',
   ],
   tokens: [
     'tokens',
