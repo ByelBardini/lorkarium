@@ -52,4 +52,4 @@ Você move, estica e gira a área pelas alças. Qualquer membro da mesa pode cri
 
 As ferramentas mais usadas têm tecla própria: V para selecionar, R para a régua, B para desenhar e M para a área de efeito. Para apontar um lugar no mapa, use Alt + clique. Um anel com o seu nome aparece para todos no grid e some em poucos segundos.
 
-Quando o combate começar, a ordem de iniciativa fica no painel ao lado do mapa. Veja como funciona em [iniciativa e condições](/recursos/iniciativa-e-condicoes/) ou no [combate da página inicial](/#combate).
+Quando o combate começar, a ordem de iniciativa fica no painel ao lado do mapa. Veja como funciona em [iniciativa e condições](/recursos/iniciativa-e-condicoes/) ou no [combate da página inicial](/#mapa).

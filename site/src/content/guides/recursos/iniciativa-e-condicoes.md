@@ -44,4 +44,4 @@ A mesa já começa com condições comuns: Abençoado, Concentrando, Invisível,
 
 O dano entra direto na barra. Digite −7 para subtrair ou +5 para somar. Cada barra tem um valor temporário, que absorve o dano primeiro. Cada token aceita até 8 barras para PV, mana, escudo ou sanidade, com nome, cor e a escolha de quem vê os valores. O número de barras depende do plano do dono da mesa: no Grátis é 1 por token. Veja os [planos](/planos/).
 
-Para a rolagem de iniciativa e de dano, use os [dados 3D](/recursos/dados-3d/) ou role pelo chat. A rodada encenada da [página inicial](/#iniciativa) mostra o painel em ação.
+Para a rolagem de iniciativa e de dano, use os [dados 3D](/recursos/dados-3d/) ou role pelo chat. A rodada encenada da [página inicial](/#combate) mostra o painel em ação.

@@ -3,11 +3,23 @@ import { PUBLIC_APP_URL } from 'astro:env/client';
 import DownloadCta from '@/components/download-cta.astro';
 import ReleaseMeta from '@/components/release-meta.astro';
 import SecondaryLink from '@/components/secondary-link.astro';
-import ActHeading from '@/components/act-heading.astro';
 import { landingCopy, signUpUrlOf } from '@/copy/landing-copy';
+
+interface Props {
+  /** `band` on the home, where it follows a section on the page colour; the guides keep `page`. */
+  tone?: 'page' | 'band';
+}
+
+const { tone = 'page' } = Astro.props;
 ---
 
-<section id="baixar" class="act relative isolate overflow-clip border-t border-edge">
+<section
+  id="baixar"
+  class:list={[
+    'act relative isolate overflow-clip border-t border-edge',
+    tone === 'band' && 'bg-band',
+  ]}
+>
   <svg
     viewBox="0 0 120 120"
     width="520"
@@ -26,18 +38,23 @@ import { landingCopy, signUpUrlOf } from '@/copy/landing-copy';
     </g>
   </svg>
   <div class="site-wrap relative grid items-start gap-14 lg:grid-cols-[1.2fr_1fr]">
-    <div class="flex min-w-0 flex-col gap-7" data-reveal>
-      <ActHeading numeral="✦" title="Baixe e jogue">
-        O aplicativo é gratuito, com planos pagos opcionais. Para criar sua conta, basta um e-mail.
-        Também é possível jogar pelo navegador, inclusive no Mac e no Linux.
-      </ActHeading>
+    <div class="flex min-w-0 flex-col gap-7">
+      <div class="flex max-w-155 flex-col gap-4.5">
+        <h2 class="act-title m-0">Baixe e jogue</h2>
+        <p class="m-0 text-[clamp(17px,1.3vw,19px)] leading-relaxed text-label">
+          Grátis, com planos pagos opcionais. Também roda no navegador, inclusive no Mac e no Linux.
+        </p>
+        <p class="m-0 text-base leading-relaxed text-muted">
+          Crie a conta pelo e-mail, crie a mesa e passe o código para o grupo.
+        </p>
+      </div>
       <div class="flex flex-wrap items-center gap-3.5">
         <DownloadCta />
         <SecondaryLink href={signUpUrlOf(PUBLIC_APP_URL)}>Criar conta</SecondaryLink>
       </div>
       <ReleaseMeta lead="Instalador .exe" />
     </div>
-    <div class="min-w-0 border-t border-gold/40 pt-5" data-reveal="2">
+    <div class="min-w-0 border-t border-gold/40 pt-5">
       <h3 class="m-0 pb-2 text-xs font-bold tracking-[0.14em] text-faint uppercase">Requisitos</h3>
       <dl class="m-0">
         {landingCopy.requirements.map((requirement) => (

@@ -113,11 +113,12 @@ describe('startStagedRound', () => {
     expect(textOf('[data-encounter-turn]')).toBe('Thoren');
   });
 
-  it('on the Kael step the Ogre bar shows 29 of 68 in round 4', () => {
+  it('on the Kaoru step the Ogre bar shows 29 of 68 in round 4', () => {
     start();
 
     enterAndPlay(4);
 
+    expect(textOf('[data-encounter-turn]')).toBe('Kaoru');
     expect(textOf('[data-encounter-round]')).toBe('4');
     expect(row(OGRE).querySelector('[data-combatant-hp]')?.textContent).toBe('29 / 68');
     expect(row(OGRE).querySelector('rect[data-hp-fill]')?.getAttribute('width')).toBe('42.6');

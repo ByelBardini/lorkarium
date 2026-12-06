@@ -50,11 +50,33 @@ describe('FaqList', () => {
     );
   });
 
-  it('titles the questions in the voice of the table', async () => {
+  it('titles the questions plainly, without the "?" glyph numeral', async () => {
     const faq = await renderAstro(FaqList);
 
-    expect(faq.querySelector('section#perguntas h2')?.textContent?.trim()).toBe(
-      'Perguntas da mesa',
+    expect(faq.querySelector('section#perguntas h2')?.textContent?.trim()).toBe('Perguntas');
+    const glyphs = [...faq.querySelectorAll('[aria-hidden="true"]')].map((node) =>
+      node.textContent?.trim(),
+    );
+    expect(glyphs).not.toContain('?');
+    expect(faq.querySelector('[data-reveal]')).toBeNull();
+  });
+
+  it('takes the title and the questions from the props, as the plans page does', async () => {
+    const faqs = [{ question: 'Posso pagar por Pix?', answer: 'Sim, no app.' }];
+    const faq = await renderAstro(FaqList, { props: { faqs, title: 'Perguntas sobre os planos' } });
+
+    expect(faq.querySelector('#perguntas h2')?.textContent?.trim()).toBe(
+      'Perguntas sobre os planos',
+    );
+    const questions = [...faq.querySelectorAll('summary')].map((q) => q.textContent?.trim());
+    expect(questions).toEqual(['Posso pagar por Pix?']);
+  });
+
+  it('points other doubts to the contact e-mail', async () => {
+    const faq = await renderAstro(FaqList);
+
+    expect(faq.querySelector('#perguntas a[href^="mailto:"]')?.getAttribute('href')).toBe(
+      'mailto:contato@lorkarium.test',
     );
   });
 
@@ -74,5 +96,17 @@ describe('FaqList', () => {
     const signUp = account?.querySelector('p')?.lastElementChild;
     expect(signUp?.textContent).toBe('Criar conta');
     expect(signUp?.getAttribute('href')).toBe('https://mesa.lorkarium.test/sign-up');
+  });
+
+  it('sits on the band by default, as in the guides and the plans page', async () => {
+    const faq = await renderAstro(FaqList);
+
+    expect(faq.querySelector('section#perguntas')?.classList.contains('bg-band')).toBe(true);
+  });
+
+  it('sits on the page colour when the home asks for it', async () => {
+    const faq = await renderAstro(FaqList, { props: { tone: 'page' } });
+
+    expect(faq.querySelector('section#perguntas')?.classList.contains('bg-band')).toBe(false);
   });
 });

@@ -40,7 +40,7 @@ describe('the site header', () => {
   });
 
   it.each([
-    ['A sessão', '/#cena'],
+    ['O mapa', '/#mapa'],
     ['Combate', '/#combate'],
     ['Perguntas', '/#perguntas'],
     ['Planos', '/planos/'],
@@ -48,6 +48,27 @@ describe('the site header', () => {
     const page = await renderAstro(SiteHeader);
 
     expect(linkNamed(page, name)?.getAttribute('href')).toBe(href);
+  });
+
+  it('lists the sections of the home in page order, then the plans and the guides', async () => {
+    const page = await renderAstro(SiteHeader);
+
+    const labels = Array.from(page.querySelectorAll('nav a')).map((link) =>
+      link.textContent?.trim(),
+    );
+    expect(labels).toEqual(['O mapa', 'Combate', 'Perguntas', 'Planos', 'Recursos']);
+  });
+
+  it('leaves #preparar out of the header, so five links fit in one line at 1024 px', async () => {
+    const page = await renderAstro(SiteHeader);
+
+    expect(page.querySelectorAll('header a[href$="#preparar"]')).toHaveLength(0);
+  });
+
+  it('links nowhere to the old #cena act', async () => {
+    const page = await renderAstro(SiteHeader);
+
+    expect(page.querySelectorAll('a[href*="#cena"]')).toHaveLength(0);
   });
 
   it('links the hub of recursos while it has a visible guide', async () => {
@@ -72,5 +93,15 @@ describe('the site header', () => {
     expect(linkNamed(page, 'Já tenho conta')?.classList.contains('hidden')).toBe(true);
     expect(linkNamed(page, 'Criar conta')?.classList.contains('hidden')).toBe(true);
     expect(linkNamed(page, 'Baixar')?.classList.contains('hidden')).toBe(false);
+  });
+
+  it('shows the anchors and the login only from 1280 px, where they fit in one line', async () => {
+    const page = await renderAstro(SiteHeader);
+
+    const nav = page.querySelector('nav')?.classList;
+    expect(nav?.contains('xl:flex')).toBe(true);
+    expect(nav?.contains('md:flex')).toBe(false);
+    expect(linkNamed(page, 'Já tenho conta')?.classList.contains('xl:inline')).toBe(true);
+    expect(linkNamed(page, 'Já tenho conta')?.classList.contains('sm:inline')).toBe(false);
   });
 });

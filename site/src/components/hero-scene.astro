@@ -22,8 +22,8 @@ const placed = tokens.map((token) => ({
   r: token.size === 1 ? 26 : 58,
 }));
 const ogre = placed[0];
-const kael = placed[1];
-// Kael's drag, cell by cell as the board's trail draws it (origin first, Kael's cell last): a
+const kaoru = placed[1];
+// Kaoru's drag, cell by cell as the board's trail draws it (origin first, Kaoru's cell last): a
 // diagonal then a straight step, so the dashes restart at the bend like on the board.
 const dragCells = [
   { col: 13, row: 8 },
@@ -62,7 +62,7 @@ const svgClass =
   viewBox="0 0 1600 1000"
   preserveAspectRatio="xMidYMid slice"
   role="img"
-  aria-label="Um mapa de combate: estrada na floresta com grid, os heróis Kael, Lyra e Thoren, bandidos e o Ogro das Cinzas"
+  aria-label="Um mapa de combate: estrada na floresta com grid, os heróis Kaoru, Lyra e Thoren, bandidos e o Ogro das Cinzas"
 >
   <defs>
     <filter id="hero-grass" x="0" y="0" width="100%" height="100%">
@@ -282,7 +282,7 @@ const svgClass =
   aria-hidden="true"
   font-family="Hanken Grotesk Variable, system-ui, sans-serif"
 >
-  {ogre && kael && dragOrigin && (
+  {ogre && kaoru && dragOrigin && (
     <Fragment>
       <path
         data-drag-trail
@@ -314,8 +314,8 @@ const svgClass =
       />
       <text
         data-drag-label
-        x={kael.cx + 38}
-        y={kael.cy - 32}
+        x={kaoru.cx + 38}
+        y={kaoru.cy - 32}
         font-size="17"
         fill="#d5d0c4"
         stroke="#0a0b0e"

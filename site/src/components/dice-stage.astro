@@ -1,0 +1,37 @@
+---
+import { Picture } from 'astro:assets';
+import diceShot from '@/assets/screens/dice.png';
+// The markup is the contract `dice-act.ts` reads: the stage, the poster it hides once the d20 is
+// live, the roll button it shows and the live region of the total.
+---
+
+<div
+  data-dice-stage
+  class="dice-felt relative aspect-[16/10] overflow-hidden rounded-sm border border-edge-strong bg-surface-deep"
+>
+  <Picture
+    src={diceShot}
+    alt="Rolagem de dados 3D sobre o mapa do Lorkarium, com fórmulas, rolagens salvas e histórico no painel Dados"
+    formats={['avif', 'webp']}
+    widths={[640, 960, 1440, diceShot.width]}
+    sizes="(min-width: 1024px) 60vw, 92vw"
+    loading="lazy"
+    data-dice-poster
+    class="absolute inset-0 block size-full object-cover"
+  />
+  <div class="absolute inset-x-4 bottom-4 z-50 flex items-center gap-4">
+    <button
+      type="button"
+      data-dice-roll
+      hidden
+      class="h-11 cursor-pointer rounded-sm bg-gold px-5 font-sans text-sm font-bold tracking-[0.08em] text-ink uppercase hover:bg-gold-hover disabled:cursor-wait disabled:opacity-60"
+    >
+      Rolar o d20
+    </button>
+    <span
+      data-dice-total
+      aria-live="polite"
+      class="font-wordmark text-2xl font-bold text-parchment"
+    ></span>
+  </div>
+</div>

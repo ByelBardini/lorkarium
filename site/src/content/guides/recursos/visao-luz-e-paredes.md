@@ -57,4 +57,4 @@ O mestre esconde um token dos jogadores, e o servidor não envia esse token a qu
 
 ## Junto com o grid
 
-A visão trabalha sobre o mesmo [grid de combate](/recursos/grid-de-combate/) em que os tokens andam. Na [página inicial](/#cena) você vê como uma cena é preparada antes da sessão.
+A visão trabalha sobre o mesmo [grid de combate](/recursos/grid-de-combate/) em que os tokens andam. Na [página inicial](/#mapa) você vê como uma cena é preparada antes da sessão.
