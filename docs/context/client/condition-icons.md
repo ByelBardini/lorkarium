@@ -16,3 +16,4 @@ De onde vem o ícone de uma condição no client: a chave do contrato, o arquivo
 
 - Ícone novo no Apêndice das sugestões precisa existir no pacote e entrar no contrato: `pnpm icons:keys` regrava `packages/contracts/src/board/condition-icon-keys.ts` e a versão; o spec das sugestões falha se uma chave curada não estiver no contrato.
 - Pacote `@iconify-json/*` atualizado muda os corpos: o spec do gerador acusa a versão gravada diferente e o `pnpm icons` do build recusa. Rode `pnpm icons:keys` e versione os dois arquivos.
+- Pacote que renomeia um ícone guarda o nome antigo em `aliases` (o `lucide:battery-warning` virou alias de `battery-exclamation-point` no 1.2.159): o `sourceOf` segue o alias simples, então a chave do contrato fica e a condição salva continua desenhada. Alias com `hFlip`/`vFlip`/`rotate` não é lido — aí troque a chave curada.
