@@ -11,10 +11,10 @@ export interface EncounterState {
   combatants: readonly CombatantState[];
 }
 
-/** Two full rounds from the Ogre: Kael hits twice and Poisoned runs out on the last step. */
+/** Two full rounds from the Ogre: Kaoru hits twice and Poisoned runs out on the last step. */
 export const ENCOUNTER_SCRIPT_STEPS = 10;
 
-const STAGED_HIT = { attacker: 'Kael', target: 'Ogro das Cinzas', damage: 12 } as const;
+const STAGED_HIT = { attacker: 'Kaoru', target: 'Ogro das Cinzas', damage: 12 } as const;
 
 /**
  * The tracker state the landing copy describes, with the turn on the combatant that has it.
@@ -39,7 +39,7 @@ export function initialEncounterState(copy: EncounterCopy): EncounterState {
 
 /**
  * The staged step after `state`: the turn passes, the holder's durations go down and, on
- * Kael's turn, the Ogre takes the hit; after the last scripted step it is `initial` again.
+ * Kaoru's turn, the Ogre takes the hit; after the last scripted step it is `initial` again.
  * Example: `nextEncounterStep(initial, initial).turnIndex // 4 (Thoren)`
  */
 export function nextEncounterStep(state: EncounterState, initial: EncounterState): EncounterState {

@@ -1,0 +1,45 @@
+---
+import { type SectionId, sectionById } from '@/copy/landing-copy';
+
+interface Props {
+  id: SectionId;
+  /** Where the capture sits from `lg` up; the text stays first in the DOM (and below `lg`). */
+  side?: 'left' | 'right';
+  /** `band` darkens the section, to break the rhythm between two sections on the page colour. */
+  tone?: 'page' | 'band';
+}
+
+const { id, side = 'right', tone = 'page' } = Astro.props;
+const section = sectionById(id);
+const figureFirst = side === 'left';
+---
+
+<section
+  id={section.id}
+  class:list={[
+    'act relative isolate overflow-clip border-t border-edge',
+    tone === 'band' && 'bg-band',
+  ]}
+>
+  <div
+    class:list={[
+      'site-wrap grid items-center gap-[clamp(40px,5vw,96px)]',
+      figureFirst
+        ? 'lg:grid-cols-[minmax(0,7fr)_minmax(0,5fr)]'
+        : 'lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]',
+    ]}
+  >
+    <div>
+      <h2 class="act-title m-0">{section.title}</h2>
+      <p class="m-0 mt-4.5 max-w-155 text-[clamp(17px,1.3vw,19px)] leading-relaxed text-parchment">
+        {section.lead}
+      </p>
+      <div class="mt-[clamp(32px,4vw,56px)]">
+        <slot />
+      </div>
+    </div>
+    <figure class:list={['m-0', figureFirst && 'lg:order-first']}>
+      <slot name="figure" />
+    </figure>
+  </div>
+</section>

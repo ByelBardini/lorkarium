@@ -18,14 +18,39 @@ describe('Hero', () => {
     expect(headings[0]?.textContent?.replace(/\s+/g, ' ').trim()).toBe(
       'Mesa virtual para RPG Role a iniciativa. E que comece o combate.',
     );
-    expect(headings[0]?.querySelector('span.eyebrow')?.textContent).toBe('Mesa virtual para RPG');
   });
 
-  it('leaves no eyebrow outside the h1, so the term is not said twice', async () => {
+  it('labels the headline without the eyebrow rule, which reads as a template', async () => {
     const hero = await renderAstro(Hero);
 
-    expect(hero.querySelectorAll('section#topo .eyebrow:not(h1 *)')).toHaveLength(0);
-    expect(hero.querySelectorAll('section#topo p.eyebrow')).toHaveLength(0);
+    expect(hero.querySelectorAll('section#topo .eyebrow')).toHaveLength(0);
+  });
+
+  it('keeps the searched term in the h1 for search and screen readers, hidden from the eye', async () => {
+    const hero = await renderAstro(Hero);
+
+    const term = hero.querySelector('section#topo h1 .sr-only');
+    expect(term?.textContent?.trim()).toBe('Mesa virtual para RPG');
+  });
+
+  it('supports the headline with one plain sentence, with no italic phrase', async () => {
+    const hero = await renderAstro(Hero);
+
+    const lead = hero.querySelector('section#topo h1 + p');
+    expect(lead?.textContent?.replace(/\s+/g, ' ').trim()).toBe(
+      'Grid, iniciativa, pontos de vida, condições, dados 3D e chat numa mesa só, para qualquer sistema. Grátis, no Windows e no navegador.',
+    );
+    expect(hero.querySelectorAll('section#topo em')).toHaveLength(0);
+    expect(hero.querySelectorAll('section#topo .font-display')).toHaveLength(0);
+  });
+
+  it('offers "Jogar no navegador" to the web app in place of the anchor to the session', async () => {
+    const hero = await renderAstro(Hero);
+
+    const links = Array.from(hero.querySelectorAll('section#topo a'));
+    const play = links.find((link) => link.textContent?.trim() === 'Jogar no navegador');
+    expect(play?.getAttribute('href')).toBe('https://mesa.lorkarium.test/');
+    expect(links.filter((link) => link.getAttribute('href')?.includes('#cena'))).toEqual([]);
   });
 
   it('lazy-loads no image above the fold', async () => {
@@ -49,6 +74,14 @@ describe('Hero', () => {
 
     const scene = hero.querySelector('svg[role="img"]');
     expect(scene?.getAttribute('aria-label')).toMatch(/Ogro das Cinzas/);
+  });
+
+  it('names Kaoru, not Kael, as the hero on the map', async () => {
+    const hero = await renderAstro(Hero);
+
+    const label = hero.querySelector('svg[role="img"]')?.getAttribute('aria-label') ?? '';
+    expect(label).toMatch(/Kaoru/);
+    expect(label).not.toMatch(/Kael/);
   });
 
   it('keeps every one-cell token in the middle of a cell, never on a grid line', async () => {

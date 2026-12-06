@@ -8,7 +8,7 @@ import {
 
 const ENCOUNTER = landingCopy.encounter;
 const LYRA = 0;
-const KAEL = 2;
+const KAORU = 2;
 const OGRE = 3;
 const THOREN = 4;
 
@@ -64,7 +64,7 @@ describe('nextEncounterStep', () => {
     const state = afterSteps(1);
 
     expect(conditionsOf(state, THOREN)).toEqual([{ name: 'Abençoado', rounds: 7 }]);
-    expect(conditionsOf(state, KAEL)).toEqual([{ name: 'Abençoado', rounds: 8 }]);
+    expect(conditionsOf(state, KAORU)).toEqual([{ name: 'Abençoado', rounds: 8 }]);
     expect(conditionsOf(state, OGRE)).toEqual([{ name: 'Envenenado', rounds: 2 }]);
   });
 
@@ -89,7 +89,8 @@ describe('nextEncounterStep', () => {
     expect(conditionsOf(state, LYRA)).toEqual([{ name: 'Concentrando', rounds: null }]);
   });
 
-  it('on the Kael turn the Ogre takes 12 damage, 41 to 29 and then 17', () => {
+  it('on the Kaoru turn the Ogre takes 12 damage, 41 to 29 and then 17', () => {
+    expect(afterSteps(4).combatants[afterSteps(4).turnIndex]?.name).toBe('Kaoru');
     expect(afterSteps(3).combatants[OGRE]?.hp).toBe(41);
     expect(afterSteps(4).combatants[OGRE]?.hp).toBe(29);
     expect(afterSteps(9).combatants[OGRE]?.hp).toBe(17);

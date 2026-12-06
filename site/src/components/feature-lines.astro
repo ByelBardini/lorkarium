@@ -1,0 +1,22 @@
+---
+import type { SectionId } from '@/copy/landing-copy';
+
+interface Props {
+  /** One sentence per line, plain text: no icon, name or numeral (the capture shows the rest). */
+  lines: readonly string[];
+  /** The section the lines belong to, named in the error of an empty list. */
+  sectionId: SectionId;
+}
+
+const { lines, sectionId } = Astro.props;
+if (lines.length === 0)
+  throw new Error(
+    `Feature lines of section "${sectionId}" need ao menos uma frase; received ${JSON.stringify(lines)}`,
+  );
+---
+
+<ul class="m-0 list-none divide-y divide-edge border-t border-b border-edge p-0 font-sans text-[clamp(16px,1.2vw,18px)] leading-relaxed font-normal text-parchment">
+  {lines.map((line) => (
+    <li class="py-4">{line}</li>
+  ))}
+</ul>

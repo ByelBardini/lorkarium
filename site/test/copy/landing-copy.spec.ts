@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { type ActId, actById, landingCopy, signUpUrlOf } from '@/copy/landing-copy';
+import * as landingCopyModule from '@/copy/landing-copy';
+import {
+  type LandingSection,
+  type SectionId,
+  landingCopy,
+  sectionById,
+  signUpUrlOf,
+} from '@/copy/landing-copy';
 import { REPOSITORY_URL } from '@/lib/desktop-release';
 
 describe('signUpUrlOf', () => {
@@ -35,28 +42,36 @@ describe('landingCopy', () => {
     expect(openSource?.answer).toMatch(/AGPL-3\.0/);
     expect(openSource?.link?.href).toBe(REPOSITORY_URL);
   });
+});
 
-  it('promises at most the 8 bars a token takes', () => {
-    const barClaims = [...landingCopy.features.map((f) => f.text), ...landingCopy.combatPoints];
+describe('landingCopy without the acts', () => {
+  it('drops the keys only the old acts read', () => {
+    const keys = Object.keys(landingCopy);
+    const dead = ['acts', 'steps', 'dice', 'chat', 'combatPoints', 'initiativePoints'];
 
-    expect(barClaims.some((text) => /quantas barras quiser/i.test(text))).toBe(false);
-    expect(barClaims.filter((text) => text.includes('Até 8 barras'))).toHaveLength(2);
+    expect(keys.filter((key) => dead.includes(key))).toEqual([]);
+  });
+
+  it('no longer exports the act lookup', () => {
+    expect(Object.keys(landingCopyModule)).not.toContain('actById');
+  });
+
+  it('keeps only the feature names the structured data lists, without icon or text', () => {
+    const fields = new Set(landingCopy.features.flatMap((feature) => Object.keys(feature)));
+
+    expect([...fields]).toEqual(['title']);
+    expect(landingCopy.features.map((feature) => feature.title)).toContain('Grid de combate');
   });
 });
 
 describe('landingCopy without the invite', () => {
-  it('never asks for an invite in the steps, the requirements or the questions', () => {
+  it('never asks for an invite in the requirements or the questions', () => {
     const texts = [
-      ...landingCopy.steps.flatMap((step) => [step.title, step.text]),
       ...landingCopy.requirements.map((requirement) => requirement.value),
       ...landingCopy.faqs.flatMap((faq) => [faq.question, faq.answer]),
     ];
 
     expect(texts.filter((text) => /convite/i.test(text))).toEqual([]);
-  });
-
-  it('opens the steps with creating the account', () => {
-    expect(landingCopy.steps[0]?.title).toBe('Crie sua conta');
   });
 
   it('says the account is free and made by e-mail', () => {
@@ -85,35 +100,92 @@ describe('landingCopy.faqs', () => {
   });
 });
 
-describe('landingCopy.acts', () => {
-  it('tells the session in six acts, in order, numbered I to VI', () => {
-    expect(landingCopy.acts.map((act) => act.id)).toEqual([
-      'cena',
-      'grupo',
-      'iniciativa',
-      'combate',
-      'dados',
-      'chat',
-    ]);
-    expect(landingCopy.acts.map((act) => act.numeral)).toEqual(['I', 'II', 'III', 'IV', 'V', 'VI']);
+function linesOf(section: LandingSection): readonly string[] {
+  return [...section.lines, ...(section.diceLines ?? []), ...(section.chatLines ?? [])];
+}
+
+function textsOf(section: LandingSection): readonly string[] {
+  return [section.title, section.lead, ...linesOf(section)];
+}
+
+describe('landingCopy.sections', () => {
+  it('shows the five sections of the home in order, with lowercase anchors', () => {
+    const ids = landingCopy.sections.map((section) => section.id);
+
+    expect(ids).toEqual(['preparar', 'mapa', 'combate', 'dados', 'grupo']);
+    expect(ids.every((id) => /^[a-z]+$/.test(id))).toBe(true);
   });
 
-  it('places each feature in exactly one act', () => {
-    const placed = landingCopy.acts.flatMap((act) => act.featureIndexes).sort((a, b) => a - b);
-
-    expect(placed).toEqual(landingCopy.features.map((_, index) => index));
+  it('gives every section a title, a lead and its lines', () => {
+    for (const section of landingCopy.sections) {
+      expect(section.title.length, section.id).toBeGreaterThan(0);
+      expect(section.lead.length, section.id).toBeGreaterThan(0);
+      expect(linesOf(section).length, section.id).toBeGreaterThan(0);
+    }
   });
 
-  it('finds an act by its anchor', () => {
-    expect(actById('iniciativa').title).toBe('Role a iniciativa');
+  it('writes each line as one sentence ending in a period, on one line, up to 160 characters', () => {
+    const lines = landingCopy.sections.flatMap(linesOf);
+    const misshapen = lines.filter(
+      (line) => !line.endsWith('.') || /\n/.test(line) || line.length > 160,
+    );
+
+    expect(misshapen).toEqual([]);
   });
 
-  it('refuses an unknown act naming the accepted ids', () => {
-    expect(() => actById('recursos' as ActId)).toThrow(/"recursos".*cena, grupo/);
+  it('splits the dice and chat section into dice lines and chat lines', () => {
+    const dice = sectionById('dados');
+
+    expect(dice.diceLines?.[0]).toBe('Do d4 ao d100, com vantagem, desvantagem e rolagem secreta.');
+    expect(dice.chatLines?.[0]).toBe(
+      'Narre para a mesa, sussurre para um jogador ou abra um grupo privado.',
+    );
   });
 
-  it('uses act ids that are valid lowercase anchors', () => {
-    expect(landingCopy.acts.every((act) => /^[a-z]+$/.test(act.id))).toBe(true);
+  it('copies the approved lines of the map and the combat', () => {
+    expect(sectionById('mapa').lines).toContain(
+      'O que o grupo já explorou continua no mapa, em cinza, sem mostrar quem está lá agora.',
+    );
+    expect(sectionById('combate').lines).toContain(
+      'A arte do token muda conforme os PV caem: inteiro, ferido, à beira da morte.',
+    );
+  });
+
+  it('never carries the review label "Novo" into a line', () => {
+    const labelled = landingCopy.sections.flatMap(linesOf).filter((line) => /Novo/.test(line));
+
+    expect(labelled).toEqual([]);
+  });
+
+  it('promises at most the 8 bars a token takes', () => {
+    const texts = landingCopy.sections.flatMap(textsOf);
+
+    expect(texts.some((text) => /quantas barras quiser/i.test(text))).toBe(false);
+    expect(
+      sectionById('combate').lines.filter((line) => line.includes('Até 8 barras')),
+    ).toHaveLength(1);
+  });
+
+  it('finds a section by its anchor', () => {
+    expect(sectionById('mapa').title).toBe('O mapa');
+  });
+
+  it('refuses an unknown section naming the value and the accepted ids', () => {
+    expect(() => sectionById('recursos' as SectionId)).toThrow(/"recursos".*preparar, mapa/);
+  });
+});
+
+describe('landingCopy with Kaoru', () => {
+  it('never names Kael in the sections', () => {
+    expect(landingCopy.sections.flatMap(textsOf).filter((text) => /Kael/.test(text))).toEqual([]);
+  });
+
+  it('puts Kaoru in the encounter, played by Caio, and no Kael', () => {
+    const names = landingCopy.encounter.combatants.map((combatant) => combatant.name);
+    const kaoru = landingCopy.encounter.combatants.find((c) => c.name === 'Kaoru');
+
+    expect(names).not.toContain('Kael');
+    expect(kaoru?.detail).toBe('jogado por Caio');
   });
 });
 

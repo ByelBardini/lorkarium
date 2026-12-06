@@ -1,16 +1,23 @@
 ---
-import ActChat from '@/components/act-chat.astro';
-import ActCombat from '@/components/act-combat.astro';
-import ActDice from '@/components/act-dice.astro';
-import ActInitiative from '@/components/act-initiative.astro';
-import ActParty from '@/components/act-party.astro';
-import ActScene from '@/components/act-scene.astro';
+import chatShot from '@/assets/screens/chat.png';
+import combatShot from '@/assets/screens/combate.png';
+import partyShot from '@/assets/screens/grupo.png';
+import mapShot from '@/assets/screens/mapa.png';
+import prepareShot from '@/assets/screens/preparar.png';
+import ActShot from '@/components/act-shot.astro';
+import DiceStage from '@/components/dice-stage.astro';
 import DownloadPanel from '@/components/download-panel.astro';
+import EncounterTracker from '@/components/encounter-tracker.astro';
 import FaqList from '@/components/faq-list.astro';
+import FeatureLines from '@/components/feature-lines.astro';
+import FeatureSection from '@/components/feature-section.astro';
 import Hero from '@/components/hero.astro';
-import { landingCopy } from '@/copy/landing-copy';
+import { landingCopy, sectionById } from '@/copy/landing-copy';
 import SiteLayout from '@/layouts/site-layout.astro';
 import { faqGraphOf } from '@/lib/structured-data';
+
+const FIGURE_SIZES = '(min-width: 1024px) 56vw, 92vw';
+const dice = sectionById('dados');
 ---
 
 <SiteLayout
@@ -19,14 +26,59 @@ import { faqGraphOf } from '@/lib/structured-data';
   structuredData={[faqGraphOf(landingCopy.faqs)]}
 >
   <Hero />
-  <ActScene />
-  <ActParty />
-  <ActInitiative />
-  <ActCombat />
-  <ActDice />
-  <ActChat />
-  <DownloadPanel />
-  <FaqList />
+  <FeatureSection id="preparar">
+    <FeatureLines sectionId="preparar" lines={sectionById('preparar').lines} />
+    <ActShot
+      slot="figure"
+      image={prepareShot}
+      alt="Biblioteca da mesa aberta na pasta Lugares › Vharn, ao lado do mapa de Lork com a região Vharn marcada e o cartão “Documento: Vharn”"
+      sizes={FIGURE_SIZES}
+    />
+  </FeatureSection>
+  <FeatureSection id="mapa" side="left" tone="band">
+    <FeatureLines sectionId="mapa" lines={sectionById('mapa').lines} />
+    <ActShot
+      slot="figure"
+      image={mapShot}
+      alt="A cripta na visão do jogador: Kaoru com a tocha acesa no corredor, a sala de onde veio em cinza, já explorada, e o resto do mapa no escuro"
+      sizes={FIGURE_SIZES}
+    />
+  </FeatureSection>
+  <FeatureSection id="combate">
+    <FeatureLines sectionId="combate" lines={sectionById('combate').lines} />
+    <div slot="figure" class="flex flex-col gap-6">
+      <EncounterTracker encounter={landingCopy.encounter} />
+      <ActShot
+        image={combatShot}
+        alt="A estrada de Vharn na rodada 3, na vez do Ogro das Cinzas com a arte de ferido, Envenenado 2 e Amedrontado 1, o ciclo Dia e noite em Noite e o painel de combate"
+        sizes={FIGURE_SIZES}
+      />
+    </div>
+  </FeatureSection>
+  <FeatureSection id="dados" side="left" tone="band">
+    {/* The section also holds the chat: the d20 is the figure, the chat capture sits under its lines. */}
+    <FeatureLines sectionId="dados" lines={dice.diceLines ?? []} />
+    <div id="chat" class="mt-[clamp(32px,4vw,56px)] flex flex-col gap-6">
+      <ActShot
+        image={chatShot}
+        alt="O chat da mesa sobre o mapa: Bia narra, Kaoru fala com o balão sobre o token, um sussurro para o Caio e a rolagem 2d20kh1+5 com vantagem"
+        sizes="(min-width: 1024px) 40vw, 92vw"
+      />
+      <FeatureLines sectionId="dados" lines={dice.chatLines ?? []} />
+    </div>
+    <DiceStage slot="figure" />
+  </FeatureSection>
+  <FeatureSection id="grupo" side="left">
+    <FeatureLines sectionId="grupo" lines={sectionById('grupo').lines} />
+    <ActShot
+      slot="figure"
+      image={partyShot}
+      alt="Os amigos com o Caio online e o card de perfil dele: foto, banner, 814 rolagens, 37 críticos, a mesa em comum, a bio e a reputação ainda sem votos suficientes"
+      sizes={FIGURE_SIZES}
+    />
+  </FeatureSection>
+  <DownloadPanel tone="band" />
+  <FaqList tone="page" />
 </SiteLayout>
 
 <script>
@@ -37,7 +89,6 @@ import { faqGraphOf } from '@/lib/structured-data';
   import { enhanceDownloadCtas } from '@/scripts/download-cta';
   import { startHeroParallax } from '@/scripts/hero-parallax';
   import { loadLandingDice } from '@/scripts/landing-dice-renderer';
-  import { REVEAL_ROOT_MARGIN, startRevealOnScroll } from '@/scripts/reveal-on-scroll';
   import { startStagedRound } from '@/scripts/staged-round';
   import { AnimationFrameScheduler } from '@/services/frame-scheduler';
   import { NavigatorLinkClipboard } from '@/services/link-clipboard';
@@ -46,10 +97,6 @@ import { faqGraphOf } from '@/lib/structured-data';
   import { browserViewportWatch } from '@/services/viewport-watch';
 
   const motion = new MediaQueryMotionPreference();
-  startRevealOnScroll(document, {
-    watch: browserViewportWatch(window, { rootMargin: REVEAL_ROOT_MARGIN }),
-    motion,
-  });
   startHeroParallax(document, {
     viewport: window,
     frames: new AnimationFrameScheduler(),

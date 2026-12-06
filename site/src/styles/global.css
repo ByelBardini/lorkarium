@@ -146,23 +146,6 @@
   }
 }
 
-/* Hidden only once the reveal script marks <html data-motion>: without JS or with reduced motion
-   nothing is ever invisible (docs/context/site.md, Movimento). */
-html[data-motion] [data-reveal]:not([data-revealed]) {
-  opacity: 0;
-  translate: 0 28px;
-}
-html[data-motion] [data-reveal] {
-  transition:
-    opacity 0.8s cubic-bezier(0.2, 0.8, 0.2, 1),
-    translate 0.8s cubic-bezier(0.2, 0.8, 0.2, 1);
-}
-html[data-motion] [data-reveal='2'] {
-  transition-delay: 0.12s;
-}
-html[data-motion] [data-reveal='3'] {
-  transition-delay: 0.24s;
-}
 [data-parallax-depth] {
   will-change: transform;
 }

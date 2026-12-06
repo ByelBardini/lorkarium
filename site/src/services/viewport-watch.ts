@@ -30,7 +30,7 @@ export class BrowserViewportWatch implements ViewportWatch {
 
   /**
    * Stops reporting the element.
-   * Example: `watch.unobserve(revealedSection)`
+   * Example: `watch.unobserve(encounterTracker)`
    */
   unobserve(element: Element): void {
     this.listeners.delete(element);
@@ -49,7 +49,7 @@ export class BrowserViewportWatch implements ViewportWatch {
 
 /**
  * The browser watch, or null when the browser has no `IntersectionObserver`.
- * Example: `browserViewportWatch(window, { rootMargin: REVEAL_ROOT_MARGIN })`
+ * Example: `browserViewportWatch(window, { rootMargin: '0px 0px -20% 0px' })`
  */
 export function browserViewportWatch(
   scope: { IntersectionObserver?: IntersectionObserverConstructor },

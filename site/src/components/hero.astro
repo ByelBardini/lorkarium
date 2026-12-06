@@ -1,10 +1,13 @@
 ---
+import { PUBLIC_APP_URL } from 'astro:env/client';
 import LogoMark from '@lorkarium/brand/logo-mark.svg';
 import DownloadCta from '@/components/download-cta.astro';
 import HeroScene from '@/components/hero-scene.astro';
 import PlatformNote from '@/components/platform-note.astro';
 import ReleaseMeta from '@/components/release-meta.astro';
 import SecondaryLink from '@/components/secondary-link.astro';
+
+const playInBrowserUrl = new URL('/', PUBLIC_APP_URL).href;
 ---
 
 <section
@@ -22,22 +25,18 @@ import SecondaryLink from '@/components/secondary-link.astro';
   </div>
   <div class="site-wrap pt-30 pb-[clamp(56px,9vh,110px)]">
     <h1 class="headline m-0 max-w-[19ch]">
-      {/* The searched term opens the h1; it keeps the eyebrow look, not the headline's. */}
-      <span class="mb-5.5 block font-sans leading-normal">
-        <span class="eyebrow">Mesa virtual para RPG</span>
-      </span>{' '}
+      {/* The searched term opens the h1 for search and screen readers; on screen it read as filler. */}
+      <span class="sr-only">Mesa virtual para RPG</span>{' '}
       <span class="block text-ember">Role a iniciativa.</span>{' '}
       <span class="block text-parchment">E que comece o combate.</span>
     </h1>
     <p class="mt-6.5 mb-0 max-w-140 text-[clamp(17px,1.4vw,20px)] leading-relaxed text-label">
-      Mapas, iniciativa, pontos de vida e condições num só lugar, enquanto o grupo joga.{' '}
-      <em class="font-display text-[1.22em] text-gold-light">
-        O mestre conduz; o Lorkarium faz as contas.
-      </em>
+      Grid, iniciativa, pontos de vida, condições, dados 3D e chat numa mesa só, para qualquer
+      sistema. Grátis, no Windows e no navegador.
     </p>
     <div class="mt-8.5 flex flex-wrap items-center gap-3.5">
       <DownloadCta />
-      <SecondaryLink href="#cena">Ver uma sessão</SecondaryLink>
+      <SecondaryLink href={playInBrowserUrl}>Jogar no navegador</SecondaryLink>
     </div>
     <div class="mt-4 flex flex-col gap-3">
       <ReleaseMeta />

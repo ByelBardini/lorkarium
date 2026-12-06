@@ -56,4 +56,4 @@ Quando o modelo estiver pronto, exporte-o num arquivo `.lksheet` e importe em ou
 
 ## O que depende do plano
 
-O número de modelos por mesa e a execução do JavaScript seguem o plano do dono da mesa. No Grátis, os scripts do modelo não rodam. Confira os [planos](/planos/) e veja na [página inicial](/#combate) uma ficha ajustando a barra no meio do combate.
+O número de modelos por mesa e a execução do JavaScript seguem o plano do dono da mesa. No Grátis, os scripts do modelo não rodam. Confira os [planos](/planos/) e veja na [página inicial](/#preparar) uma ficha ajustando a barra no meio do combate.

@@ -1,5 +1,7 @@
+import { getCollection } from 'astro:content';
 import { JSDOM } from 'jsdom';
 import { describe, expect, it } from 'vitest';
+import HomePage from '@/pages/index.astro';
 import { renderAstro } from '../support/render-astro';
 import { publishedPages } from '../support/published-pages';
 import { duplicatesOf, seoOf, seoProblemsOf } from '../support/seo-rules';
@@ -15,6 +17,27 @@ async function renderedPages(): Promise<{ path: string; page: Document; indexabl
       page: await renderAstro(component, { path, props }),
     })),
   );
+}
+
+interface GuideText {
+  id: string;
+  body: string;
+}
+
+const HOME_ANCHOR = /\]\(\/#([\w-]+)\)/g;
+
+function missingHomeAnchorsOf(guides: GuideText[], homeIds: string[]): string[] {
+  return guides.flatMap(({ id, body }) =>
+    [...body.matchAll(HOME_ANCHOR)]
+      .map((match) => match[1] ?? '')
+      .filter((anchor) => !homeIds.includes(anchor))
+      .map((anchor) => `${id}: /#${anchor} has no id on the home (ids: ${homeIds.join(', ')})`),
+  );
+}
+
+async function homeIds(): Promise<string[]> {
+  const home = await renderAstro(HomePage, { path: '/' });
+  return [...home.querySelectorAll('[id]')].map((element) => element.id);
 }
 
 describe('the SEO guard over every published page', () => {
@@ -74,5 +97,24 @@ describe('the SEO guard over every published page', () => {
         { ...page, path: '/b/', description: 'e' },
       ]),
     ).toEqual(['title "Igual · Lorkarium": /a/, /b/']);
+  });
+
+  it('points every /#x link of the guides at an id of the home', async () => {
+    const guides = (await getCollection('guides')).map(({ id, body }) => ({
+      id,
+      body: body ?? '',
+    }));
+
+    expect(missingHomeAnchorsOf(guides, await homeIds())).toEqual([]);
+  });
+
+  it('bites: a guide linking to /#cena on a home without it names the guide, anchor and ids', () => {
+    const guides = [
+      { id: 'recursos/visao', body: 'Veja na [página inicial](/#cena) e [o mapa](/#mapa).' },
+    ];
+
+    expect(missingHomeAnchorsOf(guides, ['topo', 'mapa'])).toEqual([
+      'recursos/visao: /#cena has no id on the home (ids: topo, mapa)',
+    ]);
   });
 });
