@@ -25,7 +25,7 @@ Detalhe de [`../site.md`](../site.md). O objetivo: a landing aparecer para quem 
 ## Títulos, descrições e h1
 
 - Title de 10 a 60 caracteres, começando ou terminando por "Lorkarium"; description de 70 a 160, com o termo ("mesa virtual de RPG") uma vez, natural; nenhum par de páginas igual.
-- Exatamente um `h1` por página. Na home o `h1` abre com "Mesa virtual para RPG" num `span.eyebrow` (`font-sans leading-normal`, para não herdar o `.headline`) antes do slogan: o termo buscado no h1, o visual de sobretítulo igual.
+- Exatamente um `h1` por página. Na home o `h1` abre com "Mesa virtual para RPG" num `span.sr-only` antes do slogan: o termo buscado fica no h1 (busca e leitor de tela leem “Mesa virtual para RPG Role a iniciativa. E que comece o combate.”), mas não aparece na tela.
 
 ## Sitemap
 
@@ -51,7 +51,7 @@ Coleção `guides` (`src/content/guides/recursos/*.md`), schema `guideSchema` em
 
 ## Guarda de SEO
 
-`test/pages/seo-guard.spec.ts` renderiza toda página publicada (`test/support/published-pages.ts`: as `.astro` estáticas fora `404`/`obrigado`, mais todo guia, rascunhos inclusive) e cobra as regras de `test/support/seo-rules.ts`: title, description, um `h1`, canonical = `SITE_URL + path`, nenhum `noindex` nas indexáveis (rascunho e hub vazio podem ter) e nenhum title/description repetido. Página nova entra sozinha. O e2e `e2e/test/site/seo-crawl.spec.ts` faz o mesmo no build real a partir do `sitemap-index.xml` (200, canonical a si mesma, um `h1`, sem `noindex`, `@graph` presente, todo link interno 200; `/obrigado/` e a 404 fora do sitemap e com `noindex`).
+`test/pages/seo-guard.spec.ts` renderiza toda página publicada (`test/support/published-pages.ts`: as `.astro` estáticas fora `404`/`obrigado`, mais todo guia, rascunhos inclusive) e cobra as regras de `test/support/seo-rules.ts`: title, description, um `h1`, canonical = `SITE_URL + path`, nenhum `noindex` nas indexáveis (rascunho e hub vazio podem ter) e nenhum title/description repetido. Página nova entra sozinha. Também confere que todo link `/#x` no Markdown dos guias acha um `id="x"` na home renderizada (o erro cita o guia, a âncora e os ids que existem): a âncora da home que sumir quebra o spec, não o leitor. O e2e `e2e/test/site/seo-crawl.spec.ts` faz o mesmo no build real a partir do `sitemap-index.xml` (200, canonical a si mesma, um `h1`, sem `noindex`, `@graph` presente, todo link interno 200; `/obrigado/` e a 404 fora do sitemap e com `noindex`).
 
 ## Imagens de compartilhamento
 
