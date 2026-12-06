@@ -41,3 +41,28 @@ export function holdBackBrowserMenu(host: HTMLElement): () => void {
   doc.addEventListener('contextmenu', onMenu);
   return () => doc.removeEventListener('contextmenu', onMenu);
 }
+
+// What a finger would otherwise do to the page over the board: scroll or zoom it (the canvas),
+// select the labels around it or open the long-press callout (the host).
+const TOUCH_STYLES: ReadonlyArray<readonly ['host' | 'canvas', string]> = [
+  ['canvas', 'touch-action'],
+  ['host', 'user-select'],
+  ['host', '-webkit-user-select'],
+  ['host', '-webkit-touch-callout'],
+];
+
+/** A finger on the board is the board's: the browser neither scrolls nor zooms the page under it,
+ *  nor selects text or opens its callout on a long press. Returns the disposer, which gives back
+ *  the styles there were.
+ *
+ *  Example: `disposers.push(holdBackBrowserTouch(host, app.canvas))` */
+export function holdBackBrowserTouch(host: HTMLElement, canvas: HTMLElement): () => void {
+  const targets = { host, canvas };
+  const before = TOUCH_STYLES.map(([on, name]) => targets[on].style.getPropertyValue(name));
+  for (const [on, name] of TOUCH_STYLES) targets[on].style.setProperty(name, 'none');
+  return () => {
+    TOUCH_STYLES.forEach(([on, name], index) => {
+      targets[on].style.setProperty(name, before[index] ?? '');
+    });
+  };
+}

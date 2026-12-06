@@ -23,16 +23,16 @@ import {
   type Point,
   type Size,
 } from './camera';
-import {
-  endRightDrag,
-  moveRightDrag,
-  startRightDrag,
-  wheelIntent,
-  type RightDrag,
-} from './camera-input';
+import { wheelIntent } from './camera-input';
+import { BoardPointerInput } from './board-pointer-input';
 import { KeyboardCamera } from './keyboard-camera';
 import { FrameWork } from './frame-work';
-import { followContextLoss, followHostSize, holdBackBrowserMenu } from './host-listeners';
+import {
+  followContextLoss,
+  followHostSize,
+  holdBackBrowserMenu,
+  holdBackBrowserTouch,
+} from './host-listeners';
 import { PixiTextureGauge } from './pixi-texture-gauge';
 import { cellAtWorld, visibleWorldRect } from './grid-geometry';
 import { DrawingGestures } from './drawing-gestures';
@@ -41,11 +41,11 @@ import { exploredWashInputOf } from './explored-wash-input';
 import { EffectAreaGestures } from './effect-area-gestures';
 import { LightGestures } from './light-gestures';
 import { erasedStrokesOf, wallTargetAt } from './wall-view';
-import { listenTo, pointOf, prefersReducedMotion, wheelFields } from './dom-input';
+import { listenTo, prefersReducedMotion, wheelFields } from './dom-input';
 import { HoverReport, tokenScreenRect, type HoveredToken } from './hover-report';
-import { hoverRouteOf, menuIntentOf, menuRouteOf } from './press-route';
-import { PrimaryPress, type PressContext, type PressPoint } from './primary-press';
-import { pressPointAt } from './press-point';
+import { hoverRouteOf } from './press-route';
+import { PrimaryPress, type PressContext } from './primary-press';
+import { TouchGesture } from './touch-gesture';
 import { tokenCenterOf } from './token-box';
 import { PixiDrawingLayer } from './pixi-drawing-layer';
 import { PixiEffectAreaLayer } from './pixi-effect-area-layer';
@@ -66,8 +66,6 @@ import { PixiTokenLayer } from './pixi-token-layer';
 
 // Design system tokens (client/src/index.css): the canvas cannot read CSS variables.
 const PANEL_COLOR = 0x0c0e11;
-const SECONDARY_BUTTON = 2;
-const PRIMARY_BUTTON = 0;
 
 /** The PixiJS board, as `AppDependencies.createBoardRenderer` in the app; the dev panel
  *  (`?perf=1`) hands it a recording probe, and `auraMotion` says whether "Animar auras" is on
@@ -95,7 +93,6 @@ class PixiBoardRenderer implements BoardRenderer {
   private openingCamera: Camera | null = null;
   private cameraUnreported = false;
   private readonly textureGauge: PixiTextureGauge;
-  private rightDrag: RightDrag | null = null;
   private readonly hover = new HoverReport((intent) => this.onIntent(intent));
   private readonly drawings = new PixiDrawingLayer();
   private readonly effectAreas = new PixiEffectAreaLayer();
@@ -124,6 +121,7 @@ class PixiBoardRenderer implements BoardRenderer {
     this.onIntent(intent),
   );
   private readonly press: PrimaryPress;
+  private readonly pointer: BoardPointerInput;
   // Steps only the animated auras on screen, at most 30 times per second.
   private readonly auraAnimator = new PixiAuraAnimator(() => this.tokens.animatedAuras());
   private readonly keys = new KeyboardCamera({
@@ -154,6 +152,15 @@ class PixiBoardRenderer implements BoardRenderer {
       areas: this.areaGestures,
       tokens: this.tokens,
       onIntent: (intent) => this.onIntent(intent),
+    });
+    this.pointer = new BoardPointerInput(this.press, new TouchGesture(), {
+      view: () => this.view,
+      camera: () => this.shown,
+      applyCamera: (next) => this.applyCamera(next),
+      showCursor: () => this.showCursor(),
+      hoveredTokenAt: (world) => this.hoveredToken(this.hoverAt(world)),
+      hover: this.hover,
+      onIntent,
     });
   }
 
@@ -287,7 +294,7 @@ class PixiBoardRenderer implements BoardRenderer {
   // (the images of the grid left wait on the idle shelf), only what belonged to the scene goes.
   resetScene(options?: BoardMountOptions): void {
     this.press.cancel();
-    this.rightDrag = null;
+    this.pointer.reset();
     this.tokens.hover(null);
     this.hover.left();
     this.pings.clear();
@@ -371,10 +378,14 @@ class PixiBoardRenderer implements BoardRenderer {
 
   private listen(host: HTMLElement, canvas: HTMLCanvasElement): void {
     this.on(canvas, 'wheel', (event) => this.onWheel(event), { passive: false });
-    this.disposers.push(holdBackBrowserMenu(host));
-    this.on(canvas, 'pointerdown', (event) => this.onPointerDown(event, canvas));
-    this.on(canvas, 'pointermove', (event) => this.onPointerMove(event));
-    this.on(canvas, 'pointerup', (event) => this.onPointerUp(event));
+    this.disposers.push(holdBackBrowserMenu(host), holdBackBrowserTouch(host, canvas));
+    this.on(canvas, 'pointerdown', (event) => {
+      canvas.setPointerCapture(event.pointerId);
+      this.pointer.down(event);
+    });
+    this.on(canvas, 'pointermove', (event) => this.pointer.move(event));
+    this.on(canvas, 'pointerup', (event) => this.pointer.up(event));
+    this.on(canvas, 'pointercancel', (event) => this.pointer.cancel(event));
     this.on(canvas, 'pointerleave', () => {
       this.hover.left();
       this.tokens.hover(null);
@@ -390,7 +401,7 @@ class PixiBoardRenderer implements BoardRenderer {
     if (!this.app || !this.view) return;
     const { tool, sketch, wallMode } = this.view;
     const drawKind = sketch?.kind ?? null;
-    const panning = this.rightDrag?.panning ?? false;
+    const panning = this.pointer.panning();
     this.app.canvas.style.cursor = boardCursorOf({ tool, drawKind, panning, wallMode });
   }
 
@@ -401,32 +412,8 @@ class PixiBoardRenderer implements BoardRenderer {
     this.applyCamera(zoomAt(this.shown, intent.factor, intent.at));
   }
 
-  private onPointerDown(event: PointerEvent, canvas: HTMLCanvasElement): void {
-    canvas.setPointerCapture(event.pointerId);
-    if (event.button === SECONDARY_BUTTON) this.rightDrag = startRightDrag(pointOf(event));
-    if (event.button !== PRIMARY_BUTTON) return;
-    this.press.down(this.pressContext(), this.pressPointOf(event));
-  }
-
-  private onPointerMove(event: PointerEvent): void {
-    if (this.rightDrag) {
-      const { drag, pan } = moveRightDrag(this.rightDrag, pointOf(event));
-      this.rightDrag = drag;
-      if (pan) this.applyCamera(panBy(this.shown, pan.dx, pan.dy));
-      if (pan) this.showCursor();
-      return;
-    }
-    const at = this.pressPointOf(event);
-    if (this.press.move(this.pressContext(), at)) return;
-    const pressed = event.buttons !== 0;
-    const token = pressed ? null : this.hoveredToken(this.hoverAt(event));
-    this.hover.moved({ cell: at.cell, pressed, token });
-    this.press.pointerMoved(this.pressContext(), at);
-  }
-
   // The token's name and the stretch cursor over a handle; answers the token (its card may show).
-  private hoverAt(event: PointerEvent): string | null {
-    const world = this.worldOf(event);
+  private hoverAt(world: Point): string | null {
     if (!this.view) return null;
     const { tokenId, handle } = hoverRouteOf(this.view, world, this.shown.zoom);
     this.tokens.hover(tokenId);
@@ -444,29 +431,8 @@ class PixiBoardRenderer implements BoardRenderer {
     return { tokenId: token.id, rect: tokenScreenRect(token, this.shown, origin) };
   }
 
-  private onPointerUp(event: PointerEvent): void {
-    if (event.button === SECONDARY_BUTTON) return this.endRightClick(event);
-    if (event.button !== PRIMARY_BUTTON) return;
-    this.press.up(this.pressContext(), this.pressPointOf(event));
-  }
-
-  // Dragged, the right button moved the camera; a short click asks for the token menu.
-  private endRightClick(event: PointerEvent): void {
-    const drag = this.rightDrag;
-    this.rightDrag = null;
-    this.showCursor();
-    if (!drag || !this.view || endRightDrag(drag) !== 'context') return;
-    const menu = menuRouteOf(this.view, this.worldOf(event), this.shown.zoom);
-    const intent = menuIntentOf(menu, { x: event.clientX, y: event.clientY });
-    if (intent) this.onIntent(intent);
-  }
-
   private pressContext(): PressContext {
     return { view: this.view, zoom: this.shown.zoom };
-  }
-
-  private pressPointOf(event: PointerEvent): PressPoint {
-    return pressPointAt(event, this.shown, this.view?.grid.cells ?? null);
   }
 
   private auraFrame(): AuraMotionFrame {
@@ -477,10 +443,6 @@ class PixiBoardRenderer implements BoardRenderer {
 
   private pingFrame(): PingFrame {
     return { camera: this.shown, screen: this.screenSize() };
-  }
-
-  private worldOf(event: PointerEvent): Point {
-    return screenToWorld(this.shown, pointOf(event));
   }
 
   private screenSize(): Size {
