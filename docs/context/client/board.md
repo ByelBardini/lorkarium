@@ -39,7 +39,7 @@ As stores (`board-store`, `board-interaction-store`, `board-tool-state`, `room-l
 
 ## Atalhos
 
-A tabela de teclas da sala e do tabuleiro (F, Esc, ferramentas, câmera, edição) mora em [`board-atalhos.md`](board-atalhos.md).
+A tabela de teclas da sala e do tabuleiro (F, Esc, ferramentas, câmera, edição) e os gestos de toque moram em [`board-atalhos.md`](board-atalhos.md).
 
 ## Testes
 
@@ -50,4 +50,4 @@ A tabela de teclas da sala e do tabuleiro (F, Esc, ferramentas, câmera, ediçã
 
 ## Armadilhas
 
-As armadilhas da sala e do tabuleiro (Radix e `aria-hidden`, PixiJS no jsdom, `resizeTo`, `overflow-clip`, gaveta da biblioteca) moram em [`board-armadilhas.md`](board-armadilhas.md).
+As armadilhas da sala e do tabuleiro (Radix e `aria-hidden`, PixiJS no jsdom, `resizeTo`, `overflow-clip`, gaveta da biblioteca, toque no jsdom) moram em [`board-armadilhas.md`](board-armadilhas.md).

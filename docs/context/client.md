@@ -17,8 +17,8 @@ SPA React 19 + Vite 8 em `client/` (alias `@/*` → `src/*`). Tela em `src/featu
 | Amigos: tela `/friends`, conexão da conta, `FriendsApi`, stores, status e mensagens locais             | [`friends.md`](client/friends.md)                               |
 | Sala de jogo: componentes da sala, ferramentas, menu do token, testes                                  | [`board.md`](client/board.md)                                   |
 | Estado e serviços do tabuleiro: stores, comandos, `assets-api`                                         | [`board-estado.md`](client/board-estado.md)                     |
-| Renderer PixiJS: câmera, entrada, `BoardView`, hover, faixas, adaptador                                | [`board-renderer.md`](client/board-renderer.md)                 |
-| Atalhos da sala e do tabuleiro: F, Esc, ferramentas, câmera, edição                                    | [`board-atalhos.md`](client/board-atalhos.md)                   |
+| Renderer PixiJS: câmera, entrada (mouse e toque), `BoardView`, hover, faixas, adaptador                | [`board-renderer.md`](client/board-renderer.md)                 |
+| Atalhos da sala e do tabuleiro: F, Esc, ferramentas, câmera, edição, gestos de toque                   | [`board-atalhos.md`](client/board-atalhos.md)                   |
 | Tokens na sala: arraste, teclado, lista "Na cena", detalhe, diálogo e barras                           | [`tokens.md`](client/tokens.md)                                 |
 | Diálogo do token: prévia (lugar da imagem), abas Básico, Barras, Formas, Visão e luz                   | [`token-dialog.md`](client/token-dialog.md)                     |
 | Formas no mapa: `token:formChanged`, `setTokenForm`, desfazer, "Aparência ▸ Forma", teclas 1–8         | [`token-forms.md`](client/token-forms.md)                       |

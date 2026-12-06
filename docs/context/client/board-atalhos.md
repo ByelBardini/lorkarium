@@ -29,13 +29,26 @@
 | Botão direito     | arrastado no canvas | move a câmera                                                                                    |
 | Botão direito     | clique sobre token  | condição, morto, imagem, borda, inverter (quem controla); camada (mestre)                        |
 | Clique / direito  | ícone de porta      | abre/fecha (quem vê); menu Abrir/Fechar/Trancar (mestre)                                         |
-| Arrastar no vazio | Selecionar          | retângulo de seleção (Shift soma)                                                                |
+| Arrastar no vazio | Selecionar, mouse   | retângulo de seleção (Shift soma); no toque, move a câmera                                       |
 | Shift+clique      | token ou desenho    | soma/tira da seleção                                                                             |
 | Delete / ⌫        | tabuleiro focado    | apaga desenhos, áreas e paredes; tokens em `token-rights.md`                                     |
 | Ctrl/⌘ + C / V    | sala                | copia a seleção / cola sob o cursor                                                              |
 | Ctrl/⌘ + Z        | sala                | desfaz a última ação sua                                                                         |
 | Ctrl/⌘ + Y, ⇧Z    | sala                | refaz                                                                                            |
 | Enter / ⌫ / Esc   | editor da patrulha  | salva / tira o último ponto / cancela ([`token-patrols.md`](token-patrols.md))                   |
+
+**Toque (celular).** Mouse e caneta seguem a tabela; o dedo (`board-pointer-input.ts`, [`board-renderer.md`](board-renderer.md)):
+
+| Gesto                       | Onde                        | Faz                                                                                      |
+| --------------------------- | --------------------------- | ---------------------------------------------------------------------------------------- |
+| 1 dedo arrastado no vazio   | Selecionar                  | move a câmera (a partir de 4 px; não há caixa de seleção no toque)                       |
+| 1 dedo                      | outras ferramentas, token   | a ferramenta (régua, desenho, área, paredes, luzes, condição); no token, arrasta-o       |
+| 2 dedos                     | qualquer ferramenta         | movem e aproximam/afastam no ponto médio (`ZOOM_LIMITS`)                                 |
+| 2º dedo no meio de um gesto | qualquer                    | cancela o gesto de 1 dedo como o Esc (token volta; régua para onde estava) e vira câmera |
+| Segurar parado 0,5 s        | Selecionar, token/porta/luz | abre o menu do clique direito ali; no vazio, pinga; 4 px antes cancela                   |
+| Toque curto                 | porta                       | abre/fecha ao soltar                                                                     |
+
+Tirar um dos dois dedos para a câmera até o outro sair; o que sobra não vira gesto novo.
 
 Ignorados em campo, `contenteditable`, diálogo/menu, dentro da gaveta da biblioteca e com Ctrl/⌘/Alt (`src/lib/board-shortcuts.ts`); ⇧M/⇧F não viram M/F. Com o foco dentro do iframe de uma ficha, ⇧+letra chega pela ponte (`shortcut`) e é reemitido na `window` ([`../sheets/teclas.md`](../sheets/teclas.md)). O painel é `\` e não `]`: `[`/`]` já andam a seleção entre tokens (`src/lib/board-keys.ts`). ⇧B é o `toggle-library` (`useRoomShortcuts({ toggleLibrary })`, pelo `useLibraryToggle`); `\` é o `toggle-panel` (`togglePanel` da `room-layout-store`). Dentro da gaveta da biblioteca (`[data-owns-room-keys]`, `OWNS_ROOM_KEYS_ATTRIBUTE`) nenhuma tecla da sala, de casa, de edição ou de aba vale, para a árvore e os campos ficarem com as suas; só o ⇧B fora de campo passa, e fecha a biblioteca. Ctrl/⌘+⇧+←/→ é da tablist (`onKeyDown` dela, não da janela): o `tabShortcutFor` recusa Shift fora do Tab e o `shortcutFor` recusa Ctrl, sem conflito; a seta sozinha continua andando o foco. Na árvore dela, Enter num item (não pasta) o abre numa aba da sala, como o duplo clique; Espaço só escolhe ([`library.md`](library.md)). Edição (`editShortcutFor`): Ctrl/⌘, sem Alt. Abas (`tabShortcutFor` → `next-tab`, `previous-tab`, `{ nth }`, `close-tab`): só Ctrl (nem ⌘ nem Alt; Shift só no Tab) e **só no app desktop**: no navegador o Chromium não deixa a página segurar Ctrl+Tab/Ctrl+W, então lá a aba é no clique. A decisão da tecla é pura; quem liga o ouvinte só na casca (`isDesktopShell`) é a sala, por `useTabShortcuts` (`src/features/board/use-tab-shortcuts.ts`): junta grids (`scene-tabs-store`) e itens do workspace na ordem vista (`roomTabOrder` sobre o `tabOrder`; homes fora), mostra por `showRoomTab` e fecha grid pela store ou item pelo `close` do workspace (que pergunta o rascunho pendente; recusado, nada fecha); fechado, mostra a aba anterior na ordem. Em qualquer casa mantém o `previousKey` da store (`noteShown`) para o ⇧M/⇧F voltar.
 
