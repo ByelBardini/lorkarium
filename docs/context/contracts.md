@@ -38,7 +38,7 @@ DTOs em Zod 4 do que atravessa client ↔ server (corpo HTTP, resposta, payload 
 - `loginResponseDto` (`login.dto.ts`) — união discriminada por `status`, estrita: `{ status: 'signed-in', user }` | `{ status: 'two-factor-required' }` (sem `user`: a sessão só nasce depois do código). Responde também `POST /api/auth/login/two-factor`.
 - `twoFactorLoginRequestDto` — corpo da 2ª etapa: exatamente um entre `{ code }` (`totpCodeDto`) e `{ recoveryCode }` (`recoveryCodeDto`); os dois juntos ou nenhum são recusados.
 - `meResponseDto` — `{ user: AuthUserDto | null }` (`null` = visitante anônimo).
-- `apiErrorDto` / `ApiErrorDto` (`http/api-error.dto.ts`) — corpo de todo erro da API: `{ code, message, retryAfterSeconds?, invitationId? (ALREADY_INVITED), blockingCampaigns? (OWNS_SHARED_CAMPAIGNS), planLimit? (PLAN_LIMIT, ver [planos](contracts/planos.md)) }`.
+- `apiErrorDto` / `ApiErrorDto` (`http/api-error.dto.ts`) — corpo de todo erro da API: `{ code, message, retryAfterSeconds?, invitationId? (ALREADY_INVITED), blockingCampaigns? (OWNS_SHARED_CAMPAIGNS), usedByDice? (SYMBOL_IN_USE: nomes dos dados), planLimit? (PLAN_LIMIT, ver [planos](contracts/planos.md)) }`.
 - `healthResponseDto` / `HealthResponseDto` (`http/health.dto.ts`) — corpo do 200 de `GET /api/health`: `{ status: 'ok' }`.
 
 ### Mesas (`campaigns/`)
