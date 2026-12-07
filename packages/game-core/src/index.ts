@@ -219,6 +219,7 @@ export {
   DICE_LIMITS,
   DiceNotationError,
   diceComparisonMatches,
+  diceTermPositionsOf,
   formatDiceExpression,
   parseDiceExpression,
   type DiceComparison,
@@ -230,6 +231,12 @@ export {
   type NumberTerm,
 } from './dice-notation';
 export {
+  customDieResolverOf,
+  resolveCustomDie,
+  type CustomDiceTerm,
+  type CustomDieResolver,
+} from './dice-notation-custom';
+export {
   continueDiceRoll,
   startDiceRoll,
   type DiceRollResult,
@@ -237,6 +244,7 @@ export {
   type DiceRollStep,
   type DieRequest,
   type DieStatus,
+  type RolledCustomTerm,
   type RolledDiceTerm,
   type RolledDie,
   type RolledNumberTerm,
@@ -322,6 +330,28 @@ export {
   ROUND_CYCLES_PER_TABLE_MAX,
   roundCyclePhases,
 } from './round-cycle-phases.vo';
+export {
+  CUSTOM_DIE_LIMITS,
+  CUSTOM_DIE_SHAPES,
+  customDieFaceCountOf,
+  requireCustomDie,
+  requireSymbolPairs,
+  symbolPartnersOf,
+  type CustomDieDefinition,
+  type CustomDieFace,
+  type CustomDieOption,
+  type CustomDieShape,
+  type CustomDieSymbol,
+  type CustomDieSymbolCount,
+} from './custom-die';
+export {
+  customDieTallyOf,
+  type CustomDiePick,
+  type CustomDieRollStatus,
+  type CustomDieTally,
+  type RolledCustomDie,
+  type SymbolCounts,
+} from './custom-die-tally';
 export {
   folderLevelOf,
   folderPlacementOf,

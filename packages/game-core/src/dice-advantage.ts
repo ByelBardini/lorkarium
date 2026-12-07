@@ -27,7 +27,7 @@ interface FirstDieTerm {
 }
 
 /** Reads every part of a roll and checks the whole composition: 1 to 10 parts and at most 1000
- *  dice summed over them. A notation error inside a part names the part.
+ *  dice (plain and custom) summed over them. A notation error inside a part names the part.
  *
  *  Example: `parseDiceParts(['1d20+5', '1d4'])` → `[{ expression: '1d20+5', terms: [...] }, { expression: '1d4', terms: [...] }]` */
 export function parseDiceParts(expressions: readonly string[]): ParsedDicePart[] {
@@ -43,8 +43,8 @@ export function parseDiceParts(expressions: readonly string[]): ParsedDicePart[]
   return parts;
 }
 
-/** Why advantage or disadvantage cannot apply to this composition, or `null` when it can.
- *  Throws the `DiceNotationError` of `parseDiceParts` when a part cannot be read.
+/** Why advantage or disadvantage cannot apply to this composition, or `null` when it can. A
+ *  custom die (`4dF`) never takes advantage: only plain dice count as the first die. Throws the `DiceNotationError` of `parseDiceParts` when a part cannot be read.
  *
  *  Example: `advantageBlockOf(['1d6!'])` → `'modified'`; `advantageBlockOf(['1d20'])` → `null` */
 export function advantageBlockOf(expressions: readonly string[]): AdvantageBlock | null {
@@ -89,7 +89,7 @@ function parsePart(expression: string, index: number): ParsedDicePart {
 function diceCountOf(parts: readonly ParsedDicePart[]): number {
   return parts
     .flatMap((part) => part.terms)
-    .reduce((sum, term) => sum + (term.kind === 'dice' ? term.count : 0), 0);
+    .reduce((sum, term) => sum + (term.kind === 'number' ? 0 : term.count), 0);
 }
 
 function checkDiceCount(count: number): void {

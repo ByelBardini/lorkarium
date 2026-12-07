@@ -1,11 +1,21 @@
 import { describe, expect, it } from 'vitest';
+import type { CustomDieDefinition } from '../src/custom-die';
 import { DiceNotationError } from '../src/dice-notation';
+import { customDieResolverOf, type CustomDieResolver } from '../src/dice-notation-custom';
 import {
   continueDiceRoll,
   startDiceRoll,
   type DiceRollResult,
   type DiceRollStep,
 } from '../src/dice-roll';
+import {
+  FATE_BLANK,
+  FATE_MINUS,
+  FATE_PLUS,
+  LORK_D8,
+  faceOf,
+  optionOf,
+} from './support/custom-die-fixtures';
 
 function pendingOf(step: DiceRollStep): Extract<DiceRollStep, { kind: 'pending' }> {
   if (step.kind === 'pending') return step;
@@ -223,6 +233,135 @@ describe('continueDiceRoll: refusals', () => {
     if (step.kind !== 'done') throw new Error('Expected the roll to be done.');
     expect(() => continueDiceRoll(step.state, [3])).toThrow(
       new RangeError('Dice roll is already done: expected a roll that still asks for dice.'),
+    );
+  });
+});
+
+const FATE_D6: CustomDieDefinition = {
+  code: 'F',
+  shape: 'd6',
+  faces: [FATE_PLUS, FATE_PLUS, FATE_MINUS, FATE_MINUS, FATE_BLANK, FATE_BLANK],
+};
+
+/** A d4 whose second face is mixed (3 or 4): a mixed face adds nothing until picked. */
+const VALUED_D4: CustomDieDefinition = {
+  code: 'V',
+  shape: 'd4',
+  faces: [
+    faceOf('2', optionOf({}, 2)),
+    faceOf('?', optionOf({}, 3), optionOf({}, 4)),
+    faceOf(''),
+    faceOf('-1', optionOf({}, -1)),
+  ],
+};
+
+const resolveTable = customDieResolverOf([FATE_D6, LORK_D8, VALUED_D4]);
+
+function customRollWith(expressions: readonly string[], values: number[]): DiceRollResult {
+  const { state } = pendingOf(startDiceRoll(expressions, resolveTable));
+  return resultOf(continueDiceRoll(state, values));
+}
+
+function rollErrorOf(
+  expressions: readonly string[],
+  resolve?: CustomDieResolver,
+): DiceNotationError {
+  try {
+    startDiceRoll(expressions, resolve);
+  } catch (error) {
+    if (error instanceof DiceNotationError) return error;
+    throw error;
+  }
+  throw new Error(`Expected ${JSON.stringify(expressions)} to be refused, but it rolled.`);
+}
+
+describe('startDiceRoll: custom dice', () => {
+  it('4dF asks for four d6 marked with the code', () => {
+    const request = { part: 0, term: 0, sides: 6, custom: 'F' };
+    expect(pendingOf(startDiceRoll(['4dF'], resolveTable)).requests).toEqual([
+      request,
+      request,
+      request,
+      request,
+    ]);
+  });
+
+  it('the request carries the code of the table die, whatever the case written', () => {
+    expect(pendingOf(startDiceRoll(['1d6+dl8'], resolveTable)).requests).toEqual([
+      { part: 0, term: 0, sides: 6 },
+      { part: 0, term: 1, sides: 8, custom: 'L8' },
+    ]);
+  });
+
+  it('a code the table does not have is refused citing it, the part and the term position', () => {
+    const error = rollErrorOf(['1d20', '1d6+2dX'], resolveTable);
+    expect(error.message).toBe(
+      "Dice part 1 ('1d6+2dX'): Custom die 'X' does not exist at this table (term at position 4).",
+    );
+    expect(error.part).toBe(1);
+    expect(error.position).toBe(4);
+  });
+
+  it('without a resolver every custom die is unknown', () => {
+    expect(rollErrorOf(['2dFkh1']).message).toBe(
+      "Dice part 0 ('2dFkh1'): Custom die 'Fkh1' does not exist at this table (term at position 0).",
+    );
+  });
+
+  it('a table die whose faces do not match its shape is refused citing both counts', () => {
+    const broken = { ...FATE_D6, faces: FATE_D6.faces.slice(0, 5) };
+    expect(() => startDiceRoll(['1dF'], customDieResolverOf([broken]))).toThrow(
+      new RangeError('Custom die F has 5 faces: expected 6 for d6.'),
+    );
+  });
+});
+
+describe('continueDiceRoll: custom dice', () => {
+  it('each die reports the face index (value minus one) and the code', () => {
+    const [term] = customRollWith(['2dF'], [1, 6]).parts[0]?.terms ?? [];
+    expect(term).toMatchObject({ kind: 'custom', term: { code: 'F', count: 2 } });
+    expect(term?.kind === 'custom' && term.dice).toEqual([
+      { sides: 6, value: 1, status: 'kept', face: 0, custom: 'F' },
+      { sides: 6, value: 6, status: 'kept', face: 5, custom: 'F' },
+    ]);
+  });
+
+  it('4dF totals the values of its faces: + − blank + is 1', () => {
+    expect(customRollWith(['4dF'], [1, 3, 5, 2]).total).toBe(1);
+  });
+
+  it('a mixed face adds nothing until it is picked', () => {
+    expect(customRollWith(['2dV'], [1, 2]).total).toBe(2);
+    expect(customRollWith(['3dV'], [2, 3, 4]).total).toBe(-1);
+  });
+
+  it('2dL8+1d6+2 adds the plain die and the number to the custom term', () => {
+    const result = customRollWith(['2dL8+1d6+2'], [1, 3, 4]);
+    expect(result.parts[0]?.terms.map((term) => [term.kind, term.total])).toEqual([
+      ['custom', 0],
+      ['dice', 4],
+      ['number', 2],
+    ]);
+    expect(result.total).toBe(6);
+  });
+
+  it('the dice of the part list the custom dice in order with the plain ones', () => {
+    const part = customRollWith(['1dF+1d4'], [2, 3]).parts[0];
+    expect(part?.dice).toEqual([
+      { sides: 6, value: 2, status: 'kept', face: 1, custom: 'F' },
+      { sides: 4, value: 3, status: 'kept' },
+    ]);
+  });
+
+  it('a custom die on its highest face neither explodes nor asks for another wave', () => {
+    const step = continueDiceRoll(pendingOf(startDiceRoll(['1dF'], resolveTable)).state, [6]);
+    expect(step.kind).toBe('done');
+  });
+
+  it('a value beyond the faces of the custom die is refused', () => {
+    const { state } = pendingOf(startDiceRoll(['1dF'], resolveTable));
+    expect(() => continueDiceRoll(state, [7])).toThrow(
+      'Die value 7 for request 0 (d6) is invalid: expected a whole number from 1 to 6.',
     );
   });
 });
