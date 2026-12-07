@@ -74,5 +74,7 @@ export const planLimitsDto = z.strictObject({
   maxCustomEmojis: countCeiling.nullable(),
   /** A custom emoji keeps its GIF animated; without it the first frame is shown. */
   animatedCustomEmojis: z.boolean(),
+  /** Custom dice of one table; past it the newest are read only, still rollable. */
+  maxCustomDice: countCeiling,
 });
 export type PlanLimits = z.infer<typeof planLimitsDto>;

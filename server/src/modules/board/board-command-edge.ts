@@ -18,7 +18,7 @@ import { ConditionError } from '../conditions/conditions.error';
 import { CampaignError, CampaignNotFoundError } from '../campaigns/campaigns.error';
 import { CharacterError } from '../characters/characters.error';
 import { ChatError } from '../chat/chat.error';
-import { InvalidDiceExpressionError } from '../dice/dice.error';
+import { DiceError, InvalidDiceChoiceError, InvalidDiceExpressionError } from '../dice/dice.error';
 import { DrawingError } from '../drawings/drawings.error';
 import { EffectAreaError } from '../effect-areas/effect-areas.error';
 import { ExplorationError } from '../explorations/explorations.error';
@@ -116,6 +116,8 @@ const PUBLIC_MESSAGE: Readonly<Record<string, string>> = {
   ROUND_CYCLE_PHASE_NOT_FOUND: 'That phase is not in the cycle',
   EXPLORATION_OFF: 'This scene does not remember what was seen',
   PLAYER_NOT_FOUND: 'That person is not a player of this table',
+  ROLL_CHOICE_EXPIRED: 'The choice of this roll is closed',
+  ROLL_ALREADY_CHOSEN: 'This roll was already chosen',
 };
 
 /** The answer of a command that only reports the version it produced.
@@ -178,7 +180,12 @@ function toAckError(deps: CommandEdgeDeps, error: unknown, where: AckFailureCont
   }
   // The person's own text and which piece to fix: the same answer as the saved rolls give.
   // The bar short by its label, its balance and the cost: what the sheet shows the one who pays.
-  if (error instanceof InvalidDiceExpressionError || error instanceof InsufficientBarError) {
+  // The pick that misses a mixed face names the part and the die, as the picks count them.
+  if (
+    error instanceof InvalidDiceExpressionError ||
+    error instanceof InvalidDiceChoiceError ||
+    error instanceof InsufficientBarError
+  ) {
     return { code: error.code, message: error.message };
   }
   if (isKnown(error)) {
@@ -206,7 +213,8 @@ type KnownError =
   | SheetError
   | CharacterError
   | RoundCycleError
-  | ExplorationError;
+  | ExplorationError
+  | DiceError;
 
 function isKnown(error: unknown): error is KnownError {
   return (
@@ -226,6 +234,7 @@ function isKnown(error: unknown): error is KnownError {
     error instanceof SheetError ||
     error instanceof CharacterError ||
     error instanceof RoundCycleError ||
-    error instanceof ExplorationError
+    error instanceof ExplorationError ||
+    error instanceof DiceError
   );
 }

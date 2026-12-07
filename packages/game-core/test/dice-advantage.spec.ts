@@ -101,3 +101,18 @@ describe('parseDiceParts', () => {
     expect(error.position).toBe(2);
   });
 });
+
+describe('advantage with custom dice', () => {
+  it('a roll of custom dice only has no die to take advantage', () => {
+    expect(advantageBlockOf(['4dF'])).toBe('no-dice');
+  });
+
+  it('advantage skips the custom term and rewrites the first plain die', () => {
+    expect(withAdvantage(['4dF+1d20'], 'advantage')).toEqual(['4dF+2d20kh1']);
+    expect(withAdvantage(['dL8', '1d20+2'], 'disadvantage')).toEqual(['dL8', '2d20kl1+2']);
+  });
+
+  it('custom dice count toward the room for the extra die', () => {
+    expect(advantageBlockOf(['999dF', '1d20'])).toBe('too-many-dice');
+  });
+});

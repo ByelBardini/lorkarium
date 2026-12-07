@@ -1,3 +1,10 @@
+import {
+  customDiceTermText,
+  readCustomDiceTerm,
+  startsCustomCode,
+  type CustomDiceTerm,
+} from './dice-notation-custom';
+
 /** The technical ceilings of a roll: they protect the server, not a product rule. `maxDice` sums
  *  every part of a roll; `maxExplosions` counts the extra dice exploded in the whole roll. */
 export const DICE_LIMITS = Object.freeze({
@@ -40,7 +47,7 @@ export interface NumberTerm {
   readonly value: number;
 }
 
-export type DiceExpressionTerm = DiceTerm | NumberTerm;
+export type DiceExpressionTerm = DiceTerm | NumberTerm | CustomDiceTerm;
 
 /** A notation the parser refuses: `position` is the character where reading stopped, `part` the
  *  index of the roll part when the error came from `parseDiceParts` (null for one expression). */
@@ -74,6 +81,12 @@ interface DieShape {
   readonly sides: number;
 }
 
+interface LocatedTerm {
+  readonly term: DiceExpressionTerm;
+  /** Where the term starts, after its sign. */
+  readonly position: number;
+}
+
 interface Cursor {
   readonly source: string;
   readonly text: string;
@@ -82,11 +95,22 @@ interface Cursor {
 
 const MODIFIER_STARTS = new Set(['k', 'd', '!', 'r', '>', '<', '=']);
 
-/** Reads a dice notation (`2d20kh1+5`, `4d6dl1`, `1d6!`, `8d10>=7`, `d%`) into terms that sum.
- *  Dice modifiers bind tighter than the arithmetic: `4d10dl2+2` is `(4d10dl2)+2`.
+/** Reads a dice notation (`2d20kh1+5`, `4d6dl1`, `1d6!`, `8d10>=7`, `d%`, `4dF`) into terms that
+ *  sum. Dice modifiers bind tighter than the arithmetic: `4d10dl2+2` is `(4d10dl2)+2`.
  *
  *  Example: `parseDiceExpression('1d20+5')` → `[{ kind: 'dice', sign: 1, count: 1, sides: 20 }, { kind: 'number', sign: 1, value: 5 }]` */
 export function parseDiceExpression(text: string): DiceExpressionTerm[] {
+  return readExpression(text).map((located) => located.term);
+}
+
+/** Where each term of a notation starts (after its sign), to point at a term refused later.
+ *
+ *  Example: `diceTermPositionsOf('1d6 + 2dX')` → `[0, 6]` */
+export function diceTermPositionsOf(text: string): number[] {
+  return readExpression(text).map((located) => located.position);
+}
+
+function readExpression(text: string): LocatedTerm[] {
   checkLength(text);
   const cursor: Cursor = { source: text, text: text.toLowerCase(), pos: 0 };
   skipSpaces(cursor);
@@ -128,20 +152,21 @@ function checkLength(text: string): void {
   );
 }
 
-function readSignedTerm(cursor: Cursor, first: boolean): DiceExpressionTerm {
+function readSignedTerm(cursor: Cursor, first: boolean): LocatedTerm {
   const signChar = peek(cursor);
   const hasSign = signChar === '+' || signChar === '-';
   if (!hasSign && !first) throw expectedAt(cursor, "'+' or '-'");
   if (hasSign) cursor.pos += 1;
   skipSpaces(cursor);
   const sign: DiceSign = signChar === '-' ? -1 : 1;
-  return readTerm(cursor, sign, hasSign ? ` after '${signChar}'` : '');
+  const position = cursor.pos;
+  return { term: readTerm(cursor, sign, hasSign ? ` after '${signChar}'` : ''), position };
 }
 
 function readTerm(cursor: Cursor, sign: DiceSign, context: string): DiceExpressionTerm {
   const start = cursor.pos;
   const digits = readDigits(cursor);
-  if (peek(cursor) === 'd') return readDiceTerm(cursor, sign, digits ?? '1', start);
+  if (peek(cursor) === 'd') return readDieTerm(cursor, sign, digits ?? '1', start);
   if (digits === null) throw expectedAt(cursor, `a die or a number${context}`);
   return numberTerm(sign, digits, start);
 }
@@ -156,14 +181,21 @@ function numberTerm(sign: DiceSign, digits: string, start: number): NumberTerm {
   );
 }
 
-function readDiceTerm(
+function readDieTerm(
   cursor: Cursor,
   sign: DiceSign,
   countDigits: string,
   start: number,
-): DiceTerm {
+): DiceTerm | CustomDiceTerm {
   const count = checkedRange('Dice count', countDigits, start, 1, DICE_LIMITS.maxDice);
   cursor.pos += 1;
+  if (!startsCustomCode(peek(cursor))) return readDiceTerm(cursor, sign, count);
+  const read = readCustomDiceTerm(cursor.source, cursor.pos, sign, count, start);
+  cursor.pos = read.end;
+  return read.term;
+}
+
+function readDiceTerm(cursor: Cursor, sign: DiceSign, count: number): DiceTerm {
   const sides = readSides(cursor);
   const modifiers = readModifiers(cursor, { count, sides });
   return { kind: 'dice', sign, count, sides, ...modifiers };
@@ -366,6 +398,7 @@ function signText(sign: DiceSign, first: boolean): string {
 
 function termText(term: DiceExpressionTerm): string {
   if (term.kind === 'number') return String(term.value);
+  if (term.kind === 'custom') return customDiceTermText(term);
   const beforeSuccess = term.reroll === undefined && term.success !== undefined;
   const explode = term.explode && explosionText(term.explode, term.sides, beforeSuccess);
   return [

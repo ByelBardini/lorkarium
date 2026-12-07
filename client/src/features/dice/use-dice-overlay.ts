@@ -4,6 +4,7 @@ import type { DiceRenderer, DiceRendererFactory, DiceRendererRoll } from '@lorka
 import type { DiceHistoryEntry, DiceHistoryStore } from '@/stores/dice-history-store';
 import type { DicePreferencesStore } from '@/stores/dice-preferences-store';
 import { useOpenTables, type OpenTablesStore } from '@/stores/open-tables-store';
+import { skinnedThrowOf } from './dice-throw-skins';
 
 export type DiceOverlayDeps = Readonly<{
   campaignId: string;
@@ -61,10 +62,12 @@ class LazyDiceRenderer {
   }
 }
 
+// A die of the table wears its faces (the roll's copy), not the numbers of its shape.
 function rendererRollOf(entry: DiceHistoryEntry): DiceRendererRoll | null {
-  if (entry.kind !== 'rolled' || entry.event.throw === null) return null;
-  const { rollId, throw: diceThrow, appearance } = entry.event;
-  return { rollId, throw: diceThrow, appearance };
+  if (entry.kind !== 'rolled') return null;
+  const diceThrow = skinnedThrowOf(entry.event);
+  if (diceThrow === null) return null;
+  return { rollId: entry.event.rollId, throw: diceThrow, appearance: entry.event.appearance };
 }
 
 /** Rolls each new visible roll of the open table in 3D over the window, the same throw for

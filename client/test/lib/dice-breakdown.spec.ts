@@ -4,10 +4,21 @@ import {
   SHOWN_DICE_MAX,
   breakdownOf,
   hiddenDiceText,
+  mixedDiceOf,
   naturalOf,
   rollModeOf,
   successesText,
 } from '@/lib/dice-breakdown';
+import {
+  FALHA,
+  FALHA_ID,
+  FATE,
+  LORK,
+  SUCESSO,
+  SUCESSO_ID,
+  dieInputOf,
+  lorkRolled,
+} from '../support/custom-dice-fakes';
 
 function kept(sides: number, value: number): RolledDieDto {
   return { sides, value, status: 'kept' };
@@ -188,5 +199,99 @@ describe('rollModeOf', () => {
 
   it('the first die of the roll decides, even in a later part', () => {
     expect(rollModeOf(['+2', '2d20kl1', '2d20kh1'])).toBe('disadvantage');
+  });
+});
+
+describe('breakdownOf with dice of the table', () => {
+  it('a part with a tally gives the faces as marks: the face, mixed and the count mark', () => {
+    const [lork] = breakdownOf(lorkRolled()).parts;
+    expect(lork?.custom?.faces).toEqual([
+      { face: LORK.faces[1], mixed: false, times: 2 },
+      { face: LORK.faces[3], mixed: true, times: 1 },
+    ]);
+    expect(lork?.dice).toEqual([]);
+  });
+
+  it('the result is the net count by symbol in the table’s order, the raw beside it', () => {
+    const event = lorkRolled({
+      customSymbols: [FALHA, SUCESSO],
+      parts: [
+        {
+          label: null,
+          expression: '3dL',
+          total: 0,
+          dice: [],
+          tally: {
+            raw: { [SUCESSO_ID]: 3, [FALHA_ID]: 1 },
+            net: { [SUCESSO_ID]: 2 },
+            value: 0,
+            pending: 0,
+          },
+        },
+      ],
+    });
+    const custom = breakdownOf(event).parts[0]?.custom;
+    expect(custom?.results).toEqual([{ symbol: SUCESSO, count: 2 }]);
+    expect(custom?.raw).toEqual([
+      { symbol: FALHA, count: 1 },
+      { symbol: SUCESSO, count: 3 },
+    ]);
+    expect(custom?.cancelled).toBe(true);
+  });
+
+  it('without a pair cancelling, raw and net are the same and nothing was cancelled', () => {
+    const custom = breakdownOf(lorkRolled()).parts[0]?.custom;
+    expect(custom?.results).toEqual([{ symbol: SUCESSO, count: 2 }]);
+    expect(custom?.cancelled).toBe(false);
+    expect(custom?.pending).toBe(1);
+  });
+
+  it('a Fate part keeps the value of the faces and the plain dice beside the custom ones', () => {
+    const event = lorkRolled({
+      customDice: [dieInputOf(FATE)],
+      customSymbols: [],
+      parts: [
+        {
+          label: null,
+          expression: '2dF+1d6+1',
+          total: 6,
+          dice: [
+            { sides: 6, value: 1, status: 'kept', custom: { die: 0, face: 0 } },
+            { sides: 6, value: 2, status: 'kept', custom: { die: 0, face: 1 } },
+            kept(6, 3),
+          ],
+          tally: { raw: {}, net: {}, value: 2, pending: 0 },
+        },
+      ],
+    });
+    const [fate] = breakdownOf(event).parts;
+    expect(fate?.custom?.value).toBe(2);
+    expect(fate?.custom?.results).toEqual([]);
+    expect(fate?.custom?.faces).toHaveLength(2);
+    expect(fate?.dice.map((die) => die.value)).toEqual([3]);
+    expect(fate?.modifier).toBe(1);
+  });
+
+  it('a part without custom dice has no custom result', () => {
+    expect(breakdownOf(rollOf([part({ dice: [kept(20, 5)] })])).parts[0]?.custom).toBeNull();
+  });
+});
+
+describe('mixedDiceOf', () => {
+  it('lists each mixed face of the roll with its part, its die and its face', () => {
+    expect(mixedDiceOf(lorkRolled())).toEqual([{ part: 0, die: 1, face: LORK.faces[3] }]);
+  });
+
+  it('a roll without custom dice has none', () => {
+    expect(mixedDiceOf(rollOf([part({ dice: [kept(20, 5)] })]))).toEqual([]);
+  });
+});
+
+describe('naturalOf with dice of the table', () => {
+  it('a custom die on a d20 that lands on its 20th face is no natural 20', () => {
+    const roll = rollOf([
+      part({ dice: [{ sides: 20, value: 20, status: 'kept', custom: { die: 0, face: 19 } }] }),
+    ]);
+    expect(naturalOf(roll)).toBeNull();
   });
 });

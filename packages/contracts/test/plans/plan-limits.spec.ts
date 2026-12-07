@@ -6,6 +6,7 @@ import { SAVED_TOKEN_FOLDERS_MAX, SAVED_TOKENS_MAX } from '../../src/board/saved
 import { TOKEN_FORMS_MAX } from '../../src/board/token-form.dto';
 import { TOKEN_PATROLS_RUNNING_MAX } from '../../src/board/token-patrol.dto';
 import { MAX_BARS_PER_TOKEN, TOKEN_SIGHT_BLOCKERS_PER_SCENE_MAX } from '../../src/board/token.dto';
+import { CUSTOM_DICE_MAX } from '../../src/dice/custom-die.dto';
 import { DICE_THROW_MODELS_MAX } from '../../src/dice/dice.dto';
 import { SAVED_ROLL_FOLDERS_MAX, SAVED_ROLLS_MAX } from '../../src/dice/saved-roll.dto';
 import { DOCUMENT_TABS_MAX } from '../../src/documents/document-tab.dto';
@@ -200,6 +201,7 @@ describe('PLAN_LIMITS', () => {
       roundCyclePhaseImage: true,
       maxCustomEmojis: null,
       animatedCustomEmojis: true,
+      maxCustomDice: CUSTOM_DICE_MAX,
     } satisfies PlanLimits);
   });
 
@@ -265,6 +267,29 @@ describe('PLAN_LIMITS', () => {
       lenda: ['scenes', 'libraryMaps', 'sheetTemplates', 'npcSheets'],
       amigo_do_dono: [],
     });
+  });
+});
+
+describe('custom dice in the grid', () => {
+  it('dice per table: none on Grátis and Apoiador, 5 on Narrador, 20 on Lenda, 50 on Amigo do Dono', () => {
+    expect(USER_PLANS.map((plan) => PLAN_LIMITS[plan].maxCustomDice)).toEqual([0, 0, 5, 20, 50]);
+  });
+
+  it('the Amigo do Dono gets the technical ceiling of 50', () => {
+    expect(CUSTOM_DICE_MAX).toBe(50);
+    expect(PLAN_LIMITS.amigo_do_dono.maxCustomDice).toBe(CUSTOM_DICE_MAX);
+  });
+
+  it('a refusal may name the custom dice, counted against maxCustomDice', () => {
+    expect(planLimitResourceDto.parse('customDice')).toBe('customDice');
+    expect(PLAN_COUNT_LIMIT_KEY.customDice).toBe('maxCustomDice');
+  });
+
+  it('refuses a grid without maxCustomDice, naming the key', () => {
+    const withoutDice = Object.fromEntries(
+      Object.entries(PLAN_LIMITS.lenda).filter(([key]) => key !== 'maxCustomDice'),
+    );
+    expect(planLimitsDto.safeParse(withoutDice).error?.issues[0]?.path).toEqual(['maxCustomDice']);
   });
 });
 

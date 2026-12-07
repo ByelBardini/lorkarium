@@ -6,6 +6,7 @@ import { BAR_PHASES_MAX } from '../board/token-bar-phase.dto';
 import { TOKEN_FORMS_MAX } from '../board/token-form.dto';
 import { TOKEN_PATROLS_RUNNING_MAX } from '../board/token-patrol.dto';
 import { MAX_BARS_PER_TOKEN, TOKEN_SIGHT_BLOCKERS_PER_SCENE_MAX } from '../board/token.dto';
+import { CUSTOM_DICE_MAX } from '../dice/custom-die.dto';
 import { DICE_THROW_MODELS_MAX } from '../dice/dice.dto';
 import { SAVED_ROLL_FOLDERS_MAX, SAVED_ROLLS_MAX } from '../dice/saved-roll.dto';
 import { DOCUMENT_TABS_MAX } from '../documents/document-tab.dto';
@@ -48,6 +49,7 @@ export const PLAN_COUNT_LIMIT_KEY: Readonly<Record<PlanCountResource, PlanCountL
   roundCycles: 'maxRoundCycles',
   roundCyclePhases: 'maxRoundCyclePhases',
   customEmojis: 'maxCustomEmojis',
+  customDice: 'maxCustomDice',
 };
 
 // Amigo do Dono = today: no ceiling of plan, only the technical ones (performance; the client
@@ -93,6 +95,7 @@ const UNBOUNDED: PlanLimits = {
   roundCyclePhaseImage: true,
   maxCustomEmojis: null,
   animatedCustomEmojis: true,
+  maxCustomDice: CUSTOM_DICE_MAX,
 };
 
 const LENDA: PlanLimits = {
@@ -109,6 +112,7 @@ const LENDA: PlanLimits = {
   maxNpcSheets: 1000,
   maxRoundCycles: 10,
   maxCustomEmojis: 50,
+  maxCustomDice: 20,
 };
 
 // The middle step: everything a table of one or two fixed groups needs, the Lenda keeping more
@@ -146,6 +150,7 @@ const NARRADOR: PlanLimits = {
   profileBanner: false,
   maxCustomEmojis: 25,
   animatedCustomEmojis: false,
+  maxCustomDice: 5,
 };
 
 const FREE: PlanLimits = {
@@ -189,6 +194,7 @@ const FREE: PlanLimits = {
   roundCyclePhaseImage: false,
   maxCustomEmojis: 0,
   animatedCustomEmojis: false,
+  maxCustomDice: 0,
 };
 
 /** The grid of each plan, as is (no role): the server resolves the effective limits

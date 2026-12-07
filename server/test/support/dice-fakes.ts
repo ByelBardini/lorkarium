@@ -1,5 +1,9 @@
-import type { DiceStatsPort } from '../../src/modules/dice/dice-stats.port';
-import type { DiceRolledDto, DiceRolledSecretlyDto } from '@lorkarium/contracts';
+import type {
+  DiceChosenDto,
+  DiceRollCommandDto,
+  DiceRolledDto,
+  DiceRolledSecretlyDto,
+} from '@lorkarium/contracts';
 import { DICE_QUATERNION_SCALE } from '@lorkarium/game-core';
 import type {
   DicePhysicsPort,
@@ -7,8 +11,30 @@ import type {
   DiceThrowResult,
 } from '../../src/modules/dice/dice-physics.port';
 import type { DicePublisherPort } from '../../src/modules/dice/dice-publisher.port';
+import type { DiceStatsPort } from '../../src/modules/dice/dice-stats.port';
 import type { DiceRandomPort } from '../../src/modules/dice/dice-random.port';
+import type { CustomDiePo, CustomDieSymbolPo } from '../../src/modules/custom-dice/custom-dice.po';
+import type { DiceCustomCatalogPort } from '../../src/modules/dice/dice-custom-catalog.port';
 import type { DiceAudience } from '../../src/modules/dice/dice-roll.bo';
+import { DiceChoiceService } from '../../src/modules/dice/dice-choice.service';
+import { DiceService } from '../../src/modules/dice/dice.service';
+import { PendingChoicesBo } from '../../src/modules/dice/pending-choices.bo';
+import { ClockFake } from './auth-fakes';
+import { ANA_ID } from './auth-factories';
+import { MembershipReadsFake } from './campaigns-fakes';
+import { BIA_ID, DUDA_ID, VHARN_ID, campaignMemberPo } from './campaigns-factories';
+import { TableOwnerPlansFake } from './plan-account-fakes';
+import { ProfilesDaoFake, profileRow } from './profiles-fakes';
+import {
+  FALHA_ID,
+  LORK_ID,
+  SUCESSO_ID,
+  VANTAGEM_ID,
+  customDiePo,
+  customDieSymbolPo,
+  faceOf,
+  lorkFaces,
+} from './custom-dice-fakes';
 
 // ---------------------------------------------------------------------------------------------
 // Random sources
@@ -115,24 +141,33 @@ export class DiceRandomFake implements DiceRandomPort {
 }
 
 /** Every roll published, with its audience; `journal` reads `publish:full:table`,
- *  `publish:full:masters+<userIds>` and `publish:secret`.
+ *  `publish:full:masters+<userIds>`, `publish:secret` and `publish:chosen:<audience>`.
  *
  *  Example: `expect(publisher.journal).toEqual([`publish:full:masters+${BIA_ID}`, 'publish:secret'])` */
 export class DicePublisherFake implements DicePublisherPort {
   readonly journal: string[] = [];
   readonly full: DiceRolledDto[] = [];
   readonly secret: DiceRolledSecretlyDto[] = [];
+  readonly chosenEvents: DiceChosenDto[] = [];
 
   rolled(event: DiceRolledDto, audience: DiceAudience): void {
     this.full.push(event);
-    const who = audience.kind === 'table' ? 'table' : ['masters', ...audience.userIds].join('+');
-    this.journal.push(`publish:full:${who}`);
+    this.journal.push(`publish:full:${audienceKeyOf(audience)}`);
+  }
+
+  chosen(event: DiceChosenDto, audience: DiceAudience): void {
+    this.chosenEvents.push(event);
+    this.journal.push(`publish:chosen:${audienceKeyOf(audience)}`);
   }
 
   rolledSecretly(notice: DiceRolledSecretlyDto): void {
     this.secret.push(notice);
     this.journal.push('publish:secret');
   }
+}
+
+function audienceKeyOf(audience: DiceAudience): string {
+  return audience.kind === 'table' ? 'table' : ['masters', ...audience.userIds].join('+');
 }
 
 /** The account dice counters in memory: `added` keeps each `{ userId, natural20s }` and the
@@ -148,4 +183,163 @@ export class DiceStatsFake implements DiceStatsPort {
     this.added.push({ userId, natural20s });
     this.journal.push(`stats:${userId}+${natural20s}`);
   }
+}
+
+// ---------------------------------------------------------------------------------------------
+// Custom dice of the table
+// ---------------------------------------------------------------------------------------------
+
+/** The rows of a table's dice system, as the custom dice DAO reads them. */
+export type TableDiceCatalog = Readonly<{
+  dice: readonly CustomDiePo[];
+  symbols: readonly CustomDieSymbolPo[];
+}>;
+
+export const DESAFIO_ID = '95a6b7c8-3c4d-4e5f-8a71-8293a4b5c6d7';
+export const GENESE_ID = 'a6b7c8d9-4d5e-4f60-9b82-93a4b5c6d7e8';
+
+/** Vharn's dice system: Lork d8 (`L8`: Sucesso ×4, one mixed Sucesso/Vantagem, 3 blanks), Fate
+ *  d6 (`F`: +1, +1, −1, −1, blank, blank), Desafio d4 (`D`: Falha on every face) and a d20 Gênese
+ *  (`G`: blanks); Sucesso and Falha cancel each other, Vantagem stands alone.
+ *
+ *  Example: `new CustomCatalogReaderFake(vharnDiceCatalog())` */
+export function vharnDiceCatalog(): TableDiceCatalog {
+  const falha = faceOf('F', [{ symbols: [{ symbolId: FALHA_ID, count: 1 }], value: null }]);
+  return {
+    dice: [
+      customDiePo({ id: LORK_ID, code: 'L8', name: 'Lork', shape: 'd8', faces: lorkFaces() }),
+      customDiePo(),
+      customDiePo({
+        id: DESAFIO_ID,
+        code: 'D',
+        name: 'Desafio',
+        shape: 'd4',
+        faces: [falha, falha, falha, falha],
+      }),
+      customDiePo({
+        id: GENESE_ID,
+        code: 'G',
+        name: 'Gênese',
+        shape: 'd20',
+        faces: Array(20).fill(faceOf('')),
+      }),
+    ],
+    symbols: [
+      customDieSymbolPo({ cancelsSymbolId: FALHA_ID }),
+      customDieSymbolPo({
+        id: FALHA_ID,
+        name: 'Falha',
+        color: 'ember',
+        cancelsSymbolId: SUCESSO_ID,
+      }),
+      customDieSymbolPo({ id: VANTAGEM_ID, name: 'Vantagem', color: 'moss' }),
+    ],
+  };
+}
+
+/** The table's custom dice and symbols in memory, by campaign; `asked` keeps each read
+ *  (`dice:<campaignId>`, `symbols:<campaignId>`).
+ *
+ *  Example: `new CustomCatalogReaderFake(vharnDiceCatalog()).listOf(VHARN_ID)` */
+export class CustomCatalogReaderFake implements DiceCustomCatalogPort {
+  readonly asked: string[] = [];
+
+  constructor(private readonly catalog: TableDiceCatalog = { dice: [], symbols: [] }) {}
+
+  async listOf(campaignId: string): Promise<CustomDiePo[]> {
+    this.asked.push(`dice:${campaignId}`);
+    return this.catalog.dice.filter((die) => die.campaignId === campaignId);
+  }
+
+  async symbolsOf(campaignId: string): Promise<CustomDieSymbolPo[]> {
+    this.asked.push(`symbols:${campaignId}`);
+    return this.catalog.symbols.filter((symbol) => symbol.campaignId === campaignId);
+  }
+}
+
+// ---------------------------------------------------------------------------------------------
+// Roll service harness
+// ---------------------------------------------------------------------------------------------
+
+export const ROLL_ID = '6a1d2c3b-4e5f-4a6b-8c7d-9e0f1a2b3c4d';
+export const DICE_TEXTURE_ID = '2b3c4d5e-6f70-4812-9a3b-4c5d6e7f8091';
+const DICE_NOW = new Date('2026-10-25T12:00:00Z');
+const DICE_ACTION_ID = '0f8b5b8e-1c1f-4d7c-9a51-6b3c2d1e0f9a';
+
+export type DiceServiceHarness = Readonly<{
+  service: DiceService;
+  physics: DicePhysicsFake;
+  random: DiceRandomFake;
+  publisher: DicePublisherFake;
+  tables: TableOwnerPlansFake;
+  stats: DiceStatsFake;
+  catalog: CustomCatalogReaderFake;
+  /** The mixed-face choices, sharing the roll service's memory and clock. */
+  choices: DiceChoiceService;
+  clock: ClockFake;
+}>;
+
+/** A `DiceService` at Vharn (Ana master, Bia player with a rose look, Duda spectator) at 12:00,
+ *  holding its mixed faces in the `choices` of the harness, with the physics landing `physicsValues`, crypto drawing `faces` and the table's `catalog`.
+ *
+ *  Example: `const { service, publisher } = diceServiceHarness([17])` */
+export function diceServiceHarness(
+  physicsValues: number[] = [],
+  faces: number[] = [],
+  catalog: TableDiceCatalog = { dice: [], symbols: [] },
+): DiceServiceHarness {
+  const members = new MembershipReadsFake([
+    campaignMemberPo({ userId: ANA_ID, role: 'master' }),
+    campaignMemberPo({ userId: BIA_ID, role: 'player' }),
+    campaignMemberPo({ userId: DUDA_ID, role: 'spectator' }),
+  ]);
+  const profiles = new ProfilesDaoFake([
+    profileRow(),
+    profileRow({
+      id: BIA_ID,
+      color: 'rose',
+      diceTextureId: DICE_TEXTURE_ID,
+      diceNumberColor: '#fafafa',
+    }),
+  ]);
+  const publisher = new DicePublisherFake();
+  const parts = {
+    physics: new DicePhysicsFake(physicsValues),
+    random: new DiceRandomFake(faces),
+    publisher,
+    tables: new TableOwnerPlansFake(),
+    stats: new DiceStatsFake(publisher.journal),
+    catalog: new CustomCatalogReaderFake(catalog),
+  };
+  const clock = new ClockFake(new Date(DICE_NOW));
+  const pending = new PendingChoicesBo();
+  const choices = new DiceChoiceService({ members, publisher, clock, pending });
+  const deps = {
+    ...parts,
+    members,
+    profiles,
+    customDice: parts.catalog,
+    choices,
+    clock,
+    newId: () => ROLL_ID,
+  };
+  return { ...parts, choices, clock, service: new DiceService(deps) };
+}
+
+/** A public `dice:roll` at Vharn of one piece per expression, from a 16:9 window.
+ *
+ *  Example: `await service.roll(BIA_ID, diceRollOf(['1d20+5'], { label: 'Acerto' }))` */
+export function diceRollOf(
+  expressions: string[],
+  overrides: Partial<DiceRollCommandDto> = {},
+): DiceRollCommandDto {
+  return {
+    actionId: DICE_ACTION_ID,
+    campaignId: VHARN_ID,
+    label: null,
+    parts: expressions.map((expression) => ({ label: null, expression })),
+    visibility: 'public',
+    aspect: 16 / 9,
+    ...overrides,
+  };
 }

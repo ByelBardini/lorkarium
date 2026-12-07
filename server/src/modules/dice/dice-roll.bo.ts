@@ -3,9 +3,11 @@ import {
   parseDiceExpression,
   parseDiceParts,
   percentileValue,
+  type CustomDieResolver,
   type DieKind,
   type DieRequest,
 } from '@lorkarium/game-core';
+import type { DiceCustomCatalog } from './dice-custom-catalog.port';
 import type { DieThrowModel } from './dice-physics.port';
 import { InvalidDiceExpressionError } from './dice.error';
 
@@ -13,6 +15,14 @@ import { InvalidDiceExpressionError } from './dice.error';
 export const DICE_WAVE_GAP_MS = 300;
 /** How long the "…" lasts on a roll with no 3D model at all (only d7, d2…). */
 export const DICE_REVEAL_WITHOUT_MODEL_MS = 800;
+
+/** How long a mixed face waits for its pick before it counts nothing. */
+export const DICE_CHOICE_WINDOW_MS = 5 * 60_000;
+/** The catalog of a roll that names no custom die: nothing is read. */
+export const NO_CUSTOM_DICE: DiceCustomCatalog = Object.freeze({ dice: [], symbols: [] });
+
+/** A custom term of a roll: its piece (from 0), the piece as written and the code as written. */
+export type CustomTermAt = Readonly<{ part: number; expression: string; code: string }>;
 
 /** Who may see a roll whole: the whole table, or the masters (and the roller). */
 export type DiceVisibility = 'public' | 'masters';
@@ -60,8 +70,32 @@ function requirePartReadable(expression: string, index: number): void {
   }
 }
 
+/** Every custom term of a roll (already readable), in piece and term order.
+ *
+ *  Example: `customTermsOf(['1d20', '2dL8']) // [{ part: 1, expression: '2dL8', code: 'L8' }]` */
+export function customTermsOf(expressions: readonly string[]): CustomTermAt[] {
+  return expressions.flatMap((expression, part) =>
+    parseDiceExpression(expression).flatMap((term) =>
+      term.kind === 'custom' ? [{ part, expression, code: term.code }] : [],
+    ),
+  );
+}
+
+/** Throws `INVALID_DICE_EXPRESSION` naming the piece (from 1) of the first code the table lacks.
+ *
+ *  Example: `requireKnownCustomDice(customTermsOf(['2dX']), resolve)` → throws "part 1 ("2dX") cannot be read: Custom die 'X' does not exist at this table." */
+export function requireKnownCustomDice(
+  terms: readonly CustomTermAt[],
+  resolve: CustomDieResolver,
+): void {
+  const unknown = terms.find((term) => resolve(term.code) === null);
+  if (!unknown) return;
+  const reason = `Custom die '${unknown.code}' does not exist at this table.`;
+  throw new InvalidDiceExpressionError(unknown.part + 1, unknown.expression, reason);
+}
+
 /** The models of one wave, in request order: a die with a 3D shape takes one model (the d100
- *  two: tens and units) while the roll stays within `max` (20, the contract's
+ *  two: tens and units; a custom die the one of its shape, whose faces are its `sides`) while the roll stays within `max` (20, the contract's
  *  `DICE_THROW_MODELS_MAX`); the rest is drawn by crypto. `used` are the models of the earlier
  *  waves.
  *

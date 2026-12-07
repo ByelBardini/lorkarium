@@ -49,6 +49,7 @@ import { useDiceSound } from '@/features/dice/use-dice-sound';
 import { DiceRollNotice } from '@/features/dice/dice-roll-notice';
 import type { DicePreferencesStore } from '@/stores/dice-preferences-store';
 import type { DiceCommands } from '@/services/dice-commands';
+import type { CustomDiceSources } from '@/stores/custom-dice-store';
 import type { SavedRollsApi } from '@/services/saved-rolls-api';
 import type { SavedTokensApi } from '@/services/saved-tokens-api';
 import type { ChatCommands } from '@/services/chat-commands';
@@ -149,6 +150,8 @@ export type PlayRoomPageProps = Readonly<{
   dice: DiceCommands;
   savedRolls: SavedRollsApi;
   savedTokens: SavedTokensApi;
+  /** The table's own dice ("Dados da mesa" in the tray). */
+  customDice: CustomDiceSources;
   diceClock: InteractionClock;
   /** The chat at the foot of the board: `chat:send` (the rest it shares with "Dados"). */
   chat: ChatCommands;
@@ -578,6 +581,7 @@ export function PlayRoomPage(props: PlayRoomPageProps): React.JSX.Element {
                   services: {
                     dice: props.dice,
                     savedRolls: props.savedRolls,
+                    customDice: props.customDice,
                     diceClock: props.diceClock,
                   },
                 }}

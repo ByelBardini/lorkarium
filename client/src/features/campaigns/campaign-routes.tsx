@@ -24,6 +24,7 @@ import { SheetRoomProvider } from '@/features/sheets/sheet-room';
 import type { SheetRoomServices } from '@/features/sheets/sheet-room-context';
 import { LIBRARY_PATH, libraryRoute, TABLE_ROUTE_ID } from '@/features/library/library-route';
 import { CONDITIONS_PATH, conditionsRoute } from '@/features/conditions/conditions-route';
+import { CUSTOM_DICE_PATH, customDiceRoute } from '@/features/custom-dice/custom-dice-route';
 import { CampaignOverview } from './campaign-overview';
 import { CAMPAIGN_SETTINGS_PATH, campaignSettingsRoute } from './campaign-settings-route';
 import { CampaignTableErrorPage } from './campaign-table-page';
@@ -55,7 +56,8 @@ export function campaignDetailRoute(
 
 /** The play room at `/campaigns/:campaignId/table`, with the rail compact around it, the
  *  library (`…/table/library`) as a drawer over its board and the settings (`…/table/settings`)
- *  and the conditions (`…/table/conditions`), master only, as child pages covering it: the room
+ *  the conditions (`…/table/conditions`) and the custom dice (`…/table/custom-dice`), master only,
+ *  as child pages covering it: the room
  *  stays mounted, so the table stays open.
  *
  *  Example: `{ id: 'shell', children: [...homeRoutes(deps), campaignTableRoute(deps)] }` */
@@ -73,6 +75,7 @@ export function campaignTableRoute(deps: AppDependencies): RouteObject {
       libraryRoute(deps),
       campaignSettingsRoute(deps),
       conditionsRoute(deps),
+      customDiceRoute(deps),
     ],
   };
 }
@@ -153,6 +156,7 @@ function tableRoute({
   dice,
   savedRolls,
   savedTokens,
+  customDice: customDiceSources,
   diceClock,
   chat,
   chatWindowHost,
@@ -172,12 +176,13 @@ function tableRoute({
   };
   return function TableRoute(): React.JSX.Element {
     const { campaign } = useLoaderData<CampaignLoaderData>();
-    // The settings and conditions pages cover the room instead of replacing it: the board and the live session
+    // The settings, conditions and custom dice pages cover the room instead of replacing it: the board and the live session
     // stay up underneath (the master stays online). `invisible`, not `hidden`: the board keeps its
     // size (the renderer measures it), while nothing in it is seen, read or focused.
     const settings = useMatch(CAMPAIGN_SETTINGS_PATH);
     const conditions = useMatch(CONDITIONS_PATH);
-    const covered = settings !== null || conditions !== null;
+    const customDice = useMatch(CUSTOM_DICE_PATH);
+    const covered = settings !== null || conditions !== null || customDice !== null;
     // The library is drawn inside the room, over its board; the pages are drawn over the room.
     const library = useMatch(LIBRARY_PATH) !== null;
     // Another table is another screen: its own pending presence, not the previous one's.
@@ -214,6 +219,7 @@ function tableRoute({
                       dice={dice}
                       savedRolls={savedRolls}
                       savedTokens={savedTokens}
+                      customDice={customDiceSources}
                       diceClock={diceClock}
                       chat={chat}
                       chatWindowHost={chatWindowHost}

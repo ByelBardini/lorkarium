@@ -1,6 +1,6 @@
 import { CONDITION_DESCRIPTION_MAX_LENGTH, CONDITION_NAME_MAX_LENGTH } from '@lorkarium/contracts';
 import { LoaderCircleIcon } from 'lucide-react';
-import { useId, useState, type FormEvent, type KeyboardEvent, type ReactNode } from 'react';
+import { useId, useState, type FormEvent, type ReactNode } from 'react';
 import { FormField } from '@/components/form-field';
 import { ImagePicker } from '@/components/image-picker';
 import { featureGate } from '@/features/plans/plan-gate';
@@ -8,6 +8,7 @@ import { usePlanLimits } from '@/features/plans/use-plan-limits';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
+import { cancelOnEscape } from '@/lib/form-escape';
 import { ConditionIconField } from '@/features/combat/condition-icon-field';
 import { ConditionLookField } from '@/features/combat/condition-look-field';
 import { ConditionTagPreview } from '@/features/combat/condition-tag';
@@ -118,15 +119,6 @@ function submitOf(
       }));
     });
   };
-}
-
-// Esc from a popover of the form (the icon list) is the popover's: it is portaled, so its keys
-// still bubble here through React but not through the DOM.
-function cancelOnEscape(event: KeyboardEvent<HTMLFormElement>, giveUp?: () => void): void {
-  if (event.key !== 'Escape' || !giveUp) return;
-  if (!(event.target instanceof Node) || !event.currentTarget.contains(event.target)) return;
-  event.preventDefault();
-  giveUp();
 }
 
 type FormHeaderProps = Readonly<{

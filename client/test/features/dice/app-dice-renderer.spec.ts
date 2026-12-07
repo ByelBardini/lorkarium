@@ -32,3 +32,9 @@ describe('APP_DICE_LOOK', () => {
     expect(APP_DICE_LOOK.textureUrlOf('3f2a')).toBe('/api/dice-textures/3f2a');
   });
 });
+
+describe('APP_DICE_LOOK.faceImageUrlOf', () => {
+  it('a face image is the asset of the same origin', () => {
+    expect(APP_DICE_LOOK.faceImageUrlOf?.('9b1c')).toBe('/api/assets/9b1c');
+  });
+});

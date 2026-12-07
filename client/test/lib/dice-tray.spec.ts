@@ -3,6 +3,7 @@ import {
   EMPTY_TRAY,
   EMPTY_TRAY_CHOICE,
   addCustomDie,
+  addCustomDieByCode,
   addDie,
   addModifier,
   appliedModeOf,
@@ -10,6 +11,7 @@ import {
   clearTray,
   isTrayEmpty,
   isTrayRollable,
+  removeCustomDie,
   removeDie,
   rollAspectOf,
   savedRollPartsOf,
@@ -17,11 +19,14 @@ import {
   toRollParts,
   trayAdvantageBlockOf,
   withTray,
+  trayCustomCountsOf,
   trayDieCountsOf,
   trayModifierOf,
   trayProblemOf,
 } from '@/lib/dice-tray';
+import { customDieResolverOf } from '@lorkarium/game-core';
 import { ACERTO } from '../support/dice-fixtures';
+import { FATE } from '../support/custom-dice-fakes';
 
 describe('addDie', () => {
   it('a d20 on an empty tray is a loose 1d20', () => {
@@ -317,5 +322,81 @@ describe('rollAspectOf', () => {
 
   it('a window without height falls back to 1', () => {
     expect(rollAspectOf({ width: 800, height: 0 })).toBe(1);
+  });
+});
+
+describe('addModifier with a die of the table', () => {
+  it('a modifier keeps the custom die: 2dF with +1 is 2dF+1 (regression: the custom term was dropped)', () => {
+    expect(addModifier(setLoose(EMPTY_TRAY, '2dF'), 1).loose).toBe('2dF+1');
+  });
+});
+
+describe('addCustomDieByCode', () => {
+  it('a die of the table on an empty tray is 1dL8', () => {
+    expect(addCustomDieByCode(EMPTY_TRAY, 'L8').loose).toBe('1dL8');
+  });
+
+  it('a second one grows it: 1dL8 → 2dL8, whatever the case written', () => {
+    expect(addCustomDieByCode(setLoose(EMPTY_TRAY, '1dl8'), 'L8').loose).toBe('2dl8');
+  });
+
+  it('it comes before the numbers, beside the plain dice: 1d6+2 with dF is 1d6+1dF+2', () => {
+    expect(addCustomDieByCode(setLoose(EMPTY_TRAY, '1d6+2'), 'F').loose).toBe('1d6+1dF+2');
+  });
+
+  it('an unreadable text gets it appended', () => {
+    expect(addCustomDieByCode(setLoose(EMPTY_TRAY, '1d'), 'F').loose).toBe('1d+1dF');
+  });
+});
+
+describe('removeCustomDie', () => {
+  it('takes one off: 2dL8 → 1dL8, and the last one drops the term', () => {
+    const two = setLoose(EMPTY_TRAY, '2dL8+1');
+    expect(removeCustomDie(two, 'L8').loose).toBe('1dL8+1');
+    expect(removeCustomDie(removeCustomDie(two, 'l8'), 'L8').loose).toBe('+1');
+  });
+
+  it('without that die, or unreadable, the same tray comes back', () => {
+    const tray = setLoose(EMPTY_TRAY, '1dF');
+    expect(removeCustomDie(tray, 'L8')).toBe(tray);
+    const unreadable = setLoose(EMPTY_TRAY, '1dF+');
+    expect(removeCustomDie(unreadable, 'F')).toBe(unreadable);
+  });
+});
+
+describe('trayCustomCountsOf', () => {
+  it('counts the loose custom dice by code in lower case: 2dL8+1dF+1dl8 → l8 3, f 1', () => {
+    const counts = trayCustomCountsOf(setLoose(EMPTY_TRAY, '2dL8+1dF+1dl8+1d20'));
+    expect([...counts]).toEqual([
+      ['l8', 3],
+      ['f', 1],
+    ]);
+  });
+
+  it('an unreadable or empty text counts none', () => {
+    expect(trayCustomCountsOf(setLoose(EMPTY_TRAY, '2dF+')).size).toBe(0);
+    expect(trayCustomCountsOf(EMPTY_TRAY).size).toBe(0);
+  });
+});
+
+describe('trayProblemOf with the table’s dice', () => {
+  const resolve = customDieResolverOf([FATE]);
+
+  it('a code the table lacks is the game-core’s error of that part and term', () => {
+    const tray = setLoose(EMPTY_TRAY, '1d6+2dX');
+    expect(trayProblemOf(tray, resolve)?.message).toBe(
+      "Dice part 0 ('1d6+2dX'): Custom die 'X' does not exist at this table (term at position 4).",
+    );
+    expect(isTrayRollable(tray, resolve)).toBe(false);
+  });
+
+  it('a code the table has rolls, in any case', () => {
+    const tray = setLoose(EMPTY_TRAY, '4df+1');
+    expect(trayProblemOf(tray, resolve)).toBeNull();
+    expect(isTrayRollable(tray, resolve)).toBe(true);
+  });
+
+  it('without the table’s dice (catalog not loaded) only the notation is read', () => {
+    expect(trayProblemOf(setLoose(EMPTY_TRAY, '2dX'))).toBeNull();
   });
 });

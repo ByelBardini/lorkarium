@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   DICE_ASPECT_MAX,
+  DICE_EVENTS,
   DICE_ASPECT_MIN,
   DICE_EXPRESSION_MAX_LENGTH,
   DICE_ROLL_LABEL_MAX_LENGTH,
@@ -315,6 +316,156 @@ describe('diceRolledDto', () => {
     const die = { sides: 6, value: 3, status: 'lost' };
 
     expect(diceRolledDto.safeParse(eventWithDie(die, null)).success).toBe(false);
+  });
+});
+
+const SUCESSO_ID = '7f6e5d4c-3b2a-4f1e-8d0c-9b8a7f6e5d4c';
+const FALHA_ID = '8a7f6e5d-4c3b-4a2f-9e1d-0c9b8a7f6e5d';
+const SUCESSO = { id: SUCESSO_ID, name: 'Sucesso', color: 'gold', cancels: FALHA_ID };
+const FALHA = { id: FALHA_ID, name: 'Falha', color: 'violet', cancels: SUCESSO_ID };
+const PLUS = { label: '+', imageAssetId: null, options: [{ symbols: [], value: 1 }] };
+const BLANK = { label: '', imageAssetId: null, options: [] };
+const FATE_COPY = {
+  code: 'F',
+  name: 'Fate',
+  shape: 'd6',
+  faces: [PLUS, PLUS, BLANK, BLANK, PLUS, BLANK],
+};
+const SUCCESS_TALLY = {
+  raw: { [SUCESSO_ID]: 2, [FALHA_ID]: 1 },
+  net: { [SUCESSO_ID]: 1 },
+  value: 1,
+  pending: 0,
+};
+
+function customEvent(die: Record<string, unknown>, overrides: Record<string, unknown> = {}) {
+  const part = { label: null, expression: '1dF', total: 1, dice: [die], tally: SUCCESS_TALLY };
+  return rolledEvent({
+    parts: [part],
+    throw: null,
+    customDice: [FATE_COPY],
+    customSymbols: [SUCESSO, FALHA],
+    choice: null,
+    ...overrides,
+  });
+}
+
+const FATE_DIE = { sides: 6, value: 1, status: 'kept', custom: { die: 0, face: 0 } };
+// Points at no copy, so a copy's own shape is what decides.
+const BLANK_DIE = { sides: 6, value: 3, status: 'kept' };
+
+describe('diceRolledDto with custom dice', () => {
+  it('a die pointing at its copy and face, with the symbols and the part tally, is accepted', () => {
+    const event = customEvent(FATE_DIE);
+
+    expect(diceRolledDto.parse(event)).toEqual(event);
+  });
+
+  it('a mixed face still waiting carries the choice and when it closes', () => {
+    const choice = { pending: true, closesAt: '2026-10-25T12:05:00.000Z' };
+
+    expect(diceRolledDto.parse(customEvent(FATE_DIE, { choice })).choice).toEqual(choice);
+  });
+
+  it('a choice that is not pending is refused: no choice is null', () => {
+    const choice = { pending: false, closesAt: AT };
+
+    expect(diceRolledDto.safeParse(customEvent(FATE_DIE, { choice })).success).toBe(false);
+  });
+
+  it('a die pointing past the custom dice copies is refused citing the index', () => {
+    const die = { ...FATE_DIE, custom: { die: 2, face: 0 } };
+
+    const messages = messagesOf(diceRolledDto.safeParse(customEvent(die)));
+
+    expect(messages).toEqual(['custom die 2 is invalid; expected an index below 1 custom dice']);
+  });
+
+  it('a custom die on a roll without copies is refused', () => {
+    const event = customEvent(FATE_DIE, { customDice: undefined });
+
+    const messages = messagesOf(diceRolledDto.safeParse(event));
+
+    expect(messages).toEqual(['custom die 0 is invalid; expected an index below 0 custom dice']);
+  });
+
+  it('a face past the faces of the copy is refused citing both', () => {
+    const die = { ...FATE_DIE, custom: { die: 0, face: 6 } };
+
+    const messages = messagesOf(diceRolledDto.safeParse(customEvent(die)));
+
+    expect(messages).toEqual(['custom die 0 face 6 is invalid; expected an index below 6 faces']);
+  });
+
+  it('eleven copies are refused: a roll has at most ten parts', () => {
+    const customDice = Array.from({ length: 11 }, () => FATE_COPY);
+
+    expect(diceRolledDto.safeParse(customEvent(FATE_DIE, { customDice })).success).toBe(false);
+  });
+
+  it('a copy carrying the catalog id is refused: the copy stands apart from the catalog', () => {
+    const customDice = [{ ...FATE_COPY, id: SUCESSO_ID }];
+
+    expect(diceRolledDto.safeParse(customEvent(FATE_DIE, { customDice })).success).toBe(false);
+  });
+
+  it.each(['code', 'name', 'shape', 'faces'])('a copy without its %s is refused', (key) => {
+    const copy: Record<string, unknown> = { ...FATE_COPY };
+    delete copy[key];
+
+    expect(diceRolledDto.safeParse(customEvent(BLANK_DIE, { customDice: [copy] })).success).toBe(
+      false,
+    );
+  });
+
+  it.each([
+    ['a negative raw count', { ...SUCCESS_TALLY, raw: { [SUCESSO_ID]: -1 } }],
+    ['a fractional net count', { ...SUCCESS_TALLY, net: { [SUCESSO_ID]: 1.5 } }],
+    ['a count keyed by a non-id', { ...SUCCESS_TALLY, net: { sucesso: 1 } }],
+    ['a fractional value', { ...SUCCESS_TALLY, value: 0.5 }],
+    ['a negative pending', { ...SUCCESS_TALLY, pending: -1 }],
+  ])('a part tally with %s is refused', (_label, tally) => {
+    const part = { label: null, expression: '1dF', total: 1, dice: [FATE_DIE], tally };
+
+    expect(diceRolledDto.safeParse(customEvent(FATE_DIE, { parts: [part] })).success).toBe(false);
+  });
+
+  it('a negative value is accepted: the − of a Fate die sums below zero', () => {
+    const tally = { raw: {}, net: {}, value: -3, pending: 0 };
+    const part = { label: null, expression: '3dF', total: -3, dice: [FATE_DIE], tally };
+
+    expect(diceRolledDto.safeParse(customEvent(FATE_DIE, { parts: [part] })).success).toBe(true);
+  });
+
+  it('the ack carries the copies too, so the roller reads the faces without the event', () => {
+    const { parts, total, settlesInMs } = customEvent(FATE_DIE);
+    const success = {
+      ok: true,
+      rollId: ROLL_ID,
+      parts,
+      total,
+      settlesInMs,
+      customDice: [FATE_COPY],
+      customSymbols: [SUCESSO, FALHA],
+      choice: null,
+    };
+
+    expect(diceRollAckDto.parse(success)).toEqual(success);
+  });
+
+  it('an ack whose die points past its copies is refused citing the index', () => {
+    const { parts, total, settlesInMs } = customEvent(FATE_DIE);
+    const success = { ok: true, rollId: ROLL_ID, parts, total, settlesInMs, customDice: [] };
+
+    const messages = messagesOf(diceRollAckDto.safeParse(success));
+
+    expect(messages).toEqual(['custom die 0 is invalid; expected an index below 0 custom dice']);
+  });
+});
+
+describe('DICE_EVENTS', () => {
+  it('the mixed-face choice travels as dice:choose and dice:chosen', () => {
+    expect([DICE_EVENTS.choose, DICE_EVENTS.chosen]).toEqual(['dice:choose', 'dice:chosen']);
   });
 });
 

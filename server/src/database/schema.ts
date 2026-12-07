@@ -39,6 +39,11 @@ export {
   roundCycleVisibility,
   roundCycles,
 } from '../modules/round-cycles/round-cycles.po';
+export {
+  customDice,
+  customDieFaceAssets,
+  customDieSymbols,
+} from '../modules/custom-dice/custom-dice.po';
 export { drawingKind, drawings, strokeWidth } from '../modules/drawings/drawings.po';
 export { effectAreaKind, effectAreas } from '../modules/effect-areas/effect-areas.po';
 export { doorState, wallKind, wallShape, walls } from '../modules/walls/walls.po';

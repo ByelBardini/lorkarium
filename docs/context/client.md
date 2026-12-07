@@ -67,6 +67,8 @@ SPA React 19 + Vite 8 em `client/` (alias `@/*` → `src/*`). Tela em `src/featu
 | Backoffice · Comunicados: editor, prévia do server, teste, "Digite N", lista com progresso             | [`broadcasts.md`](broadcasts.md)                                |
 | Dados: rede, stores, 3D (conta e adaptador), e o índice da aba "Dados"                                 | [`dice.md`](client/dice.md)                                     |
 | Aba "Dados": bandeja, salvas em etiquetas, histórico em linhas, aviso sobre o tabuleiro                | [`dice-tab.md`](client/dice-tab.md)                             |
+| Dados da mesa na aba "Dados": linha da bandeja, resultado por símbolo, escolha das mistas              | [`dice-tab-mesa.md`](client/dice-tab-mesa.md)                   |
+| Página "Dados da mesa": símbolos, grade, editor em gaveta com faces e painel, estados e plano          | [`custom-dice.md`](client/custom-dice.md)                       |
 | Chat da mesa: rodapé (barra, gaveta, prévia, aviso), store de conversas, campo, feed, destino          | [`chat.md`](client/chat.md)                                     |
 | Janelas de Chat, Dados e Imagens: host, portal, controles e portais Radix                              | [`chat-janela.md`](client/chat-janela.md)                       |
 | Som do chat: menção e sussurro, asset CC0, intervalo, chave "Som do chat"                              | [`chat-som.md`](client/chat-som.md)                             |

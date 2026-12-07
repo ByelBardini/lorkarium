@@ -32,6 +32,7 @@ export const assetPurposeDto = z.enum([
   'sheet_template_asset',
   'chat_image',
   'round_cycle_phase',
+  'die_face',
 ]);
 
 export type AssetPurposeDto = z.infer<typeof assetPurposeDto>;
@@ -60,6 +61,8 @@ export const ASSET_MAX_SIDE: Readonly<Record<AssetPurposeDto, number>> = {
   chat_image: 2048,
   // A phase reaches ~150 px in the announcement (300 px on 2x screens), square like a condition.
   round_cycle_phase: 512,
+  // A face is a texture on a die a few cells wide; square, a GIF keeps its first frame.
+  die_face: 128,
 };
 
 /** The purposes the server cuts to a fixed aspect: the three images of a campaign. */

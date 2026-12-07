@@ -11,8 +11,10 @@ import {
   formatDiceExpression,
   parseDiceExpression,
   parseDiceParts,
+  startDiceRoll,
   withAdvantage,
   type AdvantageBlock,
+  type CustomDieResolver,
   type AdvantageMode,
   type DiceExpressionTerm,
   type NumberTerm,
@@ -66,6 +68,55 @@ export function addCustomDie(tray: DiceTray, sides: number): DiceTray {
   );
 }
 
+/** One more die of the table (`code`) on the loose piece: the same code grows (`1dL8` → `2dL8`,
+ *  any case), otherwise a new `1dCODE` comes before the numbers; an unreadable text gets it
+ *  appended.
+ *
+ *  Example: `addCustomDieByCode(EMPTY_TRAY, 'L8').loose // '1dL8'` */
+export function addCustomDieByCode(tray: DiceTray, code: string): DiceTray {
+  const terms = readableTermsOf(tray.loose);
+  if (terms === null) return { ...tray, loose: `${tray.loose}+1d${code}` };
+  const index = terms.findIndex((term) => isCustomDieOf(term, code));
+  const found = terms[index];
+  if (found?.kind === 'custom') {
+    return {
+      ...tray,
+      loose: looseTextOf(replacedAt(terms, index, [{ ...found, count: found.count + 1 }])),
+    };
+  }
+  return {
+    ...tray,
+    loose: looseTextOf(beforeNumbers(terms, { kind: 'custom', sign: 1, count: 1, code })),
+  };
+}
+
+/** One die of the table (`code`, any case) less, from the last term of it; the last one drops
+ *  the term. Without it, or with an unreadable text, the same tray comes back.
+ *
+ *  Example: `removeCustomDie(setLoose(EMPTY_TRAY, '1dF+1'), 'F').loose // '+1'` */
+export function removeCustomDie(tray: DiceTray, code: string): DiceTray {
+  const terms = readableTermsOf(tray.loose) ?? [];
+  const index = terms.findLastIndex((term) => isCustomDieOf(term, code));
+  const found = terms[index];
+  if (found?.kind !== 'custom') return tray;
+  const less = found.count === 1 ? [] : [{ ...found, count: found.count - 1 }];
+  return { ...tray, loose: looseTextOf(replacedAt(terms, index, less)) };
+}
+
+/** How many loose dice of the table the tray holds, by code in lower case (the table's codes are
+ *  unique ignoring case); an unreadable text counts none.
+ *
+ *  Example: `trayCustomCountsOf(setLoose(EMPTY_TRAY, '2dL8+1dl8')).get('l8') // 3` */
+export function trayCustomCountsOf(tray: DiceTray): ReadonlyMap<string, number> {
+  const counts = new Map<string, number>();
+  for (const term of readableTermsOf(tray.loose) ?? []) {
+    if (term.kind !== 'custom') continue;
+    const key = term.code.toLowerCase();
+    counts.set(key, (counts.get(key) ?? 0) + term.count);
+  }
+  return counts;
+}
+
 /** Sums `delta` to the loose piece's number (all its numbers become one); zero drops it.
  *
  *  Example: `addModifier(addModifier(EMPTY_TRAY, 1), 1).loose // '+2'` */
@@ -73,7 +124,7 @@ export function addModifier(tray: DiceTray, delta: number): DiceTray {
   const terms = readableTermsOf(tray.loose);
   const text = `${delta < 0 ? '-' : '+'}${Math.abs(delta)}`;
   if (terms === null) return { ...tray, loose: tray.loose + text };
-  const dice = terms.filter((term) => term.kind === 'dice');
+  const dice = terms.filter((term) => term.kind !== 'number');
   const sum = terms.reduce((total, term) => total + numberValueOf(term), 0) + delta;
   return { ...tray, loose: looseTextOf([...dice, ...numberTermsOf(sum)]) };
 }
@@ -117,21 +168,28 @@ export function isTrayEmpty(tray: DiceTray): boolean {
   return trayPartsOf(tray).length === 0;
 }
 
-/** Whether the tray has something to roll and every part of it reads.
+/** Whether the tray has something to roll and every part of it reads (`resolve`: the table's
+ *  dice, as in `trayProblemOf`).
  *
  *  Example: `isTrayRollable(setLoose(EMPTY_TRAY, '1d')) // false` */
-export function isTrayRollable(tray: DiceTray): boolean {
-  return !isTrayEmpty(tray) && trayProblemOf(tray) === null;
+export function isTrayRollable(tray: DiceTray, resolve?: CustomDieResolver): boolean {
+  return !isTrayEmpty(tray) && trayProblemOf(tray, resolve) === null;
 }
 
-/** The notation error that stops the roll (a part unreadable, too many parts or dice), if any.
+/** The notation error that stops the roll (a part unreadable, too many parts or dice, and with
+ *  the table's dice, a code the table lacks), if any. Without `resolve` (catalog not loaded) the
+ *  codes are left to the server.
  *
  *  Example: `trayProblemOf(setLoose(EMPTY_TRAY, '1d'))?.message // 'Expected the number of sides…'` */
-export function trayProblemOf(tray: DiceTray): DiceNotationError | null {
-  const parts = trayPartsOf(tray);
-  if (parts.length === 0) return null;
+export function trayProblemOf(
+  tray: DiceTray,
+  resolve?: CustomDieResolver,
+): DiceNotationError | null {
+  const expressions = trayPartsOf(tray).map((part) => part.expression);
+  if (expressions.length === 0) return null;
   try {
-    parseDiceParts(parts.map((part) => part.expression));
+    if (resolve === undefined) parseDiceParts(expressions);
+    else startDiceRoll(expressions, resolve);
     return null;
   } catch (error) {
     if (error instanceof DiceNotationError) return error;
@@ -172,10 +230,7 @@ export function removeDie(tray: DiceTray, sides: number): DiceTray {
   const found = terms[index];
   if (found?.kind !== 'dice') return tray;
   const less = found.count === 1 ? [] : [{ ...found, count: found.count - 1 }];
-  return {
-    ...tray,
-    loose: looseTextOf([...terms.slice(0, index), ...less, ...terms.slice(index + 1)]),
-  };
+  return { ...tray, loose: looseTextOf(replacedAt(terms, index, less)) };
 }
 
 /** The sum of the loose piece's numbers (`1d20+5-2` → 3); `null` while the text is unreadable.
@@ -258,10 +313,28 @@ function withOneMoreDie(terms: DiceExpressionTerm[], sides: number): DiceExpress
   if (found?.kind === 'dice') {
     return terms.map((term, at) => (at === index ? { ...found, count: found.count + 1 } : term));
   }
+  return beforeNumbers(terms, { kind: 'dice', sign: 1, count: 1, sides });
+}
+
+function beforeNumbers(
+  terms: readonly DiceExpressionTerm[],
+  die: DiceExpressionTerm,
+): DiceExpressionTerm[] {
   const firstNumber = terms.findIndex((term) => term.kind === 'number');
   const at = firstNumber === -1 ? terms.length : firstNumber;
-  const die: DiceExpressionTerm = { kind: 'dice', sign: 1, count: 1, sides };
   return [...terms.slice(0, at), die, ...terms.slice(at)];
+}
+
+function replacedAt(
+  terms: readonly DiceExpressionTerm[],
+  index: number,
+  replacement: readonly DiceExpressionTerm[],
+): DiceExpressionTerm[] {
+  return [...terms.slice(0, index), ...replacement, ...terms.slice(index + 1)];
+}
+
+function isCustomDieOf(term: DiceExpressionTerm, code: string): boolean {
+  return term.kind === 'custom' && term.code.toLowerCase() === code.toLowerCase();
 }
 
 function numberValueOf(term: DiceExpressionTerm): number {

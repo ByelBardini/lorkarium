@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { customDieResolverOf } from '../../src/dice-notation-custom';
 import { continueDiceRoll, startDiceRoll, type DiceRollResult } from '../../src/dice-roll';
 import { countNaturalTwenties } from '../../src/dice/natural-twenty';
 
@@ -28,6 +29,17 @@ describe('countNaturalTwenties', () => {
 
   it('ignores a d100 showing 20', () => {
     expect(countNaturalTwenties(rolled(['1d100'], [20]))).toBe(0);
+  });
+
+  it('ignores a custom die worn on a d20 landing its 20th face', () => {
+    const blank = { label: '', options: [] };
+    const tableDie = { code: 'G', shape: 'd20' as const, faces: Array(20).fill(blank) };
+    const step = startDiceRoll(['1dG'], customDieResolverOf([tableDie]));
+    if (step.kind !== 'pending') throw new Error(`Expected a pending roll, got ${step.kind}`);
+    const done = continueDiceRoll(step.state, [20]);
+    if (done.kind !== 'done') throw new Error(`Expected a finished roll, got ${done.kind}`);
+
+    expect(countNaturalTwenties(done.result)).toBe(0);
   });
 
   it('is zero for a roll without a d20', () => {

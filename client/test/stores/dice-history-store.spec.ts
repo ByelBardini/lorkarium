@@ -8,6 +8,7 @@ import {
   type DiceHistoryStore,
 } from '@/stores/dice-history-store';
 import { QUELM, VHARN } from '../support/campaigns-api-fake';
+import { FALHA_ID, SUCESSO_ID, lorkChosen, lorkRolled } from '../support/custom-dice-fakes';
 import { biaRolled, biaRolledKept, biaRolledSecretly, rollIdOf } from '../support/dice-fixtures';
 import { StorageFake } from '../support/storage-fake';
 import { biaJoined } from '../support/table-session-fixtures';
@@ -154,6 +155,120 @@ describe('dice history store', () => {
       store.getState().apply({ kind: 'diceRolled', event: biaRolled() }, 1000);
 
       expect(heard).toEqual([]);
+    });
+  });
+
+  describe('custom dice and the mixed choice', () => {
+    const CLOSES_AT_MS = Date.parse('2026-10-25T20:05:00.000Z');
+    const CHOSEN_TALLY = lorkChosen().parts[0]?.tally;
+
+    function rolledLork() {
+      store.getState().apply({ kind: 'diceRolled', event: lorkRolled() }, 1000);
+    }
+
+    function keptEvent() {
+      const [entry] = store.getState().entries;
+      if (entry?.kind !== 'rolled')
+        throw new Error(`entry ${String(entry?.kind)}: expected rolled`);
+      return entry.event;
+    }
+
+    it('a roll of custom dice keeps the face of each die, the copies and the open choice', () => {
+      rolledLork();
+      expect(keptEvent()).toEqual(lorkRolled());
+    });
+
+    it('a new store (an F5) reads the faces and the tally back', () => {
+      rolledLork();
+      const reread = createDiceHistoryStore({ campaignId: VHARN.id, storage }).getState().entries;
+      expect(reread.map((entry) => entry.event)).toEqual([lorkRolled()]);
+    });
+
+    it('dice:chosen swaps the tally of each part and closes the choice of that roll', () => {
+      rolledLork();
+      store.getState().apply({ kind: 'diceChosen', event: lorkChosen() }, 2000);
+
+      expect(keptEvent().parts[0]?.tally).toEqual(CHOSEN_TALLY);
+      expect(keptEvent().parts[0]?.tally?.net).toEqual({ [SUCESSO_ID]: 1 });
+      expect(keptEvent().choice).toBeNull();
+    });
+
+    it('dice:chosen leaves the faces, the total and the receipt as they were', () => {
+      rolledLork();
+      store.getState().apply({ kind: 'diceChosen', event: lorkChosen() }, 2000);
+
+      const [entry] = store.getState().entries;
+      expect(entry?.receivedAtMs).toBe(1000);
+      expect(keptEvent().parts[0]?.dice).toEqual(lorkRolled().parts[0]?.dice);
+      expect(keptEvent().total).toBe(lorkRolled().total);
+    });
+
+    it('dice:chosen is stored: an F5 reads the chosen tally back', () => {
+      rolledLork();
+      store.getState().apply({ kind: 'diceChosen', event: lorkChosen() }, 2000);
+
+      const reread = createDiceHistoryStore({ campaignId: VHARN.id, storage }).getState().entries;
+      expect(reread[0]?.event).toEqual(keptEvent());
+    });
+
+    it('a part chosen as null keeps no tally', () => {
+      rolledLork();
+      const chosen = lorkChosen({ parts: [{ tally: null }] });
+      store.getState().apply({ kind: 'diceChosen', event: chosen }, 2000);
+
+      expect(keptEvent().parts[0]).not.toHaveProperty('tally');
+    });
+
+    it('dice:chosen of an unknown roll, or of another table, changes nothing', () => {
+      rolledLork();
+      const before = store.getState().entries;
+
+      store
+        .getState()
+        .apply({ kind: 'diceChosen', event: lorkChosen({ rollId: rollIdOf(9) }) }, 2000);
+      store
+        .getState()
+        .apply({ kind: 'diceChosen', event: lorkChosen({ campaignId: QUELM.id }) }, 2000);
+
+      expect(store.getState().entries).toBe(before);
+    });
+
+    it('dice:chosen does not reach onNewEntry: it is no new roll', () => {
+      rolledLork();
+      const heard: DiceHistoryEntry[] = [];
+      store.getState().onNewEntry((entry) => heard.push(entry));
+
+      store.getState().apply({ kind: 'diceChosen', event: lorkChosen() }, 2000);
+
+      expect(heard).toEqual([]);
+    });
+
+    it('expireChoices past closesAt closes the choice and the mixed face keeps counting nothing', () => {
+      rolledLork();
+      store.getState().expireChoices(CLOSES_AT_MS);
+
+      expect(keptEvent().choice).toBeNull();
+      expect(keptEvent().parts[0]?.tally).toEqual(lorkRolled().parts[0]?.tally);
+      expect(keptEvent().parts[0]?.tally?.raw).not.toHaveProperty(FALHA_ID);
+    });
+
+    it('expireChoices before closesAt leaves the choice open', () => {
+      rolledLork();
+      const before = store.getState().entries;
+
+      store.getState().expireChoices(CLOSES_AT_MS - 1);
+
+      expect(store.getState().entries).toBe(before);
+      expect(keptEvent().choice).toEqual(lorkRolled().choice);
+    });
+
+    it('an expired choice is stored closed', () => {
+      rolledLork();
+      store.getState().expireChoices(CLOSES_AT_MS);
+
+      const reread = createDiceHistoryStore({ campaignId: VHARN.id, storage }).getState().entries;
+      const [entry] = reread;
+      expect(entry?.kind === 'rolled' && entry.event.choice).toBeNull();
     });
   });
 });

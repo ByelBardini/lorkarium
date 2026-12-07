@@ -44,6 +44,7 @@ export function WorkspaceSheetTemplate({
           documentPorts={{
             sources: { library: deps.libraryApi, documents: deps.documentsApi },
             campaignId: entry.campaign.id,
+            customDice: deps.customDice,
           }}
           now={deps.now}
         />

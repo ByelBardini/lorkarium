@@ -59,6 +59,7 @@ Personalizações da conta (plano **da pessoa**, não do dono da mesa): o `Profi
 
 ## Condições, dados e rolagens salvas
 
+- Dados personalizados por mesa (`customDice`: Grátis e Apoiador 0, Narrador 5, Lenda 20, Amigo do Dono 50 = teto técnico): `CustomDiceService` conta os dados da mesa sob o `lockWithOwner` (`requireRoom`); editar o dado além do teto é `readOnly` (`requireEditable` pela posição em `listOf`), apagar passa, rolar segue livre; no Amigo do Dono o 51º é `CUSTOM_DICE_LIMIT`. O `customDice` está no `PlanEditableResource`. Provado em `custom-dice-plan-limit.spec.ts` ([`custom-dice.md`](custom-dice.md)).
 - Fluxo da mesa (personagens, lista de condições): `CharactersDao.lockVersion` traz o dono (`CharactersLockPo` `{ version, owner }`, trava só a mesa), e `LockedCharacters.owner` chega a toda obra do `inLockedCharacters`/`lockCharacters`/`inLockedGridWithCharacters`: `effectiveLimitsOf(locked.owner)`. É daí que a cor das condições (e qualquer checagem no `define`/`updateDefinition`) lê os limites; os comandos de condição num token (`apply`…) passam pela trava do grid.
 - Imagem de condição (`conditionImage`): `ConditionRulesBo.requireImageInPlan` no `define` e no `updateDefinition`; a imagem que a definição já tem fica ([`combat/campos-da-condicao.md`](combat/campos-da-condicao.md)).
 - Dados com física: `CampaignsDao.findOwnerPlan(campaignId)` (sem trava) a cada rolagem → `new DiceWavesBo(limits.maxDiceModelsPerRoll)`; o excedente sai do crypto ([`dice.md`](dice.md)).

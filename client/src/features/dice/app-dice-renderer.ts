@@ -6,13 +6,15 @@ import {
 import { diceNumberColorOf } from '@/lib/dice-number-color';
 import { diceTextureUrlOf } from '@/lib/dice-texture-url';
 import { memberColorNumber } from '@/lib/member-color';
+import { assetUrlOf } from '@/services/assets-api';
 
-/** The app's dice: the profile palette, the contrast rule of the numbers and the uploaded
- *  textures under `/api`. */
+/** The app's dice: the profile palette, the contrast rule of the numbers, the uploaded
+ *  textures and the faces' images (`die_face` assets) under `/api`. */
 export const APP_DICE_LOOK: DiceLook = {
   colorHex: memberColorNumber,
   numberColorOf: diceNumberColorOf,
   textureUrlOf: diceTextureUrlOf,
+  faceImageUrlOf: assetUrlOf,
 };
 
 /** The 3D dice of the app over the whole window. Imported by `import()` only, so the

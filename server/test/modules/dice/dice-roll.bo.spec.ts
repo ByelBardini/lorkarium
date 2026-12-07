@@ -1,11 +1,13 @@
 import { DICE_THROW_MODELS_MAX } from '@lorkarium/contracts';
-import type { DieRequest } from '@lorkarium/game-core';
+import { customDieResolverOf, type DieRequest } from '@lorkarium/game-core';
 import { describe, expect, it } from 'vitest';
 import type { DieThrowModel } from '../../../src/modules/dice/dice-physics.port';
 import {
   DiceWavesBo,
   audienceOf,
+  customTermsOf,
   modeledOf,
+  requireKnownCustomDice,
   requireReadableDice,
   revealDelayOf,
 } from '../../../src/modules/dice/dice-roll.bo';
@@ -56,6 +58,24 @@ describe('modeledOf', () => {
     const wave = [...requests(1, 100), ...requests(1, 6, 1)];
 
     expect(modeledOf(wave, 19, MAX)).toEqual([[], ['d6']]);
+  });
+
+  it('a custom die takes one model of its shape: dL8 throws a d8, dF a d6', () => {
+    const wave: DieRequest[] = [
+      { part: 0, term: 0, sides: 8, custom: 'L8' },
+      { part: 0, term: 1, sides: 6, custom: 'F' },
+    ];
+
+    expect(modeledOf(wave, 0, MAX)).toEqual([['d8'], ['d6']]);
+  });
+
+  it('custom dice count against the plan cap like any die: 8 slots, 9 dL8, the 9th by crypto', () => {
+    const wave = Array.from({ length: 9 }, () => ({ part: 0, term: 0, sides: 8, custom: 'L8' }));
+
+    const plans = modeledOf(wave, 0, 8);
+
+    expect(plans.slice(0, 8).every((plan) => plan.join() === 'd8')).toBe(true);
+    expect(plans[8]).toEqual([]);
   });
 });
 
@@ -143,6 +163,33 @@ describe('requireReadableDice', () => {
   it('a composition past 1000 dice is refused as the whole roll', () => {
     expect(() => requireReadableDice(['600d6', '401d6'])).toThrow(
       'the roll cannot be read: Dice roll has 1001 dice: expected at most 1000.',
+    );
+  });
+});
+
+describe('customTermsOf', () => {
+  it('lists each custom term with its piece (from 0) and the code as written', () => {
+    expect(customTermsOf(['1d20+5', '2dl8+1dF+1d6'])).toEqual([
+      { part: 1, expression: '2dl8+1dF+1d6', code: 'l8' },
+      { part: 1, expression: '2dl8+1dF+1d6', code: 'F' },
+    ]);
+  });
+
+  it('a roll of common dice has none', () => {
+    expect(customTermsOf(['1d20+5', '2d6'])).toEqual([]);
+  });
+});
+
+describe('requireKnownCustomDice', () => {
+  const fate = { code: 'F', shape: 'd6' as const, faces: [] };
+
+  it('a code the table lacks is INVALID_DICE_EXPRESSION naming its piece; one it has (any case) passes', () => {
+    const terms = customTermsOf(['4df', '1d6+2dX']);
+    const read = (): void => requireKnownCustomDice(terms, customDieResolverOf([fate]));
+
+    expect(read).toThrow(InvalidDiceExpressionError);
+    expect(read).toThrow(
+      `part 2 ("1d6+2dX") cannot be read: Custom die 'X' does not exist at this table.`,
     );
   });
 });

@@ -27,8 +27,10 @@ import {
   type SheetDocumentRead,
   type SheetDocumentSources,
 } from './sheet-bridge-documents';
+import { customDiceStoreOf, type CustomDiceSources } from '@/stores/custom-dice-store';
 import { localSheetViewSlot, type SheetViewSlot } from '@/stores/sheet-view-store';
 import { SHEET_DOCUMENT_READ_RATE, SHEET_VIEW_RATE, type SheetHostPort } from './sheet-bridge-host';
+import { listForSheet } from './sheet-bridge-custom-dice';
 import { savedRollMissing, trayAddAnswerOf } from './sheet-bridge-tray';
 import { createConsoleIntake, hostConsoleNoticeOf, type SheetConsoleSink } from './sheet-console';
 import { permissionRefusalOf } from './sheet-permissions';
@@ -38,11 +40,15 @@ export { SHEET_PREVIEW_BAR_ID, SHEET_PREVIEW_TOKEN_NAME } from '@/lib/sheet-prev
 const DICE_IN_PREVIEW = 'Prévia do editor: os dados só rolam na ficha de um token, na sala.';
 const PREVIEW_PIECE_ID = (): string => crypto.randomUUID();
 const DOCUMENTS_IN_PREVIEW = 'Prévia sem mesa: os documentos só são lidos com a mesa aberta.';
+const CUSTOM_DICE_IN_PREVIEW = 'Prévia sem mesa: os dados da mesa só são lidos com a mesa aberta.';
+const CHOICE_IN_PREVIEW = 'Prévia do editor: nada rola aqui, então não há face mista a escolher.';
 
-/** Where the preview reads the table's public documents (only reads: nothing changes there). */
+/** Where the preview reads the table's public documents and, with `customDice`, its custom dice
+ *  (only reads: nothing changes there). */
 export type SheetPreviewDocumentPorts = Readonly<{
   sources: SheetDocumentSources;
   campaignId: string;
+  customDice?: CustomDiceSources;
 }>;
 
 type Preview = {
@@ -147,6 +153,7 @@ function receive(preview: Preview, data: unknown): void {
   // The editor has no room keys to press.
   if (request.type === 'shortcut') return;
   if (isSheetDocumentRead(request)) return void readDocuments(preview, request);
+  if (request.type === 'dice.custom.list') return void listCustomDice(preview, request.requestId);
   if (request.type === 'view.set') return keepView(preview, request);
   const before = preview.data;
   const answer = answerOf(preview, request);
@@ -200,6 +207,18 @@ async function documentAnswerOf(preview: Preview, request: SheetDocumentRead): P
   return readSheetDocuments(sources, campaignId, request);
 }
 
+// The real table's catalog, as the room reads it; no table, no dice.
+async function listCustomDice(preview: Preview, requestId: string): Promise<void> {
+  const ports = preview.documents;
+  const sources = ports?.customDice;
+  if (!ports || !sources)
+    return postError(preview, requestId, 'PREVIEW_ONLY', CUSTOM_DICE_IN_PREVIEW);
+  const answer = await listForSheet(customDiceStoreOf(sources, ports.campaignId));
+  if (preview.disposed) return;
+  if (!answer.ok) return postError(preview, requestId, answer.code, answer.message);
+  postResult(preview, requestId, answer);
+}
+
 type Answer =
   | Readonly<{ ok: true; value?: SheetBridgeResultValueDto }>
   | Readonly<{ ok: false; code: string; message: string }>;
@@ -210,6 +229,8 @@ function answerOf(preview: Preview, request: SheetFrameRequestDto): Answer {
   if (undeclared) return { ok: false, ...undeclared };
   if (request.type === 'dice.roll' || request.type === 'dice.tray.roll')
     return { ok: false, code: 'PREVIEW_ONLY', message: DICE_IN_PREVIEW };
+  if (request.type === 'dice.choose')
+    return { ok: false, code: 'PREVIEW_ONLY', message: CHOICE_IN_PREVIEW };
   if (request.type === 'dice.tray.add') return addToTestTray(preview, request);
   if (request.type === 'dice.tray.addSaved') return savedRollMissing(request.savedRollId);
   if (request.type === 'dice.saved.list') return { ok: true, value: { rolls: [] } };

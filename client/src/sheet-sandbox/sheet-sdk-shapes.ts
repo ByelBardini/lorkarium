@@ -22,13 +22,75 @@ export interface SheetFrameRolledDie {
   readonly status: string;
   /** Only on a die counted against a target (`>=`, `<=`). */
   readonly success?: boolean;
+  /** Only on a custom die: its code (`L` of `2dL`) and the face that came up, both or neither. */
+  readonly custom?: string;
+  readonly face?: SheetFrameCustomFace;
+}
+
+/** One option of a custom face: symbols (by id) with their count and an optional value. */
+export interface SheetFrameCustomOption {
+  readonly symbols: ReadonlyArray<{ readonly symbolId: string; readonly count: number }>;
+  readonly value: number | null;
+}
+
+/** A custom face (`sheetFrameCustomFaceDto`, mirrored): 2 options = mixed, picked later. */
+export interface SheetFrameCustomFace {
+  readonly label: string;
+  readonly options: readonly SheetFrameCustomOption[];
+}
+
+/** The symbols of a roll's custom dice (`customDieTallyDto`, mirrored): counts by symbol id, raw
+ *  and net (pairs cancel 1 to 1), the values' sum and how many mixed faces wait for a pick. */
+export interface SheetFrameTally {
+  readonly raw: Readonly<Record<string, number>>;
+  readonly net: Readonly<Record<string, number>>;
+  readonly value: number;
+  readonly pending: number;
 }
 
 /** What `dice.roll` resolves with once the dice settle (`sheetFrameRollDto`, mirrored). */
 export interface SheetFrameRoll {
+  /** The roll's id, for `dice.choose`. */
+  readonly rollId?: string;
   readonly expression: string;
   readonly total: number;
   readonly dice: readonly SheetFrameRolledDie[];
+  /** Only with custom dice. */
+  readonly tally?: SheetFrameTally;
+}
+
+/** One pick of `dice.choose`: the option (0 or 1) of the mixed die at `die` of part `part`. */
+export interface SheetFrameChoicePick {
+  readonly part: number;
+  readonly die: number;
+  readonly option: 0 | 1;
+}
+
+/** What `dice.choose` resolves with: the final tally of each part (`null` without custom dice). */
+export interface SheetFrameChoice {
+  readonly parts: ReadonlyArray<{ readonly tally: SheetFrameTally | null }>;
+}
+
+/** A symbol of the table (`customDieSymbolDto`, mirrored): `cancels` is its pair's id. */
+export interface SheetFrameCustomSymbol {
+  readonly id: string;
+  readonly name: string;
+  readonly color: string;
+  readonly cancels: string | null;
+}
+
+/** What `dice.custom.list` resolves with (`sheetFrameCustomDiceDto`, mirrored). */
+export interface SheetFrameCustomDiceCatalog {
+  readonly symbols: readonly SheetFrameCustomSymbol[];
+  readonly dice: ReadonlyArray<{
+    readonly id: string;
+    readonly code: string;
+    readonly name: string;
+    readonly shape: string;
+    readonly faces: readonly SheetFrameCustomFace[];
+    /** Past the owner's plan: rolls, cannot be edited. */
+    readonly planLocked: boolean;
+  }>;
 }
 
 /** A piece the sheet sums to the room's tray (`dice.tray.add`). */
@@ -39,6 +101,7 @@ export interface SheetTrayPiece {
 
 /** What `dice.tray.roll` resolves with (`sheetFrameTrayRollDto`, mirrored): each part labeled. */
 export interface SheetFrameTrayRoll {
+  readonly rollId?: string;
   readonly total: number;
   readonly parts: ReadonlyArray<SheetFrameRoll & { readonly label: string | null }>;
 }
@@ -120,6 +183,10 @@ export interface LorkariumSdk {
   readonly dice: {
     /** Resolves with the roll once its dice settle on the table. */
     roll(request: SheetDiceRequest): Promise<SheetFrameRoll>;
+    /** Every mixed pick of one roll at once (the roller or a master, once). */
+    choose(rollId: string, picks: ReadonlyArray<SheetFrameChoicePick>): Promise<SheetFrameChoice>;
+    /** The table's custom dice and symbols. */
+    readonly custom: { list(): Promise<SheetFrameCustomDiceCatalog> };
     /** The room's "Montar rolagem" of who looks at the sheet: pieces summed, rolled together. */
     readonly tray: {
       add(piece: SheetTrayPiece): Promise<undefined>;

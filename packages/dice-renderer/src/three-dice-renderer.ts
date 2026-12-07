@@ -136,7 +136,8 @@ export class ThreeDiceRenderer implements DiceRenderer {
     if (this.shown.has(roll.rollId)) return;
     const played = playDiceThrow(roll.rollId, roll.throw, this.view.performance.now());
     const kinds = roll.throw.models.map((model) => model.kind);
-    const objects = this.meshes.rollObjects(kinds, roll.appearance);
+    const faces = roll.throw.models.map((model) => model.faces);
+    const objects = this.meshes.rollObjects(kinds, roll.appearance, faces);
     this.shown.add(roll.rollId);
     this.scene.add(objects.root);
     this.live.set(roll.rollId, { played, objects });

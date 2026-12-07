@@ -2,7 +2,9 @@ import type { DiceRollCommandDto, DiceRolledDto } from '@lorkarium/contracts';
 import {
   continueDiceRoll,
   countNaturalTwenties,
+  customDieResolverOf,
   startDiceRoll,
+  type CustomDieResolver,
   type DiceRollResult,
   type DieRequest,
 } from '@lorkarium/game-core';
@@ -13,13 +15,18 @@ import { CampaignNotFoundError } from '../campaigns/campaigns.error';
 import { memberAccessOf } from '../campaigns/member-access';
 import { effectiveLimitsOf } from '../plans/plan-limits.bo';
 import type { ProfilesDao } from '../profiles/profiles.dao';
+import type { DiceChoiceService } from './dice-choice.service';
+import type { DiceCustomCatalog, DiceCustomCatalogPort } from './dice-custom-catalog.port';
 import type { DicePhysicsPort } from './dice-physics.port';
 import type { DicePublisherPort } from './dice-publisher.port';
 import type { DiceStatsPort } from './dice-stats.port';
 import type { DiceRandomPort } from './dice-random.port';
 import {
   DiceWavesBo,
+  NO_CUSTOM_DICE,
   audienceOf,
+  customTermsOf,
+  requireKnownCustomDice,
   requireReadableDice,
   revealDelayOf,
   type DiceAudience,
@@ -31,9 +38,13 @@ export type DiceServiceDeps = Readonly<{
   /** The table owner's plan, read on every roll: it caps the modeled dice. */
   tables: Pick<CampaignsDao, 'findOwnerPlan'>;
   profiles: Pick<ProfilesDao, 'findById'>;
+  /** The table's custom dice and symbols, read on every roll that names one. */
+  customDice: DiceCustomCatalogPort;
   physics: DicePhysicsPort;
   random: DiceRandomPort;
   publisher: DicePublisherPort;
+  /** Holds the mixed faces of each roll until chosen, and closes the roller's previous one. */
+  choices: Pick<DiceChoiceService, 'hold'>;
   /** The roll and natural-20 counters of the account, added before the roll goes out. */
   stats: DiceStatsPort;
   clock: ClockPort;
@@ -44,7 +55,10 @@ type ThrownRoll = Readonly<{ result: DiceRollResult; waves: DiceWavesBo }>;
 
 /** What the roller hears back in the ack: the roll as `dice:rolled` has it, without the throw. */
 export type DiceRollOutcome = Readonly<
-  Pick<DiceRolledDto, 'rollId' | 'parts' | 'total' | 'settlesInMs'>
+  Pick<
+    DiceRolledDto,
+    'rollId' | 'parts' | 'total' | 'settlesInMs' | 'customDice' | 'customSymbols' | 'choice'
+  >
 >;
 
 /** The roll of the table: ephemeral, so it moves no version; only the account counters are kept. */
@@ -60,7 +74,10 @@ export class DiceService {
    *  Example: `const { rollId, total } = await diceService.roll(user.id, command)` */
   async roll(userId: string, command: DiceRollCommandDto): Promise<DiceRollOutcome> {
     const access = await memberAccessOf(this.deps.members, command.campaignId, userId);
-    const { result, waves } = this.throwAll(command, await this.maxModelsOf(command, userId));
+    const maxModels = await this.maxModelsOf(command, userId);
+    const catalog = await this.readableCatalogOf(command);
+    const resolve = customDieResolverOf(catalog.dice);
+    const { result, waves } = this.throwAll(command, maxModels, resolve);
     const profile = await this.deps.profiles.findById(userId);
     // Persist before publishing (spec §5.5): a secret roll counts too, the roller threw it.
     await this.deps.stats.addRoll(userId, countNaturalTwenties(result));
@@ -74,10 +91,28 @@ export class DiceService {
       indices: waves.indicesOf(),
       settlesInMs: revealDelayOf(waves.modelsOf()),
       at: this.deps.clock.now().toISOString(),
+      catalog,
     });
-    this.publish(event, audienceOf(command.visibility, userId, access.isMaster()));
-    const { rollId, parts, total, settlesInMs } = event;
-    return { rollId, parts, total, settlesInMs };
+    const audience = audienceOf(command.visibility, userId, access.isMaster());
+    // Held before it goes out: the roller may answer the event at once.
+    this.deps.choices.hold(event, audience);
+    this.publish(event, audience);
+    return ackOf(event);
+  }
+
+  // The pieces must read before the catalog is asked for; a roll of common dice reads nothing.
+  private async readableCatalogOf(command: DiceRollCommandDto): Promise<DiceCustomCatalog> {
+    const expressions = command.parts.map((part) => part.expression);
+    requireReadableDice(expressions);
+    const terms = customTermsOf(expressions);
+    if (terms.length === 0) return NO_CUSTOM_DICE;
+    const { campaignId } = command;
+    const [dice, symbols] = await Promise.all([
+      this.deps.customDice.listOf(campaignId),
+      this.deps.customDice.symbolsOf(campaignId),
+    ]);
+    requireKnownCustomDice(terms, customDieResolverOf(dice));
+    return { dice, symbols };
   }
 
   // Read from the database on every roll, never the socket's identity: a plan changed in the
@@ -89,11 +124,14 @@ export class DiceService {
     return effectiveLimitsOf(owner).maxDiceModelsPerRoll;
   }
 
-  private throwAll(command: DiceRollCommandDto, maxModels: number): ThrownRoll {
+  private throwAll(
+    command: DiceRollCommandDto,
+    maxModels: number,
+    resolve: CustomDieResolver,
+  ): ThrownRoll {
     const expressions = command.parts.map((part) => part.expression);
-    requireReadableDice(expressions);
     const waves = new DiceWavesBo(maxModels);
-    let step = startDiceRoll(expressions);
+    let step = startDiceRoll(expressions, resolve);
     while (step.kind === 'pending') {
       step = continueDiceRoll(step.state, this.throwWave(waves, step.requests, command.aspect));
     }
@@ -118,4 +156,11 @@ export class DiceService {
       this.deps.publisher.rolledSecretly(toDiceRolledSecretlyDto(event), audience);
     }
   }
+}
+
+// A roll of common dice answers as before custom dice existed: no empty copies nor choice.
+function ackOf(event: DiceRolledDto): DiceRollOutcome {
+  const { rollId, parts, total, settlesInMs, customDice, customSymbols, choice } = event;
+  const ack = { rollId, parts, total, settlesInMs };
+  return customDice === undefined ? ack : { ...ack, customDice, customSymbols, choice };
 }

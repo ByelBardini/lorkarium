@@ -1,12 +1,15 @@
 import { useId, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import type { CustomDieResolver } from '@lorkarium/game-core';
 import { setLoose, trayProblemOf, type DiceTray } from '@/lib/dice-tray';
 import { notationMessageOf } from './dice-messages';
 
 export type FormulaFieldProps = Readonly<{
   tray: DiceTray;
   onTray: (tray: DiceTray) => void;
+  /** The table's dice: a code the table lacks is an error here too. */
+  resolve?: CustomDieResolver | undefined;
   /** Enter in the field: rolls, when the tray can. */
   onEnter: () => void;
 }>;
@@ -30,10 +33,11 @@ const NOTATION_FLAGS: ReadonlyArray<NotationFlag> = [
  *  error live and "Como escrever?", which opens the table of examples.
  *
  *  Example: `<FormulaField tray={tray} onTray={setTray} onEnter={roll} />` */
-export function FormulaField({ tray, onTray, onEnter }: FormulaFieldProps): React.JSX.Element {
+export function FormulaField(props: FormulaFieldProps): React.JSX.Element {
+  const { tray, onTray, onEnter } = props;
   const id = useId();
   const [helpOpen, setHelpOpen] = useState(false);
-  const problem = trayProblemOf(tray);
+  const problem = trayProblemOf(tray, props.resolve);
   const message = problem === null ? null : notationMessageOf(problem.message);
   return (
     <div className="flex flex-col gap-1.5">

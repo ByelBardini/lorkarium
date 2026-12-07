@@ -27,6 +27,7 @@ export const assetPurpose = pgEnum('asset_purpose', [
   'campaign_banner',
   'chat_image',
   'round_cycle_phase',
+  'die_face',
 ]);
 // GIF is kept only for an aura (the processor refuses it for any other purpose); a WOFF2 font only
 // as an asset of a sheet template.

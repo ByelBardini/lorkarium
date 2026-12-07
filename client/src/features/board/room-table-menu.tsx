@@ -2,6 +2,7 @@ import type { CampaignDetailDto } from '@lorkarium/contracts';
 import {
   ChevronDownIcon,
   CopyIcon,
+  DicesIcon,
   LogOutIcon,
   SettingsIcon,
   ShieldAlertIcon,
@@ -169,6 +170,11 @@ function masterEntries(
       label: 'Condições da mesa',
       icon: TagIcon,
       onSelect: () => void navigate(`${table}/conditions`),
+    },
+    {
+      label: 'Dados da mesa',
+      icon: DicesIcon,
+      onSelect: () => void navigate(`${table}/custom-dice`),
     },
   ];
   const code = campaign.joinCode;

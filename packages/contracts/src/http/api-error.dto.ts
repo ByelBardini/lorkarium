@@ -13,6 +13,8 @@ export const apiErrorDto = z.strictObject({
   invitationId: z.uuid().optional(),
   /** `OWNS_SHARED_CAMPAIGNS`: the tables that keep the account from being deleted. */
   blockingCampaigns: z.array(blockingCampaignDto).optional(),
+  /** `SYMBOL_IN_USE`: the names of the table's dice whose faces still give the symbol. */
+  usedByDice: z.array(z.string()).optional(),
   /** `PLAN_LIMIT`: what passed the plan, its ceiling and the plan whose limits apply. */
   planLimit: planLimitDto.optional(),
 });

@@ -89,6 +89,24 @@ describe('createThreeDiceRenderer', () => {
     expect(gl.renders).toHaveLength(1);
   });
 
+  it('a model with faces is drawn with them: the custom d20 has one material per face', () => {
+    const roll = d20Roll();
+    const [model] = roll.throw.models;
+    const blank = {
+      bands: [{ color: null, fraction: 1, rank: 0 }],
+      label: '',
+      times: 1,
+      imageId: null,
+    } as const;
+    const faces = Array.from({ length: 20 }, () => blank);
+    renderer.show({ ...roll, throw: { ...roll.throw, models: [{ ...model!, faces }] } });
+    host.step(16);
+
+    const [root] = rollRootsOf(gl.renders.at(-1));
+    const body = root?.children[0]?.children[0];
+    expect(body instanceof three.Mesh && Array.isArray(body.material)).toBe(true);
+  });
+
   it('the same rollId twice is one roll on screen', () => {
     renderer.show(d20Roll());
     renderer.show(d20Roll());

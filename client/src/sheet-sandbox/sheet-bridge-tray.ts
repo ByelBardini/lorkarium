@@ -22,7 +22,7 @@ import {
   SHEET_BRIDGE_DONE,
   type SheetBridgeAnswer,
 } from './sheet-bridge-answer';
-import { diceRefusalOf, diceSettled, frameDiceOf } from './sheet-bridge-dice';
+import { diceRefusalOf, diceSettled, framePartOf } from './sheet-bridge-dice';
 
 /** The viewer's tray and saved rolls at the sheet's table; absent for a spectator (no tray). */
 export type SheetTrayTarget = Readonly<{
@@ -192,11 +192,10 @@ function visibilityOf(choice: TrayChoice): 'public' | 'masters' {
 }
 
 function trayRollOf(outcome: DiceRollOutcome): SheetFrameTrayRollDto {
+  const copies = outcome.customDice ?? [];
   const parts = outcome.parts.map((part) => ({
     label: part.label,
-    expression: part.expression,
-    total: part.total,
-    dice: frameDiceOf(part.dice),
+    ...framePartOf(part, copies),
   }));
-  return { total: outcome.total, parts };
+  return { rollId: outcome.rollId, total: outcome.total, parts };
 }
