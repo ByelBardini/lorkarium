@@ -18,8 +18,13 @@ export type FrameAspects = Readonly<Partial<Record<AssetPurpose, ImageAspect>>>;
 // The board fills a circle with the condition texture; a square one needs no mask, which would
 // break the GPU batch (docs/context/client/performance.md). Its square is always the centre.
 const CENTRED_SQUARE: ImageFrame = { aspect: { width: 1, height: 1 }, crop: null };
-// A round cycle phase shows in a square badge and announcement, like the condition.
-const SQUARE_PURPOSES: ReadonlySet<AssetPurpose> = new Set(['condition', 'round_cycle_phase']);
+// A round cycle phase shows in a square badge and announcement, like the condition; a die face
+// is a square texture on the die.
+const SQUARE_PURPOSES: ReadonlySet<AssetPurpose> = new Set([
+  'condition',
+  'round_cycle_phase',
+  'die_face',
+]);
 
 /** How large the server keeps an image sent for `purpose`.
  *

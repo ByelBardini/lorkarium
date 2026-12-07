@@ -61,6 +61,8 @@ import { SocketIoSessionPublisher } from '../infrastructure/session-publisher/so
 import { SocketIoBoardPublisher } from '../infrastructure/board-publisher/socket-io-board-publisher';
 import { SocketIoLibraryPublisher } from '../infrastructure/library-publisher/socket-io-library-publisher';
 import { SocketIoSheetPublisher } from '../infrastructure/sheet-publisher/socket-io-sheet-publisher';
+import { SocketIoCustomDicePublisher } from '../infrastructure/custom-dice-publisher/socket-io-custom-dice-publisher';
+import { createCustomDiceModule } from '../modules/custom-dice/custom-dice.plugin';
 import { createSheetBarsService, createSheetsModule } from '../modules/sheets/sheets.plugin';
 import {
   createSheetAssetReadPolicy,
@@ -285,6 +287,9 @@ export async function buildApp(deps: AppDependencies): Promise<FastifyInstance> 
   await app.register(sheetImages.plugin, { prefix: API_PREFIX });
   const templateAssets = createSheetTemplateAssetsModule({ db: deps.db, assets: assets.service });
   await app.register(templateAssets.plugin, { prefix: API_PREFIX });
+  const diceCatalog = { db: deps.db, members: memberships, clock };
+  const customDice = createCustomDiceModule({ ...diceCatalog, publisher: outlets.customDice });
+  await app.register(customDice.plugin, { prefix: API_PREFIX });
   await app.register(createSavedRollsModule({ db: deps.db }).plugin, { prefix: API_PREFIX });
   await app.register(createSavedTokensModule({ db: deps.db }).plugin, { prefix: API_PREFIX });
   await app.register(createSavedColorsModule({ db: deps.db }).plugin, { prefix: API_PREFIX });
@@ -376,6 +381,8 @@ type RealtimeOutlets = Readonly<{
   sheetPublisher: SocketIoSheetPublisher;
   /** `character:changed` to the table, after a write over HTTP changes a character. */
   characterPublisher: SocketIoCharacterPublisher;
+  /** `customDice:changed` to the table, after each write of its custom dice. */
+  customDice: SocketIoCustomDicePublisher;
   /** The live session service: a saved profile reaches every live table of the person. */
   profileChanged: ProfileChangedPort;
   /** The same service: a saved or deleted campaign reaches its live table. */
@@ -428,6 +435,7 @@ function wireRealtime(
     boardPublisher: publisher,
     sheetPublisher: new SocketIoSheetPublisher(realtime.io),
     characterPublisher: new SocketIoCharacterPublisher(realtime.io),
+    customDice: new SocketIoCustomDicePublisher(realtime.io),
   };
   const { audience, libraryPublisher } = outlets;
   const scenesModule = createScenesModule({ ...shared, audience, libraryPublisher });

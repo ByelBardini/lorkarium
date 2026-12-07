@@ -1,4 +1,3 @@
-import type { DiceRollCommandDto } from '@lorkarium/contracts';
 import { memberColorOf } from '@lorkarium/game-core';
 import { describe, expect, it } from 'vitest';
 import {
@@ -6,80 +5,15 @@ import {
   ForbiddenActionError,
 } from '../../../src/modules/campaigns/campaigns.error';
 import { InvalidDiceExpressionError } from '../../../src/modules/dice/dice.error';
-import { DiceService } from '../../../src/modules/dice/dice.service';
-import { ClockFake } from '../../support/auth-fakes';
 import { ANA_ID } from '../../support/auth-factories';
-import { MembershipReadsFake } from '../../support/campaigns-fakes';
+import { BIA_ID, DUDA_ID, QUELM_ID, VHARN_ID } from '../../support/campaigns-factories';
 import {
-  BIA_ID,
-  DUDA_ID,
-  QUELM_ID,
-  VHARN_ID,
-  campaignMemberPo,
-} from '../../support/campaigns-factories';
-import {
-  DicePhysicsFake,
-  DicePublisherFake,
-  DiceRandomFake,
-  DiceStatsFake,
+  DICE_TEXTURE_ID,
+  ROLL_ID,
+  diceRollOf as rollOf,
+  diceServiceHarness as harness,
 } from '../../support/dice-fakes';
-import { ProfilesDaoFake, profileRow } from '../../support/profiles-fakes';
-import { TableOwnerPlansFake, planAccount } from '../../support/plan-account-fakes';
-
-const NOW = new Date('2026-10-25T12:00:00Z');
-const ROLL_ID = '6a1d2c3b-4e5f-4a6b-8c7d-9e0f1a2b3c4d';
-const TEXTURE_ID = '2b3c4d5e-6f70-4812-9a3b-4c5d6e7f8091';
-const ACTION_ID = '0f8b5b8e-1c1f-4d7c-9a51-6b3c2d1e0f9a';
-
-type Harness = Readonly<{
-  service: DiceService;
-  physics: DicePhysicsFake;
-  random: DiceRandomFake;
-  publisher: DicePublisherFake;
-  tables: TableOwnerPlansFake;
-  stats: DiceStatsFake;
-}>;
-
-function harness(physicsValues: number[] = [], faces: number[] = []): Harness {
-  const members = new MembershipReadsFake([
-    campaignMemberPo({ userId: ANA_ID, role: 'master' }),
-    campaignMemberPo({ userId: BIA_ID, role: 'player' }),
-    campaignMemberPo({ userId: DUDA_ID, role: 'spectator' }),
-  ]);
-  const profiles = new ProfilesDaoFake([
-    profileRow(),
-    profileRow({
-      id: BIA_ID,
-      color: 'rose',
-      diceTextureId: TEXTURE_ID,
-      diceNumberColor: '#fafafa',
-    }),
-  ]);
-  const physics = new DicePhysicsFake(physicsValues);
-  const random = new DiceRandomFake(faces);
-  const publisher = new DicePublisherFake();
-  const clock = new ClockFake(NOW);
-  const tables = new TableOwnerPlansFake();
-  const newId = (): string => ROLL_ID;
-  const stats = new DiceStatsFake(publisher.journal);
-  const deps = { members, tables, profiles, physics, random, publisher, stats, clock, newId };
-  return { service: new DiceService(deps), physics, random, publisher, tables, stats };
-}
-
-function rollOf(
-  expressions: string[],
-  overrides: Partial<DiceRollCommandDto> = {},
-): DiceRollCommandDto {
-  return {
-    actionId: ACTION_ID,
-    campaignId: VHARN_ID,
-    label: null,
-    parts: expressions.map((expression) => ({ label: null, expression })),
-    visibility: 'public',
-    aspect: 16 / 9,
-    ...overrides,
-  };
-}
+import { planAccount } from '../../support/plan-account-fakes';
 
 describe('DiceService.roll', () => {
   it('Bia rolls 1d20+5 in public: the physics throws one d20 with her aspect, 17 gives 22', async () => {
@@ -102,7 +36,7 @@ describe('DiceService.roll', () => {
       rollerId: BIA_ID,
       label: 'Acerto',
       total: 22,
-      appearance: { color: 'rose', textureId: TEXTURE_ID, numberColor: '#fafafa' },
+      appearance: { color: 'rose', textureId: DICE_TEXTURE_ID, numberColor: '#fafafa' },
       settlesInMs: 1500,
       at: '2026-10-25T12:00:00.000Z',
     });

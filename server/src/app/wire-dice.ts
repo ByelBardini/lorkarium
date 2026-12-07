@@ -8,6 +8,7 @@ import type { ClockPort } from '../modules/auth/clock.port';
 import { CommandRateLimitedError } from '../modules/board/board.error';
 import type { MembershipReader } from '../modules/campaigns/cached-memberships';
 import { CampaignsDao } from '../modules/campaigns/campaigns.dao';
+import { CustomDiceDao } from '../modules/custom-dice/custom-dice.dao';
 import { DiceStatsDao } from '../modules/dice/dice-stats.dao';
 import { createDiceModule } from '../modules/dice/dice.plugin';
 import { ProfilesDao } from '../modules/profiles/profiles.dao';
@@ -23,7 +24,8 @@ export type DiceWiring = Readonly<{
 }>;
 
 /** Puts `dice:roll` on every connection: crypto feeds the physics and draws the dice without a
- *  model, and the dice drain a bucket of their own (`DICE_RATE`), apart from the board's.
+ *  model, the custom dice DAO answers the table's dice system, and the dice drain a bucket of
+ *  their own (`DICE_RATE`), apart from the board's.
  *
  *  Example: `wireDice(realtime, { db, members, clock, log: app.log })` */
 export function wireDice(realtime: Realtime, wiring: DiceWiring): void {
@@ -38,6 +40,7 @@ export function wireDice(realtime: Realtime, wiring: DiceWiring): void {
     members,
     tables: new CampaignsDao(db),
     profiles: new ProfilesDao(db),
+    customDice: new CustomDiceDao(db),
     physics: new CannonDicePhysics(random),
     random,
     publisher: new SocketIoDicePublisher(realtime.io),

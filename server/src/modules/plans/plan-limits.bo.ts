@@ -121,6 +121,7 @@ export type PlanEditableResource = Extract<
   | 'tokenForms'
   | 'patrols'
   | 'sightBlockers'
+  | 'customDice'
 >;
 
 const EDITABLE_ITEM_NAME: Readonly<Record<PlanEditableResource, string>> = {
@@ -136,6 +137,7 @@ const EDITABLE_ITEM_NAME: Readonly<Record<PlanEditableResource, string>> = {
   tokenForms: 'token form',
   patrols: 'patrol',
   sightBlockers: 'sight blocker',
+  customDice: 'custom die',
 };
 
 /** The checks of the plan a service runs after its lock, before writing. */

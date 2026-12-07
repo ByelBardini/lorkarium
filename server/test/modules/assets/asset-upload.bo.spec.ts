@@ -35,6 +35,7 @@ const SIDES = {
   aura: 512,
   chat_image: 2048,
   round_cycle_phase: 512,
+  die_face: 128,
 };
 const CROP = { x: 10, y: 0, w: 50, h: 100 } as const;
 const FRAMES = {
@@ -60,6 +61,7 @@ describe('resizeFor', () => {
     ['aura', 512],
     ['chat_image', 2048],
     ['round_cycle_phase', 512],
+    ['die_face', 128],
   ] as const)('a %s image is kept up to %i px', (purpose, maxSide) => {
     expect(resizeFor(purpose, SIDES)).toEqual({ maxSide });
   });
@@ -96,6 +98,13 @@ describe('frameFor', () => {
 
   it('a round cycle phase is cut 1:1 at the centre, like a condition', () => {
     expect(frameFor('round_cycle_phase', null, FRAMES)).toEqual({
+      aspect: { width: 1, height: 1 },
+      crop: null,
+    });
+  });
+
+  it('a die face is cut 1:1 at the centre: a square texture on the die', () => {
+    expect(frameFor('die_face', null, FRAMES)).toEqual({
       aspect: { width: 1, height: 1 },
       crop: null,
     });
@@ -173,7 +182,7 @@ describe('animationFor', () => {
     },
   );
 
-  it.each(['token', 'background', 'condition', 'library_image'] as const)(
+  it.each(['token', 'background', 'condition', 'library_image', 'die_face'] as const)(
     'a %s image never animates, whatever the plan',
     (purpose) => {
       expect(animationFor(purpose, ANIMATION, true)).toBeNull();

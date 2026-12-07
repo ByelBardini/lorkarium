@@ -4,6 +4,7 @@ import type { DatabaseExecutor } from '../../database/transaction';
 import { campaigns } from '../campaigns/campaigns.po';
 import { characters } from '../characters/characters.po';
 import { conditionDefinitions } from '../conditions/conditions.po';
+import { customDieFaceAssets } from '../custom-dice/custom-dice.po';
 import { libraryDocumentAssets } from '../documents/document-assets.po';
 import { libraryDocuments } from '../documents/documents.po';
 import { libraryImages } from '../library/library-images.po';
@@ -42,6 +43,7 @@ const ASSET_FOREIGN_KEYS: readonly AssetForeignKey[] = [
   { table: savedTokens, column: savedTokens.imageAssetId },
   { table: savedTokens, column: savedTokens.auraImageAssetId },
   { table: savedTokenForms, column: savedTokenForms.imageAssetId },
+  { table: customDieFaceAssets, column: customDieFaceAssets.assetId },
 ];
 
 // Any stable number shared by every server: one sweep at a time across the instances.
