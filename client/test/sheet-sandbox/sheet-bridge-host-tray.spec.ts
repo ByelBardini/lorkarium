@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { toRollParts } from '@/lib/dice-tray';
 import { VHARN } from '../support/campaigns-api-fake';
-import { ACERTO, BENCAO, biaRollAck } from '../support/dice-fixtures';
+import { ACERTO, BENCAO, BIA_ROLL_ID, biaRollAck } from '../support/dice-fixtures';
 import { sheetBridgeHarness, type SheetBridgeSetup } from '../support/sheet-bridge-harness';
 
 const SAVED = ['dice:saved'] as const;
@@ -141,6 +141,7 @@ describe('dice.tray.roll', () => {
       type: 'result',
       requestId: '2',
       value: {
+        rollId: BIA_ROLL_ID,
         total: 25,
         parts: [
           {

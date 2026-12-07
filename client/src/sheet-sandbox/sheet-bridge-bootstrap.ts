@@ -16,6 +16,10 @@ import {
   type SheetFrameViewFactory,
 } from './sheet-frame-view';
 import { SHEET_HTML_SANITIZER_SOURCE, type SheetHtmlSanitizer } from './sheet-html-sanitizer';
+import {
+  SHEET_FRAME_DICE_CALLS_SOURCE,
+  type SheetFrameDiceCallsFactory,
+} from './sheet-sdk-custom-dice';
 import type {
   LorkariumSdk,
   SheetBarChange,
@@ -27,7 +31,6 @@ import type {
   SheetFrameDocumentTabContent,
   SheetFrameImage,
   SheetFrameRoll,
-  SheetFrameRolledDie,
   SheetFrameSavedRoll,
   SheetFrameTrayRoll,
   SheetImageInput,
@@ -142,6 +145,7 @@ function installLorkariumSdk(
   createView: SheetFrameViewFactory,
   viewMaxBytes: number,
   installShiftKeys: SheetFrameKeysInstaller,
+  createDiceCalls: SheetFrameDiceCallsFactory,
 ): void {
   const parse = JSON.parse;
   const stringify = JSON.stringify;
@@ -151,7 +155,6 @@ function installLorkariumSdk(
   const toTag = Object.prototype.toString;
   const isView = ArrayBuffer.isView;
   const isArray = Array.isArray;
-  const isInteger = Number.isInteger;
   const pending: Record<string, PendingRequest> = Object.create(null);
   const queued: object[] = [];
   const stateListeners: Array<(state: unknown) => void> = [];
@@ -200,6 +203,8 @@ function installLorkariumSdk(
     }
   }
 
+  const diceCalls = createDiceCalls(request);
+
   // Bytes cannot go through the JSON copy: a fresh ArrayBuffer is cloned to the host instead.
   async function bytesOf(image: SheetImageInput): Promise<{ type: string; bytes: ArrayBuffer }> {
     const input = image as { type?: unknown; bytes?: unknown; arrayBuffer?: unknown } | null;
@@ -229,17 +234,10 @@ function installLorkariumSdk(
       return freeze({ barId, created });
     if (typeof found.type === 'string' && toTag.call(found.bytes) === '[object ArrayBuffer]')
       return freeze({ type: found.type, bytes: found.bytes });
-    return rollValueOf(found) ?? trayRollValueOf(found) ?? documentValueOf(found);
+    return diceCalls.valueOf(found) ?? documentValueOf(found);
   }
 
-  // The tray's roll (each part with its label) and the saved rolls come as JSON copies.
-  function trayRollValueOf(found: object): SheetFrameTrayRoll | undefined {
-    const { total, parts } = found as { total?: unknown; parts?: unknown };
-    if (!isInteger(total) || !isArray(parts)) return undefined;
-    return freeze(parse(stringify({ total, parts })) as SheetFrameTrayRoll);
-  }
-
-  // A document read comes unwrapped (the list, the tabs or the tab), as a JSON copy of its own.
+  // A document read or the saved rolls come unwrapped, as a JSON copy of their own.
   function documentValueOf(found: object): unknown {
     const { documents, tabs, tab } = found as {
       documents?: unknown;
@@ -252,31 +250,6 @@ function installLorkariumSdk(
     if (isArray(tabs)) return parse(stringify(tabs));
     if (typeof tab === 'object' && tab !== null) return parse(stringify(tab));
     return undefined;
-  }
-
-  function rollValueOf(found: object): SheetFrameRoll | undefined {
-    const { expression, total, dice } = found as {
-      expression?: unknown;
-      total?: unknown;
-      dice?: unknown;
-    };
-    if (typeof expression !== 'string' || !isInteger(total) || !isArray(dice)) return undefined;
-    const kept = dice.map(rolledDieOf);
-    if (kept.some((die) => die === null)) return undefined;
-    return freeze({
-      expression,
-      total: total as number,
-      dice: freeze(kept as SheetFrameRolledDie[]),
-    });
-  }
-
-  function rolledDieOf(die: unknown): SheetFrameRolledDie | null {
-    const found = die as { sides?: unknown; value?: unknown; status?: unknown; success?: unknown };
-    if (typeof found !== 'object' || found === null) return null;
-    const { sides, value, status, success } = found;
-    if (!isInteger(sides) || !isInteger(value) || typeof status !== 'string') return null;
-    const counted = { sides: sides as number, value: value as number, status };
-    return freeze(typeof success === 'boolean' ? { ...counted, success } : counted);
   }
 
   function settle(answer: HostAnswer, ok: boolean): void {
@@ -451,6 +424,8 @@ function installLorkariumSdk(
     }),
     dice: freeze({
       roll,
+      choose: diceCalls.choose,
+      custom: diceCalls.custom,
       tray,
       saved: freeze({
         list: () => request<SheetFrameSavedRoll[]>('dice.saved.list', () => ({})),
@@ -496,4 +471,4 @@ function installLorkariumSdk(
  *  host's port and sends the frame's console (and uncaught errors) to the host.
  *
  *  Example: `<script>${SHEET_BRIDGE_BOOTSTRAP}</script>` */
-export const SHEET_BRIDGE_BOOTSTRAP = `'use strict';(${installLorkariumSdk.toString()})(window, ${JSON.stringify(SHEET_CONSOLE_FRAME_LIMITS)}, (${SHEET_HTML_SANITIZER_SOURCE})(window.DOMParser), ${SHEET_FRAME_CONSOLE_SOURCE}, ${SHEET_FRAME_BINDINGS_SOURCE}, ${SHEET_FRAME_VIEW_SOURCE}, ${SHEET_FRAME_VIEW_MAX_BYTES}, ${SHEET_FRAME_KEYS_SOURCE});`;
+export const SHEET_BRIDGE_BOOTSTRAP = `'use strict';(${installLorkariumSdk.toString()})(window, ${JSON.stringify(SHEET_CONSOLE_FRAME_LIMITS)}, (${SHEET_HTML_SANITIZER_SOURCE})(window.DOMParser), ${SHEET_FRAME_CONSOLE_SOURCE}, ${SHEET_FRAME_BINDINGS_SOURCE}, ${SHEET_FRAME_VIEW_SOURCE}, ${SHEET_FRAME_VIEW_MAX_BYTES}, ${SHEET_FRAME_KEYS_SOURCE}, ${SHEET_FRAME_DICE_CALLS_SOURCE});`;

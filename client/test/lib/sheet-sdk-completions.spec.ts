@@ -57,6 +57,14 @@ describe('sheetSdkCompletionSource', () => {
   it('"lorkarium.view." offers get and set of the view state', () =>
     expect(labelsAt('lorkarium.view.')).toEqual(['get', 'set']));
 
+  it('"lorkarium.dice." offers the mixed choice and the custom dice beside the roll', () =>
+    expect(labelsAt('lorkarium.dice.')).toEqual(
+      expect.arrayContaining(['roll', 'choose', 'custom', 'tray', 'saved']),
+    ));
+
+  it('"lorkarium.dice.custom." offers the catalog read', () =>
+    expect(labelsAt('lorkarium.dice.custom.')).toEqual(['list']));
+
   it('"lorkarium.documents." offers the three document reads', () =>
     expect(labelsAt('lorkarium.documents.')).toEqual(['list', 'tabs', 'readTab']));
 

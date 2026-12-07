@@ -21,7 +21,7 @@ export const SHEET_ERROR_CODES: readonly ReferenceRow[] = [
   ['INVALID_DICE_EXPRESSION', 'A notação do dado não foi entendida (a message diz o porquê).'],
   [
     'PREVIEW_ONLY',
-    'Na prévia do editor os dados não rolam (abra a ficha de um token na sala), e sem a mesa aberta os documentos não são lidos.',
+    'Na prévia do editor os dados não rolam nem há face mista a escolher (abra a ficha de um token na sala), e sem a mesa aberta os documentos e os dados da mesa não são lidos.',
   ],
   [
     'INVALID_MESSAGE',
@@ -54,6 +54,15 @@ export const SHEET_ERROR_CODES: readonly ReferenceRow[] = [
     'SAVED_ROLL_NOT_FOUND',
     'Quem olha a ficha não tem essa rolagem salva nesta mesa (o id vem na message).',
   ],
+  [
+    'ROLL_CHOICE_EXPIRED',
+    'O prazo da escolha passou (5 minutos ou a próxima rolagem de quem rolou): as faces mistas não contam.',
+  ],
+  [
+    'ROLL_ALREADY_CHOSEN',
+    'As faces mistas dessa rolagem já foram escolhidas, por quem rolou ou pelo mestre.',
+  ],
+  ['UNAVAILABLE', 'Os dados da mesa não puderam ser lidos agora (a conexão caiu?). Tente de novo.'],
   ['ASSET_NOT_FOUND', 'A imagem não existe ou quem olha não pode lê-la.'],
   [
     'DOCUMENT_NOT_FOUND',

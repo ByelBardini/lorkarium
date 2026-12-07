@@ -18,6 +18,7 @@ import { consoleEntryOf, type SheetConsoleSink } from '@/sheet-sandbox/sheet-con
 import type { SheetChannel } from '@/sheet-sandbox/sheet-frame';
 import { isSpareSheet } from '@/lib/sheet-holder';
 import type { SheetHolderSource, SheetTokenSource } from '@/sheet-sandbox/sheet-token-source';
+import { customDiceStoreOf, type CustomDiceSources } from '@/stores/custom-dice-store';
 import type { SheetStoreState } from '@/stores/sheet-store';
 import {
   sheetViewSlotOf,
@@ -43,6 +44,8 @@ export type SheetPanelServices = Readonly<{
   /** Where `documents.*` reads the table's public documents. */
   documents: SheetDocumentSources;
   dice: DiceCommands;
+  /** Where `dice.custom.list` reads the table's custom dice; absent = UNAVAILABLE. */
+  customDice?: CustomDiceSources;
   clock: InteractionClock;
   /** The clock of the console's lines (the master's mark). */
   now?: () => Date;
@@ -208,6 +211,7 @@ function useBridgeOf(
         clock: services.clock,
         diceAspect: () => rollAspectOf({ width: window.innerWidth, height: window.innerHeight }),
         diceTray,
+        customDice: services.customDice && customDiceStoreOf(services.customDice, campaignId),
         onReady,
         onConsole,
         notice,

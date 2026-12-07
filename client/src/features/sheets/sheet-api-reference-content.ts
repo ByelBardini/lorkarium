@@ -18,6 +18,7 @@ import {
   SHEET_UPLOAD_RATE,
 } from '@/sheet-sandbox/sheet-bridge-host';
 import { SHEET_VALUES_BATCH_MS } from '@/stores/sheet-store';
+import { CUSTOM_DICE_SDK_CALLS } from './sheet-api-reference-custom-dice';
 import { DOCUMENT_SDK_CALLS } from './sheet-api-reference-documents';
 import { TRAY_SDK_CALLS } from './sheet-api-reference-tray';
 import { VIEW_SDK_CALLS } from './sheet-api-reference-view';
@@ -273,13 +274,14 @@ if (created) console.info('O personagem ganhou a barra Fôlego');`,
       ['visibility', "opcional: 'public' ou 'masters'"],
     ],
     returns:
-      "Promessa que resolve, quando os dados param, com { expression, total, dice }: a notação rolada, o total e cada dado na ordem do lançamento como { sides, value, status } (status 'kept' ou 'exploded' contam no total; 'dropped' e 'rerolled' não), com success (true/false) só no dado contado contra um alvo (>=, <=).",
+      "Promessa que resolve, quando os dados param, com { rollId, expression, total, dice }: o id da rolagem (para o dice.choose), a notação rolada, o total e cada dado na ordem do lançamento como { sides, value, status } (status 'kept' ou 'exploded' contam no total; 'dropped' e 'rerolled' não), com success (true/false) só no dado contado contra um alvo (>=, <=). Um dado personalizado da mesa (como 4dF ou 2dL8) traz também custom (o código) e face ({ label, options }), e a rolagem traz tally: { raw, net, value, pending } — a contagem por id de símbolo (bruta e líquida, com os pares anulados), a soma dos valores e quantas faces mistas esperam o dice.choose.",
     errors: ['INVALID_DICE_EXPRESSION', 'RATE_LIMITED', 'PREVIEW_ONLY', 'OFFLINE'],
     example: `const rolagem = await lorkarium.dice.roll({ expression: '1d20+5', label: 'Ataque' });
 const d20 = rolagem.dice[0].value;
 const texto = d20 === 20 ? rolagem.total + ' (crítico!)' : String(rolagem.total);
 document.getElementById('ataque').textContent = texto;`,
   },
+  ...CUSTOM_DICE_SDK_CALLS,
   ...TRAY_SDK_CALLS,
   {
     signature: 'lorkarium.html.sanitize(html)',

@@ -1,5 +1,4 @@
 import {
-  DICE_ROLL_LABEL_MAX_LENGTH,
   SHEET_BRIDGE_ERROR_MESSAGE_MAX_LENGTH,
   sheetBridgeRequestIdDto,
   sheetFrameMessageDto,
@@ -17,6 +16,7 @@ import type { AssetsApi } from '@/services/assets-api';
 import type { DiceCommands } from '@/services/dice-commands';
 import type { SheetCommands } from '@/services/sheet-commands';
 import type { SheetImage, SheetsApi } from '@/services/sheets-api';
+import type { CustomDiceStore } from '@/stores/custom-dice-store';
 import type { SheetStoreState } from '@/stores/sheet-store';
 import { localSheetViewSlot, type SheetViewSlot } from '@/stores/sheet-view-store';
 import {
@@ -27,7 +27,13 @@ import {
   type SheetRateStamps,
 } from './sheet-bridge-answer';
 import { readSheetAsset, uploadSheetImage } from './sheet-bridge-assets';
-import { diceRefusalOf, diceSettled, sheetRollOf } from './sheet-bridge-dice';
+import { chooseForSheet, listForSheet } from './sheet-bridge-custom-dice';
+import {
+  isSheetDiceRequest,
+  rollForSheet,
+  sheetRollLabelOf,
+  type SheetDiceRequest,
+} from './sheet-bridge-dice';
 import {
   answerSheetTray,
   isSheetTrayRequest,
@@ -91,6 +97,9 @@ export type SheetBridgeHostOptions = Readonly<{
   /** The room's tray and saved rolls of who looks (`dice.tray.*`, `dice.saved.list`); absent or
    *  `null` = no tray here (a spectator): those requests are refused `FORBIDDEN`. */
   diceTray?: SheetTrayTarget | null;
+  /** The table's custom dice (`dice.custom.list`), the store the room shares; absent or `null` =
+   *  UNAVAILABLE. */
+  customDice?: StoreApi<CustomDiceStore> | null;
   /** The frame said `ready`: the room's watchdog stops waiting for it. */
   onReady?: () => void;
   /** The frame's console lines, past the host's own rate limit; absent = dropped (a player). */
@@ -108,6 +117,8 @@ export type SheetBridgeHost = Readonly<{ dispose: () => void }>;
 
 /** More rolls than this in the window are refused in the host, before the server's bucket. */
 export const SHEET_DICE_RATE = { limit: 10, windowMs: 10_000 } as const;
+/** `dice.choose` of the sheet: its own pace, the same as its rolls. */
+export const SHEET_CHOICE_RATE = { limit: 10, windowMs: 10_000 } as const;
 /** `character.set` writes of the sheet, the same pace as its rolls. */
 export const SHEET_CHARACTER_RATE = { limit: 10, windowMs: 10_000 } as const;
 /** Images sent by the sheet (`assets.upload` and `character.setImage` together). */
@@ -124,6 +135,7 @@ export const SHEET_VIEW_RATE = { limit: 60, windowMs: 10_000 } as const;
 
 const RATES = {
   rolls: SHEET_DICE_RATE,
+  choices: SHEET_CHOICE_RATE,
   characterWrites: SHEET_CHARACTER_RATE,
   uploads: SHEET_UPLOAD_RATE,
   reads: SHEET_ASSET_READ_RATE,
@@ -197,15 +209,6 @@ function closeBridge(
   bridge.options.port.close();
 }
 
-/** The label of a roll from the sheet, cut to what `dice:roll` takes.
- *
- *  Example: `sheetRollLabelOf('Ficha Tormenta', 'Ataque') // 'Ficha Tormenta · Ataque'` */
-export function sheetRollLabelOf(templateName: string, label: string | null | undefined): string {
-  const full = label ? `${templateName} · ${label}` : templateName;
-  if (full.length <= DICE_ROLL_LABEL_MAX_LENGTH) return full;
-  return `${full.slice(0, DICE_ROLL_LABEL_MAX_LENGTH - 1).trimEnd()}…`;
-}
-
 async function receive(bridge: Bridge, data: unknown): Promise<void> {
   if (bridge.disposed) return;
   const parsed = sheetFrameMessageDto.safeParse(data);
@@ -230,7 +233,8 @@ async function receive(bridge: Bridge, data: unknown): Promise<void> {
 
 type EditRequest = Exclude<
   SheetFrameRequestDto,
-  | { type: 'ready' | 'dice.roll' | 'assets.read' | 'view.set' }
+  | { type: 'ready' | 'assets.read' | 'view.set' }
+  | SheetDiceRequest
   | SheetDocumentRead
   | SheetTrayRequest
 >;
@@ -240,7 +244,7 @@ async function answerOf(bridge: Bridge, request: SheetFrameRequestDto): Promise<
   if (request.type === 'ready') return ready(bridge);
   const undeclared = permissionRefusalOf(request.type, declaredOf(bridge));
   if (undeclared) return refusedWith(undeclared.code, undeclared.message);
-  if (request.type === 'dice.roll') return roll(bridge, request);
+  if (isSheetDiceRequest(request)) return diceAnswerOf(bridge, request);
   if (request.type === 'view.set') return keepView(bridge, request.value);
   if (isSheetTrayRequest(request)) return tray(bridge, request);
   if (request.type === 'assets.read') {
@@ -394,21 +398,17 @@ function tray(bridge: Bridge, request: SheetTrayRequest): Promise<SheetBridgeAns
   return limited(bridge, 'rolls', request.type, () => answerSheetTray(context, request));
 }
 
-async function roll(
-  bridge: Bridge,
-  request: Extract<SheetFrameRequestDto, { type: 'dice.roll' }>,
-): Promise<SheetBridgeAnswer> {
-  const { campaignId, sheet, dice, clock, diceAspect } = bridge.options;
-  if (!admitted(bridge.rates.rolls, clock.now(), SHEET_DICE_RATE)) {
-    return refusedWith('RATE_LIMITED', `More than ${SHEET_DICE_RATE.limit} rolls in 10 s`);
+// Rolling, choosing and reading the dice are who looks's own, so a read-only sheet may too; the
+// server decides who may choose.
+function diceAnswerOf(bridge: Bridge, request: SheetDiceRequest): Promise<SheetBridgeAnswer> {
+  const { campaignId, sheet, dice, customDice } = bridge.options;
+  if (request.type === 'dice.custom.list') return listForSheet(customDice ?? null);
+  if (request.type === 'dice.choose') {
+    const choose = () => chooseForSheet(dice, campaignId, request);
+    return limited(bridge, 'choices', 'dice.choose', choose);
   }
   const label = sheetRollLabelOf(sheet.getState().template?.name ?? 'Ficha', request.label);
-  const parts = [{ label: null, expression: request.expression }];
-  const visibility = request.visibility;
-  const result = await dice.roll(campaignId, { label, parts, visibility, aspect: diceAspect() });
-  if (!result.ok) return diceRefusalOf('dice.roll', result.failure);
-  await diceSettled(clock, result.settlesInMs);
-  return { ok: true, value: sheetRollOf(result) };
+  return limited(bridge, 'rolls', 'rolls', () => rollForSheet(bridge.options, request, label));
 }
 
 // `null` = the sheet has no token; 'waiting' = its source has not got the token yet.

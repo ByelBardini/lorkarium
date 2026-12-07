@@ -6,6 +6,7 @@ import type { SheetTrayTarget } from '@/sheet-sandbox/sheet-bridge-tray';
 import type { SheetTokenSource } from '@/sheet-sandbox/sheet-token-source';
 import { characterSource } from '@/sheet-sandbox/sheet-token-source';
 import { createCharactersStore, type CharactersStore } from '@/stores/characters-store';
+import { customDiceStoreOf, type CustomDiceStore } from '@/stores/custom-dice-store';
 import { diceTrayStoreOf, type DiceTrayStore } from '@/stores/dice-tray-store';
 import { savedRollsStoreOf } from '@/stores/saved-rolls-store';
 import { createSheetStore, type SheetStoreState } from '@/stores/sheet-store';
@@ -13,6 +14,7 @@ import type { SheetViewSlot } from '@/stores/sheet-view-store';
 import { AssetsApiFake } from './assets-api-fake';
 import { VHARN } from './campaigns-api-fake';
 import { charactersSynced, lyraCharacter } from './character-fixtures';
+import { CustomDiceApiFake, CustomDiceEventsFake } from './custom-dice-fakes';
 import { CharacterCommandsFake } from './character-commands-fake';
 import { DiceCommandsFake } from './dice-commands-fake';
 import { DocumentsApiFake } from './documents-api-fake';
@@ -41,6 +43,10 @@ export type SheetBridgeHarness = Readonly<{
   savedRolls: SavedRollsApiFake;
   /** The room's tray at Vharn (the one the "Dados" tab shows). */
   tray: StoreApi<DiceTrayStore>;
+  /** Vharn's custom dice (empty unless the test sets `customDiceApi.catalogs`), the store the
+   *  room shares. */
+  customDiceApi: CustomDiceApiFake;
+  customDice: StoreApi<CustomDiceStore>;
   host: SheetBridgeHost;
   /** The frame sends `data` and the host's answer settles. */
   frameSends: (data: unknown) => Promise<void>;
@@ -54,6 +60,8 @@ export type SheetBridgeSetup = Readonly<{
   tokenOf?: (characters: StoreApi<CharactersStore>) => SheetTokenSource | null;
   /** `false`: the viewer has no tray (a spectator). */
   withTray?: boolean;
+  /** `false`: the room gives the host no custom dice catalog. */
+  withCustomDice?: boolean;
   /** Where the view state of who looks is kept (the host's own by default). */
   view?: SheetViewSlot;
 }>;
@@ -104,6 +112,11 @@ export async function sheetBridgeHarness(
   const tray = diceTrayStoreOf(openTables, VHARN.id, sequentialPieceIds());
   const diceTray: SheetTrayTarget | null =
     setup.withTray === false ? null : { tray, savedRolls: savedRollsStoreOf(savedRolls, VHARN.id) };
+  const customDiceApi = new CustomDiceApiFake();
+  const customDice = customDiceStoreOf(
+    { api: customDiceApi, events: new CustomDiceEventsFake() },
+    VHARN.id,
+  );
   const token = setup.tokenOf
     ? setup.tokenOf(characters)
     : characterSource(characters, BIA_AT_TABLE.userId);
@@ -111,13 +124,15 @@ export async function sheetBridgeHarness(
     ...{ port: fakes.port, campaignId: VHARN.id, sheet, token, images: api },
     ...{ commands: fakes.commands, characters: fakes.characterCommands, assets: fakes.assets },
     ...{ dice, clock, diceAspect: () => 1, diceTray, view: setup.view },
+    customDice: setup.withCustomDice === false ? null : customDice,
     documents: { library: fakes.library, documents: fakes.documents },
   });
   const frameSends = async (data: unknown): Promise<void> => {
     fakes.port.fromFrame(data);
     await settledHost();
   };
-  return { ...fakes, api, clock, characters, sheet, dice, savedRolls, tray, host, frameSends };
+  const stores = { characters, sheet, tray, customDice };
+  return { ...fakes, ...stores, api, clock, dice, savedRolls, customDiceApi, host, frameSends };
 }
 
 function sequentialPieceIds(): () => string {

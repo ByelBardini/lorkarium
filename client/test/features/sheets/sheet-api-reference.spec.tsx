@@ -32,6 +32,8 @@ const CALLS = [
   'bars.spend',
   'bars.create',
   'dice.roll',
+  'dice.choose',
+  'dice.custom.list',
   'dice.tray.add',
   'dice.tray.addSaved',
   'dice.tray.roll',

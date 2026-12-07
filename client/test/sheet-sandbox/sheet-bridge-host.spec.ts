@@ -1,10 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import type { StoreApi } from 'zustand/vanilla';
-import {
-  createSheetBridgeHost,
-  sheetRollLabelOf,
-  type SheetBridgeHost,
-} from '@/sheet-sandbox/sheet-bridge-host';
+import { createSheetBridgeHost, type SheetBridgeHost } from '@/sheet-sandbox/sheet-bridge-host';
 import { characterSource } from '@/sheet-sandbox/sheet-token-source';
 import { createCharactersStore, type CharactersStore } from '@/stores/characters-store';
 import { createSheetStore, type SheetStoreState } from '@/stores/sheet-store';
@@ -13,7 +9,7 @@ import { VHARN } from '../support/campaigns-api-fake';
 import { CharacterCommandsFake } from '../support/character-commands-fake';
 import { charactersSynced, lyraCharacter } from '../support/character-fixtures';
 import { DiceCommandsFake } from '../support/dice-commands-fake';
-import { biaRollAck } from '../support/dice-fixtures';
+import { BIA_ROLL_ID, biaRollAck } from '../support/dice-fixtures';
 import { InteractionClockFake } from '../support/interaction-clock-fake';
 import { noDocuments } from '../support/sheet-bridge-harness';
 import { SheetCommandsFake } from '../support/sheet-commands-fake';
@@ -286,6 +282,7 @@ describe('sheet bridge host', () => {
         type: 'result',
         requestId: '5',
         value: {
+          rollId: BIA_ROLL_ID,
           expression: '2d20kh1+5',
           total: 22,
           dice: [
@@ -515,19 +512,5 @@ describe('sheet bridge host: a key pressed in the frame', () => {
     port.fromFrame({ type: 'shortcut', key: 'F' });
     await settled();
     expect(port.sent).toEqual([]);
-  });
-});
-
-describe('sheetRollLabelOf', () => {
-  it('a roll without its own label carries the template name', () => {
-    expect(sheetRollLabelOf('Ficha Tormenta', undefined)).toBe('Ficha Tormenta');
-  });
-
-  it('a label past 40 characters is cut to 40 with an ellipsis', () => {
-    const label = sheetRollLabelOf('Ficha Tormenta de Arton', 'Ataque com espada longa');
-    expect({ label, length: label.length }).toEqual({
-      label: 'Ficha Tormenta de Arton · Ataque com es…',
-      length: 40,
-    });
   });
 });
