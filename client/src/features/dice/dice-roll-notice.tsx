@@ -1,7 +1,7 @@
 import type { DiceRolledDto } from '@lorkarium/contracts';
 import type { StoreApi } from 'zustand/vanilla';
 import { UserAvatar } from '@/components/user-avatar';
-import { naturalOf } from '@/lib/dice-breakdown';
+import { breakdownOf, hasCustomResult, naturalOf } from '@/lib/dice-breakdown';
 import { DICE_NOTICE_MS, isNoticeLive, latestRevealedOf } from '@/lib/dice-reveal';
 import type { InteractionClock } from '@/lib/interaction-clock';
 import { DESKTOP_QUERY, useMediaQuery } from '@/lib/use-media-query';
@@ -10,7 +10,8 @@ import { useDiceHistory, type DiceHistoryStore } from '@/stores/dice-history-sto
 import { useOpenTables, type OpenTablesStore } from '@/stores/open-tables-store';
 import { useRoomLayout, type RoomLayoutStore } from '@/stores/room-layout-store';
 import type { TablePresenceStore } from '@/stores/table-presence-store';
-import { revealAnnouncement } from './dice-messages';
+import { revealAnnouncement, rollResultText } from './dice-messages';
+import { CustomResult } from './history-custom-result';
 import { NATURAL_TOTAL_CLASS } from './natural-tone';
 import { useRevealClock } from './use-reveal-clock';
 import { roomPanelInsetClass } from '@/lib/room-panel-inset';
@@ -27,7 +28,8 @@ export type DiceRollNoticeProps = Readonly<{
 }>;
 
 /** The total of every roll one sees, over the board for `DICE_NOTICE_MS` once the dice stop:
- *  who rolled, the label, the formula and the total (gold on a natural 20). It is also the only
+ *  who rolled, the label, the formula and the total (gold on a natural 20), or with the table's
+ *  dice the count by symbol. It is also the only
  *  announcement of the roll to the screen reader (a polite region, always mounted). Never a
  *  masters-only notice, nor a roll already revealed when the room opened.
  *
@@ -53,7 +55,7 @@ function RevealedNotice(props: RevealedNoticeProps): React.JSX.Element {
     <>
       <p aria-live="polite" className="sr-only">
         {last !== null && roller !== null
-          ? revealAnnouncement(roller.name, last.event.total, last.event.label)
+          ? revealAnnouncement(roller.name, rollResultText(last.event), last.event.label)
           : ''}
       </p>
       {last !== null && roller !== null && isNoticeLive(last, now) && (
@@ -113,14 +115,39 @@ function NoticeCard({ event, roller }: NoticeCardProps): React.JSX.Element {
           {event.parts.map((part) => part.expression).join(' + ')}
         </span>
       </div>
-      <span
-        className={cn(
-          'font-display text-5xl leading-none font-semibold tabular-nums',
-          natural === null ? 'text-foreground' : NATURAL_TOTAL_CLASS[natural],
-        )}
-      >
-        {event.total}
-      </span>
+      {hasCustomResult(event) ? (
+        <CustomTotals event={event} />
+      ) : (
+        <span
+          className={cn(
+            'font-display text-5xl leading-none font-semibold tabular-nums',
+            natural === null ? 'text-foreground' : NATURAL_TOTAL_CLASS[natural],
+          )}
+        >
+          {event.total}
+        </span>
+      )}
+    </div>
+  );
+}
+
+function CustomTotals({ event }: Readonly<{ event: DiceRolledDto }>): React.JSX.Element {
+  const choosing = event.choice !== null && event.choice !== undefined;
+  return (
+    <div className="flex flex-col gap-1">
+      {breakdownOf(event).parts.map(
+        (part, index) =>
+          part.custom !== null && (
+            <CustomResult
+              key={index}
+              custom={part.custom}
+              total={part.total}
+              modifier={null}
+              choosing={choosing}
+              large
+            />
+          ),
+      )}
     </div>
   );
 }

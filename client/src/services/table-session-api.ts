@@ -11,6 +11,7 @@ import type {
   ConditionDefinedDto,
   ConditionDefinitionDeletedDto,
   ConditionDefinitionUpdatedDto,
+  DiceChosenDto,
   DiceRolledDto,
   DiceRolledSecretlyDto,
   DocumentTabChangedDto,
@@ -79,6 +80,8 @@ export type TableSessionUpdate =
   | Readonly<{ kind: 'diceRolled'; event: DiceRolledDto }>
   /** A masters-only roll this viewer may not see: who rolled and when it settles, no value. */
   | Readonly<{ kind: 'diceRolledSecretly'; event: DiceRolledSecretlyDto }>
+  /** The pick of a roll's mixed faces: the final tally of each part, to the roll's audience. */
+  | Readonly<{ kind: 'diceChosen'; event: DiceChosenDto }>
   /** A chat message this viewer may read (the Table, or a whisper, direct or group they are
    *  in); nothing is saved, so no version. */
   | Readonly<{ kind: 'chatSent'; event: ChatSentDto }>

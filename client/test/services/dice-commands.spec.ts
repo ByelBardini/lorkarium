@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { RealtimeDiceCommands, type DiceRollRequest } from '@/services/dice-commands';
 import { VHARN } from '../support/campaigns-api-fake';
+import { LORK_ROLL_ID, lorkChosen } from '../support/custom-dice-fakes';
 import { BIA_ROLL_ID, biaRollAck } from '../support/dice-fixtures';
 import { RealtimeTransportFake } from '../support/realtime-transport-fake';
 
@@ -93,6 +94,59 @@ describe('RealtimeDiceCommands', () => {
   it('an ack outside the DTO (no roll id) answers unexpected', async () => {
     const result = dice.roll(VHARN.id, ACERTO);
     await transport.answerAck({ ok: true }, EVENT);
+    expect(await result).toEqual({ ok: false, failure: { kind: 'unexpected' } });
+  });
+});
+
+describe('RealtimeDiceCommands.choose', () => {
+  const CHOOSE = 'dice:choose';
+  const PICKS = [{ part: 0, die: 1, option: 1 }] as const;
+  let transport: RealtimeTransportFake;
+  let dice: RealtimeDiceCommands;
+
+  beforeEach(() => {
+    transport = new RealtimeTransportFake();
+    dice = new RealtimeDiceCommands(transport, () => ACTION_ID);
+  });
+
+  it('"dice:choose" goes out with a new action id, the table, the roll and every pick', () => {
+    void dice.choose(VHARN.id, LORK_ROLL_ID, PICKS);
+    expect(transport.sent).toEqual([
+      {
+        event: CHOOSE,
+        payload: { actionId: ACTION_ID, campaignId: VHARN.id, rollId: LORK_ROLL_ID, picks: PICKS },
+      },
+    ]);
+  });
+
+  it('an ok ack answers ok with the final tally of each part', async () => {
+    const result = dice.choose(VHARN.id, LORK_ROLL_ID, PICKS);
+    await transport.answerAck({ ok: true, parts: lorkChosen().parts }, CHOOSE);
+    expect(await result).toEqual({ ok: true, parts: lorkChosen().parts });
+  });
+
+  it.each([
+    ['ROLL_CHOICE_EXPIRED', 'roll_choice_expired'],
+    ['ROLL_ALREADY_CHOSEN', 'roll_already_chosen'],
+    ['FORBIDDEN', 'forbidden'],
+    ['INVALID_BODY', 'invalid'],
+    ['UNAUTHENTICATED', 'unauthenticated'],
+    ['INTERNAL_ERROR', 'unexpected'],
+  ])('a refusal with %s answers %s', async (code, kind) => {
+    const result = dice.choose(VHARN.id, LORK_ROLL_ID, PICKS);
+    await transport.answerAck(refusal(code), CHOOSE);
+    expect(await result).toEqual({ ok: false, failure: { kind } });
+  });
+
+  it('no ack in 5 s answers offline', async () => {
+    const result = dice.choose(VHARN.id, LORK_ROLL_ID, PICKS);
+    await transport.timeOutAck(CHOOSE);
+    expect(await result).toEqual({ ok: false, failure: { kind: 'offline' } });
+  });
+
+  it('an ok ack without the parts answers unexpected', async () => {
+    const result = dice.choose(VHARN.id, LORK_ROLL_ID, PICKS);
+    await transport.answerAck({ ok: true }, CHOOSE);
     expect(await result).toEqual({ ok: false, failure: { kind: 'unexpected' } });
   });
 });

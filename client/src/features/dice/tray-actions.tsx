@@ -1,3 +1,4 @@
+import type { CustomDieResolver } from '@lorkarium/game-core';
 import { BookmarkIcon, EyeIcon, LockIcon } from 'lucide-react';
 import { useState } from 'react';
 import { SegmentField, type SegmentOption } from '@/components/segment-field';
@@ -27,6 +28,8 @@ export type TrayActionsProps = Readonly<{
   saved: SavedRollsView;
   /** Sends the tray (the editor's roll, shared with Enter in "Fórmula"). */
   onRoll: () => void;
+  /** The table's dice: a code the table lacks stops "Rolar". */
+  resolve?: CustomDieResolver | undefined;
 }>;
 
 /** The bottom of the tray: "Quem vê" and "Limpar", the refusal, the named pieces, the preview,
@@ -36,7 +39,7 @@ export type TrayActionsProps = Readonly<{
 export function TrayActions(props: TrayActionsProps): React.JSX.Element {
   const { choice, roller } = props;
   const [saving, setSaving] = useState(false);
-  const rollable = isTrayRollable(choice.tray);
+  const rollable = isTrayRollable(choice.tray, props.resolve);
   return (
     <div className="flex flex-col gap-3">
       <AudienceLine choice={choice} onChoice={props.onChoice} />
@@ -45,7 +48,7 @@ export function TrayActions(props: TrayActionsProps): React.JSX.Element {
         tray={choice.tray}
         onRemove={(id) => props.onChoice(withTray(choice, removePiece(choice.tray, id)))}
       />
-      <RollPreview choice={choice} />
+      <RollPreview choice={choice} resolve={props.resolve} />
       <div className="flex gap-2">
         <Button
           className="h-12 flex-1 gap-2 text-[15px] font-semibold"
@@ -113,8 +116,13 @@ function AudienceLine({ choice, onChoice }: ChoiceProps): React.JSX.Element {
   );
 }
 
-function RollPreview({ choice }: Readonly<{ choice: TrayChoice }>): React.JSX.Element | null {
-  if (!isTrayRollable(choice.tray)) return null;
+type RollPreviewProps = Readonly<{
+  choice: TrayChoice;
+  resolve: CustomDieResolver | undefined;
+}>;
+
+function RollPreview({ choice, resolve }: RollPreviewProps): React.JSX.Element | null {
+  if (!isTrayRollable(choice.tray, resolve)) return null;
   const parts = toRollParts(choice.tray, appliedModeOf(choice)) ?? [];
   return (
     <div className="border-l-2 border-primary/60 pl-3">

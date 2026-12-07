@@ -32,6 +32,8 @@ import { HttpCampaignsApi } from '@/services/campaigns-api';
 import { HttpLibraryApi } from '@/services/library-api';
 import { HttpProfileApi } from '@/services/profile-api';
 import { HttpSavedColorsApi } from '@/services/saved-colors-api';
+import { HttpCustomDiceApi } from '@/services/custom-dice-api';
+import { RealtimeCustomDiceEvents } from '@/services/custom-dice-events';
 import { HttpCustomEmojisApi } from '@/services/custom-emojis-api';
 import { NavigatorClipboard } from '@/services/clipboard';
 import { BrowserFileDownload } from '@/services/file-download';
@@ -252,6 +254,10 @@ const router = createBrowserRouter(
       : new BrowserChatWindowHost(window),
     diceClock: browserWallClock,
     savedRolls: new HttpSavedRollsApi(transport),
+    customDice: {
+      api: new HttpCustomDiceApi(transport),
+      events: new RealtimeCustomDiceEvents(realtime),
+    },
     savedTokens: new HttpSavedTokensApi(transport),
     dicePreferences: createDicePreferencesStore(browserStorage),
     // Its own chunk: three.js is only fetched on the first roll with "Dados 3D" on.

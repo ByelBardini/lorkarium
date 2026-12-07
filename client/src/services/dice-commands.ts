@@ -1,7 +1,11 @@
 import {
+  DICE_CHOICE_ERROR_CODES,
   DICE_EVENTS,
+  diceChooseAckDto,
   diceRollAckDto,
   type ApiErrorDto,
+  type DiceChoicePartsDto,
+  type DiceChoicePickDto,
   type DiceRollCommandInput,
   type DiceRolledDto,
 } from '@lorkarium/contracts';
@@ -19,9 +23,11 @@ export type DiceRollFailure =
       kind: 'forbidden' | 'not_found' | 'invalid' | 'unauthenticated' | 'offline' | 'unexpected';
     }>;
 
-/** What the roller hears back: the roll as `dice:rolled` has it, without the throw. */
+/** What the roller hears back: the roll as `dice:rolled` has it, without the throw (with custom
+ *  dice, their copies and the choice window too). */
 export type DiceRollOutcome = Readonly<
-  Pick<DiceRolledDto, 'rollId' | 'parts' | 'total' | 'settlesInMs'>
+  Pick<DiceRolledDto, 'rollId' | 'parts' | 'total' | 'settlesInMs'> &
+    Partial<Pick<DiceRolledDto, 'customDice' | 'customSymbols' | 'choice'>>
 >;
 
 export type DiceRollResult =
@@ -34,13 +40,46 @@ export type DiceRollResult =
  *  Example: `await dice.roll(campaignId, { label: null, parts, visibility: 'public', aspect: 1.78 })` */
 export interface DiceCommands {
   roll(campaignId: string, request: DiceRollRequest): Promise<DiceRollResult>;
+  /** Every mixed pick of one roll at once (the roller or a master, once); the final tally
+   *  reaches the roll's audience as `dice:chosen`.
+   *
+   *  Example: `await dice.choose(campaignId, rollId, [{ part: 0, die: 1, option: 0 }])` */
+  choose(
+    campaignId: string,
+    rollId: string,
+    picks: readonly DiceChoicePickDto[],
+  ): Promise<DiceChooseResult>;
 }
+
+/** Who chose, when and which option: the server's, once (§2.2). */
+export type DiceChooseFailure = Readonly<{
+  kind:
+    | 'roll_choice_expired'
+    | 'roll_already_chosen'
+    | 'forbidden'
+    | 'invalid'
+    | 'unauthenticated'
+    | 'offline'
+    | 'unexpected';
+}>;
+
+export type DiceChooseResult =
+  | Readonly<{ ok: true; parts: DiceChoicePartsDto }>
+  | Readonly<{ ok: false; failure: DiceChooseFailure }>;
 
 // Same patience as every board command.
 const ROLL_ACK_TIMEOUT_MS = 5000;
 
 // The bucket refills 2 per second: one second is always enough for the next roll.
 const DEFAULT_RETRY_AFTER_SECONDS = 1;
+
+const CHOOSE_FAILURE_BY_CODE: Readonly<Record<string, DiceChooseFailure>> = {
+  [DICE_CHOICE_ERROR_CODES.expired]: { kind: 'roll_choice_expired' },
+  [DICE_CHOICE_ERROR_CODES.alreadyChosen]: { kind: 'roll_already_chosen' },
+  FORBIDDEN: { kind: 'forbidden' },
+  INVALID_BODY: { kind: 'invalid' },
+  UNAUTHENTICATED: { kind: 'unauthenticated' },
+};
 
 const FAILURE_BY_CODE: Readonly<Record<string, DiceRollFailure>> = {
   FORBIDDEN: { kind: 'forbidden' },
@@ -72,6 +111,24 @@ export class RealtimeDiceCommands implements DiceCommands {
       return { ok: false, failure: { kind: 'offline' } };
     }
   }
+
+  async choose(
+    campaignId: string,
+    rollId: string,
+    picks: readonly DiceChoicePickDto[],
+  ): Promise<DiceChooseResult> {
+    const payload = { actionId: this.newActionId(), campaignId, rollId, picks };
+    try {
+      const answer = await this.transport.emitWithAck(
+        DICE_EVENTS.choose,
+        payload,
+        ROLL_ACK_TIMEOUT_MS,
+      );
+      return chooseResultOf(answer);
+    } catch {
+      return { ok: false, failure: { kind: 'offline' } };
+    }
+  }
 }
 
 function rollResultOf(answer: unknown): DiceRollResult {
@@ -90,4 +147,12 @@ function rollFailureOf(error: ApiErrorDto): DiceRollFailure {
     return { kind: 'rate_limited', retryAfterSeconds };
   }
   return FAILURE_BY_CODE[error.code] ?? { kind: 'unexpected' };
+}
+
+function chooseResultOf(answer: unknown): DiceChooseResult {
+  const parsed = diceChooseAckDto.safeParse(answer);
+  if (!parsed.success) return { ok: false, failure: { kind: 'unexpected' } };
+  if (parsed.data.ok) return parsed.data;
+  const failure = CHOOSE_FAILURE_BY_CODE[parsed.data.error.code] ?? { kind: 'unexpected' };
+  return { ok: false, failure };
 }

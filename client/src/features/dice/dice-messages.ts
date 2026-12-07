@@ -3,7 +3,14 @@ import {
   SAVED_ROLL_FOLDERS_MAX,
   SAVED_ROLLS_MAX,
 } from '@lorkarium/contracts';
-import type { DiceRollFailure } from '@/services/dice-commands';
+import type { DiceChooseFailure, DiceRollFailure } from '@/services/dice-commands';
+import {
+  breakdownOf,
+  hasCustomResult,
+  type PartBreakdown,
+  type RolledRoll,
+  type SymbolCount,
+} from '@/lib/dice-breakdown';
 import { planLimitMessage } from '@/lib/plan-limit-message';
 import type { SavedRollsFailure } from '@/services/saved-rolls-api';
 import type { AdvantageMode } from '@lorkarium/game-core';
@@ -41,11 +48,26 @@ const NOTATION_MESSAGES: ReadonlyArray<readonly [RegExp, string]> = [
   [/out of range/, 'Os números vão de -9999 a 9999.'],
 ];
 
+// The table's dice: the code goes back into the sentence (`dX`), so it is read apart.
+const UNKNOWN_CUSTOM_DIE = /Custom die '([^']+)' does not exist/;
+
+const CUSTOM_NOTATION_MESSAGES: ReadonlyArray<readonly [RegExp, string]> = [
+  [/Custom die '[^']+' takes no modifier/, 'Dado da mesa não leva modificador.'],
+  [
+    /Custom die '[^']+' at position \d+ cannot be subtracted/,
+    'Dado da mesa não se subtrai: use +.',
+  ],
+  [/Custom die code '[^']+' at position \d+ has/, 'O código do dado da mesa vai até 8 caracteres.'],
+];
+
 /** A notation error (the game-core's or the server's, in English) in pt-BR, by category.
  *
  *  Example: `notationMessageOf("Expected the number of sides at position 2; got the end of the expression.") // 'Faltou o número de faces.'` */
 export function notationMessageOf(message: string): string {
-  const found = NOTATION_MESSAGES.find(([pattern]) => pattern.test(message));
+  const unknown = UNKNOWN_CUSTOM_DIE.exec(message)?.[1];
+  if (unknown !== undefined) return `A mesa não tem o dado d${unknown}.`;
+  const messages = [...CUSTOM_NOTATION_MESSAGES, ...NOTATION_MESSAGES];
+  const found = messages.find(([pattern]) => pattern.test(message));
   return found?.[1] ?? UNREADABLE_NOTATION;
 }
 
@@ -140,12 +162,96 @@ export function secretRollText(name: string): string {
   return `${name} rolou em segredo.`;
 }
 
-/** What the screen reader hears when a roll reveals.
+/** What the screen reader hears when a roll reveals: the total, or the roll's `rollResultText`.
  *
  *  Example: `revealAnnouncement('Bia', 22, 'Acerto') // 'Bia rolou 22 (Acerto).'` */
-export function revealAnnouncement(name: string, total: number, label: string | null): string {
-  return label === null ? `${name} rolou ${total}.` : `${name} rolou ${total} (${label}).`;
+export function revealAnnouncement(
+  name: string,
+  result: number | string,
+  label: string | null,
+): string {
+  return label === null ? `${name} rolou ${result}.` : `${name} rolou ${result} (${label}).`;
 }
 
 /** Who rolled when the roster no longer has them. */
 export const UNKNOWN_ROLLER = 'Alguém';
+
+const CHOICE_FAILURES: Readonly<Record<DiceChooseFailure['kind'], string>> = {
+  roll_choice_expired: 'O tempo para escolher acabou. A rolagem fica sem as mistas.',
+  roll_already_chosen: 'Essa rolagem já foi escolhida.',
+  forbidden: 'Só quem rolou ou o mestre escolhe as faces.',
+  invalid: 'Essa escolha não vale para esta rolagem. Escolha de novo.',
+  unauthenticated: 'Sua sessão terminou. Entre de novo para escolher.',
+  offline: 'Sem conexão. Tente de novo.',
+  unexpected: 'Não deu para enviar a escolha. Tente de novo.',
+};
+
+/** The refusal of a mixed-face choice, in pt-BR.
+ *
+ *  Example: `choiceFailureMessage({ kind: 'roll_already_chosen' }) // 'Essa rolagem já foi escolhida.'` */
+export function choiceFailureMessage(failure: DiceChooseFailure): string {
+  return CHOICE_FAILURES[failure.kind];
+}
+
+/** The row of a roll whose mixed faces were never picked in time. */
+export const CHOICE_EXPIRED_TEXT = 'Sem escolha: o tempo acabou. As mistas não contam.';
+
+/** The mixed faces still waiting for a pick, beside the count.
+ *
+ *  Example: `pendingChoiceText(2) // '+ 2 à escolha'` */
+export function pendingChoiceText(pending: number): string {
+  return `+ ${pending} à escolha`;
+}
+
+/** A number with its sign, the minus typographic: "+3", "−2", "0".
+ *
+ *  Example: `signedText(-2) // '−2'` */
+export function signedText(value: number): string {
+  if (value === 0) return '0';
+  return value > 0 ? `+${value}` : `−${Math.abs(value)}`;
+}
+
+/** Where a total of the table's dice came from, when the part has a modifier.
+ *
+ *  Example: `valueBreakdownText(3, 1) // '+2 nos dados, +1 de modificador'` */
+export function valueBreakdownText(total: number, modifier: number): string {
+  return `${signedText(total - modifier)} nos dados, ${signedText(modifier)} de modificador`;
+}
+
+/** The raw count beside the net one: a pair that cancels reads as a subtraction.
+ *
+ *  Example: `rawCountText([{ symbol: sucesso, count: 3 }, { symbol: falha, count: 1 }]) // '3 Sucesso − 1 Falha'` */
+export function rawCountText(raw: readonly SymbolCount[]): string {
+  const used = new Set<string>();
+  const texts = raw.flatMap((entry) => {
+    if (used.has(entry.symbol.id)) return [];
+    used.add(entry.symbol.id);
+    const partner = raw.find((other) => other.symbol.id === entry.symbol.cancels);
+    if (partner === undefined || used.has(partner.symbol.id)) return [countText(entry)];
+    used.add(partner.symbol.id);
+    return [`${countText(entry)} − ${countText(partner)}`];
+  });
+  return texts.join(', ');
+}
+
+/** The result of a roll in words: the total, or with the table's dice the net count by symbol
+ *  (and the mixed faces still open); a part of only values says its signed total.
+ *
+ *  Example: `rollResultText(lorkRolled()) // '2 Sucesso, 1 à escolha'` */
+export function rollResultText(roll: RolledRoll): string {
+  if (!hasCustomResult(roll)) return `${roll.total}`;
+  return breakdownOf(roll).parts.flatMap(partResultTexts).join(', ');
+}
+
+function partResultTexts(part: PartBreakdown): string[] {
+  const custom = part.custom;
+  if (custom === null) return [`${part.total}`];
+  const texts = custom.results.map(countText);
+  if (custom.results.length === 0 || part.total !== 0) texts.push(signedText(part.total));
+  if (custom.pending > 0) texts.push(`${custom.pending} à escolha`);
+  return texts;
+}
+
+function countText({ symbol, count }: SymbolCount): string {
+  return `${count} ${symbol.name}`;
+}

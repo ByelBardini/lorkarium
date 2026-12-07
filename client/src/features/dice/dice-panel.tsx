@@ -1,4 +1,6 @@
 import type { CampaignRoleDto, DiceRolledDto, SavedRollDto } from '@lorkarium/contracts';
+import { customDieResolverOf } from '@lorkarium/game-core';
+import { useEffect, useMemo } from 'react';
 import type { StoreApi } from 'zustand/vanilla';
 import { savedRollPartsOf } from '@/lib/dice-tray';
 import { canAddTrayParts } from '@/lib/dice-tray-pieces';
@@ -6,12 +8,17 @@ import type { InteractionClock } from '@/lib/interaction-clock';
 import { watchesOnly } from '@/lib/table-role';
 import type { DiceCommands } from '@/services/dice-commands';
 import type { SavedRollsApi } from '@/services/saved-rolls-api';
+import {
+  customDiceStoreOf,
+  useCustomDice,
+  type CustomDiceSources,
+} from '@/stores/custom-dice-store';
 import { diceTrayStoreOf, useDiceTray } from '@/stores/dice-tray-store';
 import { useOpenTables, type OpenTablesStore } from '@/stores/open-tables-store';
 import { useSession, type SessionStore } from '@/stores/session-store';
 import type { TablePresenceStore } from '@/stores/table-presence-store';
 import { DiceHistory } from './dice-history';
-import { DiceTrayEditor } from './dice-tray';
+import { DiceTrayEditor, type TrayTableDice } from './dice-tray';
 import { SavedRollsList } from './saved-rolls-list';
 import { useDiceRoller, type DiceRollAsk, type DiceRoller } from './use-dice-roller';
 import { useSavedRolls } from './use-saved-rolls';
@@ -20,6 +27,8 @@ import { useSavedRolls } from './use-saved-rolls';
 export type DiceServices = Readonly<{
   dice: DiceCommands;
   savedRolls: SavedRollsApi;
+  /** The table's own dice: the tray's row "Dados da mesa". */
+  customDice: CustomDiceSources;
   /** The wall clock of the history's `revealAtMs`. */
   diceClock: InteractionClock;
 }>;
@@ -53,6 +62,7 @@ export function DicePanel(props: DicePanelProps): React.JSX.Element {
       {!spectator && (
         <RollingSections
           campaignId={campaignId}
+          master={props.role === 'master'}
           openTables={props.openTables}
           services={services}
           roller={roller}
@@ -65,6 +75,9 @@ export function DicePanel(props: DicePanelProps): React.JSX.Element {
           clock={services.diceClock}
           viewerId={session.status === 'authenticated' ? session.user.id : null}
           onReroll={spectator ? null : (event) => void roller.roll(rerollOf(event))}
+          choosing={
+            spectator ? null : { campaignId, dice: services.dice, master: props.role === 'master' }
+          }
         />
       )}
     </div>
@@ -73,6 +86,7 @@ export function DicePanel(props: DicePanelProps): React.JSX.Element {
 
 type RollingProps = Readonly<{
   campaignId: string;
+  master: boolean;
   openTables: StoreApi<OpenTablesStore>;
   services: DiceServices;
   roller: DiceRoller;
@@ -86,13 +100,20 @@ function RollingSections(props: RollingProps): React.JSX.Element {
   const tray = diceTrayStoreOf(props.openTables, campaignId);
   const choice = useDiceTray(tray, (state) => state.choice);
   const setChoice = tray.getState().setChoice;
+  const tableDice = useTrayTableDice(services.customDice, campaignId, props.master);
   const rollSaved = (roll: SavedRollDto) => {
     const visibility = choice.secret ? 'masters' : 'public';
     void roller.roll({ label: roll.name, parts: savedRollPartsOf(roll), visibility });
   };
   return (
     <>
-      <DiceTrayEditor choice={choice} onChoice={setChoice} roller={roller} saved={saved} />
+      <DiceTrayEditor
+        choice={choice}
+        onChoice={setChoice}
+        roller={roller}
+        saved={saved}
+        tableDice={tableDice}
+      />
       <SavedRollsList
         saved={saved}
         rollDisabled={roller.busy}
@@ -102,6 +123,28 @@ function RollingSections(props: RollingProps): React.JSX.Element {
       />
     </>
   );
+}
+
+// Read when the tab opens: the catalog follows `customDice:changed` after that.
+function useTrayTableDice(
+  sources: CustomDiceSources,
+  campaignId: string,
+  master: boolean,
+): TrayTableDice {
+  const store = useMemo(() => customDiceStoreOf(sources, campaignId), [sources, campaignId]);
+  useEffect(() => void store.getState().load(), [store]);
+  const catalog = useCustomDice(store, (state) => state.catalog);
+  const ready = useCustomDice(store, (state) => state.status === 'ready');
+  const resolve = useMemo(
+    () => (ready ? customDieResolverOf(catalog.dice) : undefined),
+    [ready, catalog],
+  );
+  return {
+    dice: catalog.dice,
+    symbols: catalog.symbols,
+    resolve,
+    managePath: master ? `/campaigns/${encodeURIComponent(campaignId)}/table/custom-dice` : null,
+  };
 }
 
 function rerollOf(event: DiceRolledDto): DiceRollAsk {

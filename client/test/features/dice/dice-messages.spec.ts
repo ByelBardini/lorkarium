@@ -1,14 +1,28 @@
-import { DiceNotationError, parseDiceExpression, parseDiceParts } from '@lorkarium/game-core';
+import {
+  DiceNotationError,
+  customDieResolverOf,
+  parseDiceExpression,
+  parseDiceParts,
+  startDiceRoll,
+} from '@lorkarium/game-core';
 import { describe, expect, it } from 'vitest';
 import {
   advantageHintOf,
+  choiceFailureMessage,
   modeHintOf,
   notationMessageOf,
+  rawCountText,
   revealAnnouncement,
   rollFailureMessage,
+  rollResultText,
   savedRollFailureMessage,
   secretRollText,
+  signedText,
+  valueBreakdownText,
 } from '@/features/dice/dice-messages';
+import { FALHA, FATE, SUCESSO } from '../../support/custom-dice-fakes';
+import { cancelledRolled, fateRolled, lorkClosingIn } from '../../support/custom-roll-fixtures';
+import { biaRolled } from '../../support/dice-fixtures';
 
 function errorOf(read: () => unknown): string {
   try {
@@ -124,5 +138,55 @@ describe('modeHintOf', () => {
     expect(modeHintOf('advantage')).toBe('Rola um dado a mais e fica com o maior.');
     expect(modeHintOf('disadvantage')).toBe('Rola um dado a mais e fica com o menor.');
     expect(modeHintOf('normal')).toBeNull();
+  });
+});
+
+describe('the texts of the table’s dice', () => {
+  it.each([
+    ['1d6+2dX', 'A mesa não tem o dado dX.'],
+    ['4dF!', 'Dado da mesa não leva modificador.'],
+    ['1d6-1dF', 'Dado da mesa não se subtrai: use +.'],
+  ])('notationMessageOf(%s) → %s', (expression, expected) => {
+    const resolve = customDieResolverOf([FATE]);
+    expect(notationMessageOf(errorOf(() => startDiceRoll([expression], resolve)))).toBe(expected);
+  });
+
+  it.each([
+    ['roll_choice_expired', 'O tempo para escolher acabou. A rolagem fica sem as mistas.'],
+    ['roll_already_chosen', 'Essa rolagem já foi escolhida.'],
+    ['forbidden', 'Só quem rolou ou o mestre escolhe as faces.'],
+    ['offline', 'Sem conexão. Tente de novo.'],
+    ['unexpected', 'Não deu para enviar a escolha. Tente de novo.'],
+  ] as const)('choiceFailureMessage(%s)', (kind, expected) => {
+    expect(choiceFailureMessage({ kind })).toBe(expected);
+  });
+
+  it('rollResultText: symbols by name, the pending ones, a signed total without symbols', () => {
+    expect(rollResultText(cancelledRolled())).toBe('2 Sucesso');
+    expect(rollResultText(lorkClosingIn(1000))).toBe('2 Sucesso, 1 à escolha');
+    expect(rollResultText(fateRolled())).toBe('+3');
+    expect(rollResultText(biaRolled())).toBe('22');
+  });
+
+  it('rawCountText writes a cancelling pair as a subtraction and the rest by name', () => {
+    const raw = [
+      { symbol: SUCESSO, count: 3 },
+      { symbol: FALHA, count: 1 },
+    ];
+    expect(rawCountText(raw)).toBe('3 Sucesso − 1 Falha');
+    const lone = { ...SUCESSO, cancels: null };
+    expect(
+      rawCountText([
+        { symbol: lone, count: 2 },
+        { symbol: FALHA, count: 1 },
+      ]),
+    ).toBe('2 Sucesso, 1 Falha');
+  });
+
+  it('signedText and valueBreakdownText', () => {
+    expect(signedText(3)).toBe('+3');
+    expect(signedText(-2)).toBe('−2');
+    expect(signedText(0)).toBe('0');
+    expect(valueBreakdownText(3, 1)).toBe('+2 nos dados, +1 de modificador');
   });
 });

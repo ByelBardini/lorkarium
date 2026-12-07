@@ -1,6 +1,8 @@
 import { act, render } from '@testing-library/react';
 import { beforeEach, describe, expect, it } from 'vitest';
+import { customFaceSkinOf } from '@lorkarium/dice-renderer';
 import { useDiceOverlay } from '@/features/dice/use-dice-overlay';
+import { FALHA, LORK, SUCESSO, lorkRolled } from '../../support/custom-dice-fakes';
 import { ANA } from '../../support/auth-api-fake';
 import { VHARN } from '../../support/campaigns-api-fake';
 import { BIA_ROLL_ID, biaRolled, biaRolledSecretly, rollIdOf } from '../../support/dice-fixtures';
@@ -62,6 +64,23 @@ describe('useDiceOverlay', () => {
       { rollId: BIA_ROLL_ID, throw: event.throw, appearance: event.appearance },
     ]);
     expect(deps.diceRenderers.latest().shown[0]?.throw.aspect).toBe(1.78);
+  });
+
+  it('a roll with dice of the table hands the renderer each model with the skin of its faces', async () => {
+    render(<Overlay deps={deps} />);
+    const event = lorkRolled({
+      throw: biaRolled().throw,
+      parts: lorkRolled().parts.map((part) => ({
+        ...part,
+        dice: part.dice.map((die) => ({ ...die, model: [0] })),
+      })),
+    });
+
+    deps.tableSessionApi.emitTo(VHARN.id, { kind: 'diceRolled', event });
+    await settle();
+
+    const faces = deps.diceRenderers.latest().shown[0]?.throw.models[0]?.faces;
+    expect(faces).toEqual(LORK.faces.map((face) => customFaceSkinOf(face, [SUCESSO, FALHA])));
   });
 
   it('with 3D off the factory is never called and the history reveals at the same time', async () => {

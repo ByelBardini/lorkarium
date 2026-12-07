@@ -2,8 +2,11 @@ import {
   diceRolledDto,
   diceRolledSecretlyDto,
   type DiceRolledDto,
+  type DiceChoicePartsDto,
+  type DiceChosenDto,
   type DiceRolledSecretlyDto,
   type RolledDieDto,
+  type RolledPartDto,
 } from '@lorkarium/contracts';
 import { z } from 'zod';
 import { useStore } from 'zustand';
@@ -40,10 +43,14 @@ export type DiceHistoryState = Readonly<{
 export type DiceHistoryStore = DiceHistoryState &
   Readonly<{
     /** Takes a `diceRolled` / `diceRolledSecretly` of this table; any other update is ignored,
-     *  and so is a `rollId` already in the history. */
+     *  and so is a `rollId` already in the history. A `diceChosen` swaps the tally of that
+     *  roll's parts and closes its choice (an unknown `rollId` is ignored). */
     apply: (update: TableSessionUpdate, receivedAtMs: number) => void;
     /** Leaving the table: forgets the history and its storage key. */
     clear: () => void;
+    /** Closes every open choice whose `closesAt` is at or before `nowMs` (wall clock), with no
+     *  request: the server forgot it already, and its mixed faces count nothing. */
+    expireChoices: (nowMs: number) => void;
     /** Hears each roll as it enters (with its throw, for the 3D overlay and the sound), never
      *  the ones read back from the storage; `entries` keeps it without the throw. */
     onNewEntry: (listener: DiceHistoryListener) => Unsubscribe;
@@ -85,25 +92,37 @@ export function diceHistoryStorageKey(campaignId: string): string {
  *  Example: `createDiceHistoryStore({ campaignId, storage: sessionStorage }).getState().apply(update, Date.now())` */
 export function createDiceHistoryStore(deps: DiceHistoryDeps): StoreApi<DiceHistoryStore> {
   const listeners = new Set<DiceHistoryListener>();
-  return createStore<DiceHistoryStore>()((set, get) => ({
-    campaignId: deps.campaignId,
-    entries: readStored(deps),
-    apply: (update, receivedAtMs) => {
-      const entry = entryOf(update, receivedAtMs, deps.campaignId);
-      if (!entry || get().entries.some((kept) => kept.event.rollId === entry.event.rollId)) return;
-      set({ entries: [...get().entries, storableOf(entry)].slice(-DICE_HISTORY_LIMIT) });
-      writeStored(deps, get().entries);
-      for (const listener of listeners) listener(entry);
-    },
-    clear: () => {
-      set({ entries: [] });
-      removeStored(deps);
-    },
-    onNewEntry: (listener) => {
-      listeners.add(listener);
-      return () => void listeners.delete(listener);
-    },
-  }));
+  return createStore<DiceHistoryStore>()((set, get) => {
+    const replace = (entries: readonly DiceHistoryEntry[]): void => {
+      if (entries === get().entries) return;
+      set({ entries });
+      writeStored(deps, entries);
+    };
+    return {
+      campaignId: deps.campaignId,
+      entries: readStored(deps),
+      apply: (update, receivedAtMs) => {
+        if (update.kind === 'diceChosen') {
+          return replace(withChosen(get().entries, update.event, deps.campaignId));
+        }
+        const entry = entryOf(update, receivedAtMs, deps.campaignId);
+        if (!entry || get().entries.some((kept) => kept.event.rollId === entry.event.rollId))
+          return;
+        set({ entries: [...get().entries, storableOf(entry)].slice(-DICE_HISTORY_LIMIT) });
+        writeStored(deps, get().entries);
+        for (const listener of listeners) listener(entry);
+      },
+      expireChoices: (nowMs) => replace(withExpiredChoices(get().entries, nowMs)),
+      clear: () => {
+        set({ entries: [] });
+        removeStored(deps);
+      },
+      onNewEntry: (listener) => {
+        listeners.add(listener);
+        return () => void listeners.delete(listener);
+      },
+    };
+  });
 }
 
 /** React view of a slice of one table's dice history.
@@ -142,8 +161,50 @@ function storableOf(entry: DiceHistoryEntry): DiceHistoryEntry {
 }
 
 function withoutModel(die: RolledDieDto): RolledDieDto {
-  const { sides, value, status, success } = die;
-  return success === undefined ? { sides, value, status } : { sides, value, status, success };
+  const kept = { ...die };
+  delete kept.model;
+  return kept;
+}
+
+function withChosen(
+  entries: readonly DiceHistoryEntry[],
+  chosen: DiceChosenDto,
+  campaignId: string,
+): readonly DiceHistoryEntry[] {
+  if (chosen.campaignId !== campaignId) return entries;
+  const index = entries.findIndex(
+    (entry) => entry.kind === 'rolled' && entry.event.rollId === chosen.rollId,
+  );
+  const entry = entries[index];
+  if (entry?.kind !== 'rolled') return entries;
+  const parts = entry.event.parts.map((part, at) => withTally(part, chosen.parts[at]));
+  const closed = { ...entry, event: { ...entry.event, parts, choice: null } };
+  return entries.map((kept, at) => (at === index ? closed : kept));
+}
+
+// A part the choice names as `null` has no custom dice: it keeps no tally at all.
+function withTally(part: RolledPartDto, chosen: DiceChoicePartsDto[number] | undefined) {
+  if (!chosen) return part;
+  if (chosen.tally) return { ...part, tally: chosen.tally };
+  const withoutTally = { ...part };
+  delete withoutTally.tally;
+  return withoutTally;
+}
+
+function withExpiredChoices(
+  entries: readonly DiceHistoryEntry[],
+  nowMs: number,
+): readonly DiceHistoryEntry[] {
+  const isExpired = (entry: DiceHistoryEntry): boolean =>
+    entry.kind === 'rolled' &&
+    !!entry.event.choice &&
+    Date.parse(entry.event.choice.closesAt) <= nowMs;
+  if (!entries.some(isExpired)) return entries;
+  return entries.map((entry) =>
+    entry.kind === 'rolled' && isExpired(entry)
+      ? { ...entry, event: { ...entry.event, choice: null } }
+      : entry,
+  );
 }
 
 function readStored({ campaignId, storage }: DiceHistoryDeps): DiceHistoryEntry[] {

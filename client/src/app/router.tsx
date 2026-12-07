@@ -71,6 +71,7 @@ import type { PingCommands } from '@/services/table-pings';
 import type { ChatCommands } from '@/services/chat-commands';
 import type { ChatWindowHost } from '@/services/chat-window-host';
 import type { DiceCommands } from '@/services/dice-commands';
+import type { CustomDiceSources } from '@/stores/custom-dice-store';
 import type { SheetCommands } from '@/services/sheet-commands';
 import type { SheetsApi } from '@/services/sheets-api';
 import type { SheetTemplatesApi } from '@/services/sheet-templates-api';
@@ -212,6 +213,9 @@ export type AppDependencies = Readonly<{
   chatWindowHost: ChatWindowHost;
   /** The session's own saved rolls at a table (REST). */
   savedRolls: SavedRollsApi;
+  /** The table's custom dice: the catalog (REST) and its `customDice:changed`; one store per
+   *  table by `customDiceStoreOf`. */
+  customDice: CustomDiceSources;
   /** The session's own saved tokens at a table (REST). */
   savedTokens: SavedTokensApi;
   /** The dice history's own time (wall clock, `Date.now` in the app): the `revealAtMs` of each

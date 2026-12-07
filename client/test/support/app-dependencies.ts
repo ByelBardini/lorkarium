@@ -40,6 +40,7 @@ import { CampaignsApiFake } from './campaigns-api-fake';
 import { ChatCommandsFake } from './chat-commands-fake';
 import { ChatSoundsFake } from './chat-sound-fake';
 import { ChatWindowHostFake } from './chat-window-host-fake';
+import { CustomDiceApiFake, CustomDiceEventsFake } from './custom-dice-fakes';
 import { DiceCommandsFake } from './dice-commands-fake';
 import { SheetCommandsFake } from './sheet-commands-fake';
 import { SheetsApiFake } from './sheets-api-fake';
@@ -141,6 +142,8 @@ export type TestDependencies = AppDependencies & {
   /** The same fake as `interactionClock`: moving it reveals the rolls of the history. */
   diceClock: InteractionClockFake;
   savedRolls: SavedRollsApiFake;
+  /** The table's custom dice: the catalog by table (`api.catalogs`) and the events to play. */
+  customDice: Readonly<{ api: CustomDiceApiFake; events: CustomDiceEventsFake }>;
   savedTokens: SavedTokensApiFake;
   /** The `localStorage` under `dicePreferences`. */
   dicePreferencesStorage: StorageFake;
@@ -311,6 +314,7 @@ export function testDependencies(): TestDependencies {
     // One fake clock for the board and the dice: a spec reveals a roll by `advance`.
     diceClock: interactionClock,
     savedRolls: new SavedRollsApiFake(),
+    customDice: { api: new CustomDiceApiFake(), events: new CustomDiceEventsFake() },
     savedTokens: new SavedTokensApiFake(),
     dicePreferencesStorage,
     dicePreferences: createDicePreferencesStore(dicePreferencesStorage),

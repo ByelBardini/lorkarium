@@ -8,6 +8,7 @@ import { biaRolled, biaRolledSecretly, rollIdOf } from '../../support/dice-fixtu
 import { openVharnWithRoster, renderDicePanel } from '../../support/dice-panel-harness';
 import { emulateViewport } from '../../support/viewport';
 import { testDependencies, type TestDependencies } from '../../support/app-dependencies';
+import { cancelledRolled, fateRolled, lorkClosingIn } from '../../support/custom-roll-fixtures';
 
 function renderNotice(deps: TestDependencies): void {
   const table = deps.openTables.getState().tables.find((open) => open.campaignId === VHARN.id);
@@ -214,5 +215,40 @@ describe('DiceRollNotice after an F5', () => {
     renderNotice(deps);
     expect(screen.queryByTestId('dice-roll-notice')).toBeNull();
     expect(liveRegions()[0]).toHaveTextContent('');
+  });
+});
+
+describe('DiceRollNotice with dice of the table', () => {
+  let deps: TestDependencies;
+
+  beforeEach(() => {
+    deps = testDependencies();
+    openVharnWithRoster(deps);
+  });
+
+  it('shows the net count by symbol in large type and announces it with the label', () => {
+    renderNotice(deps);
+    roll(deps, cancelledRolled({ label: 'Golpe de lâmina' }));
+    advance(deps, 2400);
+    expect(within(notice()).getByText('2')).toHaveClass('font-display', 'text-5xl');
+    expect(within(notice()).getByText('Sucesso')).toBeInTheDocument();
+    expect(within(notice()).getByText('4dL')).toBeInTheDocument();
+    expect(liveRegions()[0]).toHaveTextContent('Bia rolou 2 Sucesso (Golpe de lâmina).');
+  });
+
+  it('a mixed face still open is said as "à escolha"', () => {
+    renderNotice(deps);
+    roll(deps, lorkClosingIn(2400 + 252_000));
+    advance(deps, 2400);
+    expect(within(notice()).getByText('+ 1 à escolha')).toBeInTheDocument();
+    expect(liveRegions()[0]).toHaveTextContent('Bia rolou 2 Sucesso, 1 à escolha.');
+  });
+
+  it('a Fate roll shows and says its signed total', () => {
+    renderNotice(deps);
+    roll(deps, fateRolled());
+    advance(deps, 2400);
+    expect(within(notice()).getByText('+3')).toHaveClass('font-display', 'text-5xl');
+    expect(liveRegions()[0]).toHaveTextContent('Bia rolou +3 (Superar).');
   });
 });

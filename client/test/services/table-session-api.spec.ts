@@ -6,6 +6,7 @@ import {
 } from '@/services/table-session-api';
 import { QUELM, VHARN } from '../support/campaigns-api-fake';
 import { chatSent } from '../support/chat-fixtures';
+import { lorkChosen } from '../support/custom-dice-fakes';
 import { biaRolled, biaRolledSecretly } from '../support/dice-fixtures';
 import { RealtimeTransportFake } from '../support/realtime-transport-fake';
 import {
@@ -243,9 +244,18 @@ describe('RealtimeTableSessionApi', () => {
       expect(updates.at(-1)).toEqual({ kind: 'diceRolledSecretly', event: biaRolledSecretly() });
     });
 
+    it('a valid dice:chosen of this table reaches the listener as diceChosen', async () => {
+      await connectAndAnswer({ ok: true, state: vharnState() });
+
+      transport.serverEmits('dice:chosen', lorkChosen());
+
+      expect(updates.at(-1)).toEqual({ kind: 'diceChosen', event: lorkChosen() });
+    });
+
     it.each([
       ['dice:rolled', biaRolled({ campaignId: QUELM.id })],
       ['dice:rolledSecretly', biaRolledSecretly({ campaignId: QUELM.id })],
+      ['dice:chosen', lorkChosen({ campaignId: QUELM.id })],
     ])('a %s of another table is ignored', async (event, payload) => {
       await connectAndAnswer({ ok: true, state: vharnState() });
       const count = updates.length;

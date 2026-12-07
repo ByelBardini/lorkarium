@@ -8,6 +8,8 @@ import { biaRolled, biaRolledSecretly, rollIdOf } from '../../support/dice-fixtu
 import { openVharnWithRoster, renderDicePanel } from '../../support/dice-panel-harness';
 import { CAIO_AT_TABLE } from '../../support/table-session-fixtures';
 import { testDependencies, type TestDependencies } from '../../support/app-dependencies';
+import { lorkChosen } from '../../support/custom-dice-fakes';
+import { cancelledRolled, fateRolled, lorkClosingIn } from '../../support/custom-roll-fixtures';
 
 const STRANGER_ID = '0f9e8d7c-6b5a-4c3d-9e2f-1a0b9c8d7e6f';
 
@@ -279,5 +281,109 @@ describe('DiceHistory after an F5', () => {
     openVharnWithRoster(deps);
     renderDicePanel(deps);
     expect(within(history()).getByText('22')).toBeInTheDocument();
+  });
+});
+
+describe('DiceHistory with dice of the table', () => {
+  let deps: TestDependencies;
+
+  beforeEach(() => {
+    deps = testDependencies();
+    openVharnWithRoster(deps);
+  });
+
+  it('a revealed Lork roll shows its faces, the formula and the net count by symbol in large type', () => {
+    renderDicePanel(deps);
+    roll(deps, lorkClosingIn(2400 + 252_000));
+    advance(deps, 2400);
+    const row = onlyRow();
+    expect(within(row).getByTitle('2 Sucesso')).toHaveTextContent('×2');
+    // The mixed face twice: among the faces and beside its pick in the box.
+    expect(within(row).getAllByTitle('Sucesso ou Falha')).toHaveLength(2);
+    expect(within(row).getByText('2dL')).toBeInTheDocument();
+    const result = within(row).getByTestId('roll-total');
+    expect(within(result).getByText('2')).toHaveClass('font-display', 'text-3xl');
+    expect(within(result).getByText('Sucesso')).toBeInTheDocument();
+    expect(within(row).getByText('+ 1 à escolha')).toBeInTheDocument();
+  });
+
+  it('pending: the roller sees the box with the time left, counting down by the dice clock', () => {
+    renderDicePanel(deps);
+    roll(deps, lorkClosingIn(2400 + 252_000));
+    advance(deps, 2400);
+    expect(
+      screen.getByRole('group', { name: 'Escolha as faces mistas · 4:12' }),
+    ).toBeInTheDocument();
+    advance(deps, 1000);
+    expect(
+      screen.getByRole('group', { name: 'Escolha as faces mistas · 4:11' }),
+    ).toBeInTheDocument();
+  });
+
+  it('expired: once the time is over the box goes and the row says the mixed faces count nothing', () => {
+    renderDicePanel(deps);
+    roll(deps, lorkClosingIn(2400 + 5000));
+    advance(deps, 2400);
+    expect(screen.getByRole('group', { name: /Escolha as faces mistas/ })).toBeInTheDocument();
+    advance(deps, 5000);
+    expect(screen.queryByRole('group', { name: /Escolha as faces mistas/ })).toBeNull();
+    expect(
+      within(onlyRow()).getByText('Sem escolha: o tempo acabou. As mistas não contam.'),
+    ).toBeInTheDocument();
+    expect(within(onlyRow()).queryByText('+ 1 à escolha')).toBeNull();
+  });
+
+  it('chosen: the dice:chosen swaps the count (Sucesso 2 − Falha 1 → 1 Sucesso) and closes the box', () => {
+    renderDicePanel(deps);
+    roll(deps, lorkClosingIn(2400 + 252_000));
+    advance(deps, 2400);
+    deps.tableSessionApi.emitTo(VHARN.id, { kind: 'diceChosen', event: lorkChosen() });
+    const row = onlyRow();
+    expect(screen.queryByRole('group', { name: /Escolha as faces mistas/ })).toBeNull();
+    expect(within(within(row).getByTestId('roll-total')).getByText('1')).toBeInTheDocument();
+    expect(within(row).getByText('2 Sucesso − 1 Falha')).toBeInTheDocument();
+    expect(within(row).queryByText(/à escolha/)).toBeNull();
+  });
+
+  it('a player who did not roll sees "+ 1 à escolha" without the box', () => {
+    renderDicePanel(deps, 'player');
+    roll(deps, lorkClosingIn(2400 + 252_000, { rollerId: CAIO_AT_TABLE.userId }));
+    advance(deps, 2400);
+    expect(within(onlyRow()).getByText('+ 1 à escolha')).toBeInTheDocument();
+    expect(screen.queryByRole('group', { name: /Escolha as faces mistas/ })).toBeNull();
+  });
+
+  it('the spectator sees "+ 1 à escolha" without the box, even on a roll of the viewer’s name', () => {
+    renderDicePanel(deps, 'spectator');
+    roll(deps, lorkClosingIn(2400 + 252_000));
+    advance(deps, 2400);
+    expect(within(onlyRow()).getByText('+ 1 à escolha')).toBeInTheDocument();
+    expect(screen.queryByRole('group', { name: /Escolha as faces mistas/ })).toBeNull();
+  });
+
+  it('the master chooses for whoever rolled', () => {
+    renderDicePanel(deps, 'master');
+    roll(deps, lorkClosingIn(2400 + 252_000, { rollerId: CAIO_AT_TABLE.userId }));
+    advance(deps, 2400);
+    expect(screen.getByRole('group', { name: /Escolha as faces mistas/ })).toBeInTheDocument();
+  });
+
+  it('Fate: the signed total in large type, the dice and the modifier spelled beside it', () => {
+    renderDicePanel(deps);
+    roll(deps, fateRolled());
+    advance(deps, 2400);
+    const row = onlyRow();
+    expect(within(within(row).getByTestId('roll-total')).getByText('+3')).toBeInTheDocument();
+    expect(within(row).getByText('+2 nos dados, +1 de modificador')).toBeInTheDocument();
+    expect(within(row).getAllByTitle('Vale 1')).toHaveLength(2);
+  });
+
+  it('a pair that cancels: the net in large type, the raw beside it', () => {
+    renderDicePanel(deps);
+    roll(deps, cancelledRolled());
+    advance(deps, 2400);
+    const row = onlyRow();
+    expect(within(within(row).getByTestId('roll-total')).getByText('2')).toBeInTheDocument();
+    expect(within(row).getByText('3 Sucesso − 1 Falha')).toBeInTheDocument();
   });
 });
