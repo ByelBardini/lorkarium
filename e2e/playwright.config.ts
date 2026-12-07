@@ -96,7 +96,7 @@ const SPEC_GROUPS: Readonly<Record<string, readonly string[]>> = {
     'character',
     'characters',
   ],
-  dice: ['dice'],
+  dice: ['dice', 'custom-dice'],
   friends: ['friends'],
   // The sandbox proof of the sheets (B1), the sheets in the room (B9), in the library (S5) and
   // the template's `.lksheet` file between two tables.
