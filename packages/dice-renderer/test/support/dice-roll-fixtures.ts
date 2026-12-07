@@ -12,11 +12,12 @@ const TEST_PALETTE: ReadonlyMap<string, number> = new Map([
 ]);
 
 /** The host's palette as the specs see it: two profile colors and a custom one, white numbers, textures under
- *  `/textures/`. */
+ *  `/textures/` and face images under `/face-images/`. */
 export const TEST_DICE_LOOK: DiceLook = {
   colorHex: (color) => TEST_PALETTE.get(color),
   numberColorOf: () => '#ffffff',
   textureUrlOf: (textureId) => `/textures/${textureId}`,
+  faceImageUrlOf: (assetId) => `/face-images/${assetId}`,
 };
 
 export const D20_ROLL_ID = '7a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d';

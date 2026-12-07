@@ -1,7 +1,10 @@
+import { dieShapeOf } from '@lorkarium/game-core';
 import * as three from 'three';
-import { describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { CustomFaceSkin } from '../src/dice-roll-input';
 import { dieGeometryOf } from '../src/die-geometry';
 import { ThreeDiceMeshes } from '../src/three-dice-meshes';
+import { installCanvasContextFake, type CanvasContextOf } from './support/canvas-context-fake';
 import { EMBER_HEX, TEST_DICE_LOOK } from './support/dice-roll-fixtures';
 
 const COLORED = { color: 'ember', textureId: null, numberColor: null } as const;
@@ -123,5 +126,279 @@ describe('ThreeDiceMeshes.rollObjects', () => {
     roll.dispose();
 
     expect(disposed).toBe(1);
+  });
+});
+
+const BLANK: CustomFaceSkin = {
+  bands: [{ color: null, fraction: 1, rank: 2 }],
+  label: '',
+  times: 1,
+  imageId: null,
+};
+
+function bandsOf(
+  ...colors: [CustomFaceSkin['bands'][number]['color'], number][]
+): CustomFaceSkin['bands'] {
+  return colors.map(([color, fraction], rank) => ({ color, fraction, rank }));
+}
+const IMAGE_ID = '55555555-5555-4555-8555-555555555555';
+
+function skinsOf(
+  count: number,
+  overrides: Readonly<Record<number, Partial<CustomFaceSkin>>> = {},
+): CustomFaceSkin[] {
+  return Array.from({ length: count }, (_, index) => ({ ...BLANK, ...overrides[index] }));
+}
+
+function faceMaterialsOf(die: three.Group): three.MeshLambertMaterial[] {
+  const material = meshesOf(die)[0]!.material;
+  if (!Array.isArray(material)) throw new Error('Body material is single: expected one per face.');
+  return material.map((each) => {
+    if (each instanceof three.MeshLambertMaterial) return each;
+    throw new Error(`Face material is ${String(each)}: expected a MeshLambertMaterial.`);
+  });
+}
+
+function textureOf(material: three.MeshLambertMaterial): three.Texture {
+  if (material.map === null) throw new Error('Material has no map: expected the skin texture.');
+  return material.map;
+}
+
+function fontPxOf(font: string): number {
+  const match = /(\d+(?:\.\d+)?)px/.exec(font);
+  if (match === null) throw new Error(`Font "${font}" has no px size: expected "<n>px".`);
+  return Number(match[1]);
+}
+
+async function settledPromises(): Promise<void> {
+  await new Promise((resolve) => setTimeout(resolve, 0));
+}
+
+function shapeFaceIndexOf(kind: 'd6' | 'd20', value: number): number {
+  return dieShapeOf(kind).faces.findIndex((face) => face.value === value);
+}
+
+describe('ThreeDiceMeshes.rollObjects with custom faces', () => {
+  let contextOf: CanvasContextOf;
+  beforeEach(() => {
+    contextOf = installCanvasContextFake();
+  });
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it('a custom die is its body alone, one material per face, the label in the texture', () => {
+    const [die] = new ThreeDiceMeshes(three, document, TEST_DICE_LOOK).rollObjects(
+      ['d6'],
+      COLORED,
+      [skinsOf(6, { 0: { label: 'A' } })],
+    ).dice;
+
+    expect(meshesOf(die!)).toHaveLength(1);
+    expect(faceMaterialsOf(die!)).toHaveLength(6);
+  });
+
+  it('the body groups cover every triangle, one group per face of the shape', () => {
+    const [die] = new ThreeDiceMeshes(three, document, TEST_DICE_LOOK).rollObjects(
+      ['d20'],
+      COLORED,
+      [skinsOf(20)],
+    ).dice;
+    const { groups } = meshesOf(die!)[0]!.geometry;
+
+    expect(groups.map((group) => group.materialIndex)).toEqual([...Array(20).keys()]);
+    expect(groups.reduce((sum, group) => sum + group.count, 0)).toBe(20 * 3);
+  });
+
+  it('the skin of face n goes on the face of the shape whose value is n + 1', () => {
+    const [die] = new ThreeDiceMeshes(three, document, TEST_DICE_LOOK).rollObjects(
+      ['d6'],
+      COLORED,
+      [skinsOf(6, { 2: { label: 'X' } })],
+    ).dice;
+    const material = faceMaterialsOf(die!)[shapeFaceIndexOf('d6', 3)]!;
+
+    const texts = contextOf(textureOf(material).image).texts.map((call) => call.text);
+    expect(texts).toEqual(['X']);
+  });
+
+  it('equal faces share one material and one texture in the roll', () => {
+    const [die] = new ThreeDiceMeshes(three, document, TEST_DICE_LOOK).rollObjects(
+      ['d6'],
+      COLORED,
+      [skinsOf(6, { 0: { label: 'A' } })],
+    ).dice;
+
+    expect(new Set(faceMaterialsOf(die!)).size).toBe(2);
+  });
+
+  it('a neutral face is painted in the die color, a symbol face in the symbol color', () => {
+    const [die] = new ThreeDiceMeshes(three, document, TEST_DICE_LOOK).rollObjects(
+      ['d6'],
+      { ...COLORED, color: 'rose' },
+      [skinsOf(6, { 0: { bands: bandsOf(['#336699', 1]) } })],
+    ).dice;
+    const materials = faceMaterialsOf(die!);
+    const fillsOf = (value: number): unknown[] =>
+      contextOf(textureOf(materials[shapeFaceIndexOf('d6', value)]!).image).fills;
+
+    expect(fillsOf(1)).toEqual(['#336699']);
+    expect(fillsOf(2)).toEqual(['#e58fb4']);
+  });
+
+  it('two colors of a face are straight bands with one hard edge, in band order', () => {
+    const [die] = new ThreeDiceMeshes(three, document, TEST_DICE_LOOK).rollObjects(
+      ['d6'],
+      COLORED,
+      [skinsOf(6, { 0: { bands: bandsOf(['ember', 2 / 3], ['#336699', 1 / 3]) } })],
+    ).dice;
+    const context = contextOf(textureOf(faceMaterialsOf(die!)[shapeFaceIndexOf('d6', 1)]!).image);
+    const [gradient] = context.gradients;
+    const [start, endFirst, startSecond, end] = gradient!.stops;
+
+    expect(gradient!.stops.map(([, color]) => color)).toEqual([
+      '#e0704f',
+      '#e0704f',
+      '#336699',
+      '#336699',
+    ]);
+    expect([start![0], end![0]]).toEqual([0, 1]);
+    expect(endFirst![0]).toBe(startSecond![0]);
+    expect(context.fills).toEqual([gradient]);
+  });
+
+  it('a d4 face keeps the die color in the middle and paints each tip in its corner value', () => {
+    const colors = ['ember', 'ember', '#336699', '#336699'] as const;
+    const hexes = ['#e0704f', '#e0704f', '#336699', '#336699'];
+    const skins = colors.map((color) => ({ ...BLANK, bands: bandsOf([color, 1]) }));
+    const [die] = new ThreeDiceMeshes(three, document, TEST_DICE_LOOK).rollObjects(
+      ['d4'],
+      { ...COLORED, color: 'rose' },
+      [skins],
+    ).dice;
+    const shape = dieShapeOf('d4');
+    const materials = faceMaterialsOf(die!);
+
+    shape.faces.forEach((face, index) => {
+      const values = face.vertices.map((vertex) => shape.vertexValues![vertex]!);
+      const fills = contextOf(textureOf(materials[index]!).image).fills;
+      expect(fills).toEqual(['#e58fb4', ...values.map((value) => hexes[value - 1])]);
+    });
+  });
+
+  it('the count mark is written at half the size of the label', () => {
+    const [die] = new ThreeDiceMeshes(three, document, TEST_DICE_LOOK).rollObjects(
+      ['d6'],
+      COLORED,
+      [skinsOf(6, { 0: { label: 'S', times: 2 } })],
+    ).dice;
+    const { texts } = contextOf(textureOf(faceMaterialsOf(die!)[shapeFaceIndexOf('d6', 1)]!).image);
+    const [label, mark] = texts;
+
+    expect(texts.map((call) => call.text)).toEqual(['S', '×2']);
+    expect(fontPxOf(mark!.font)).toBe(fontPxOf(label!.font) / 2);
+  });
+
+  it('a custom d4 writes on each face the labels of its three corner values', () => {
+    const labels = ['a', 'b', 'c', 'd'];
+    const [die] = new ThreeDiceMeshes(three, document, TEST_DICE_LOOK).rollObjects(
+      ['d4'],
+      COLORED,
+      [labels.map((label) => ({ ...BLANK, label }))],
+    ).dice;
+    const shape = dieShapeOf('d4');
+    const materials = faceMaterialsOf(die!);
+
+    expect(meshesOf(die!)).toHaveLength(1);
+    shape.faces.forEach((face, index) => {
+      const texts = contextOf(textureOf(materials[index]!).image).texts.map((call) => call.text);
+      const values = face.vertices.map((vertex) => shape.vertexValues![vertex]!);
+      expect(texts).toEqual(values.map((value) => labels[value - 1]));
+    });
+  });
+
+  it('a d4 corner image is drawn on its face once it loads', async () => {
+    const created = vi.spyOn(document, 'createElement');
+    const [die] = new ThreeDiceMeshes(three, document, TEST_DICE_LOOK).rollObjects(
+      ['d4'],
+      COLORED,
+      [skinsOf(4, { 0: { imageId: IMAGE_ID } })],
+    ).dice;
+    const shape = dieShapeOf('d4');
+    const withValueOne = shape.faces.findIndex((face) =>
+      face.vertices.some((vertex) => shape.vertexValues![vertex] === 1),
+    );
+    const texture = textureOf(faceMaterialsOf(die!)[withValueOne]!);
+    const image = created.mock.results
+      .map((result) => result.value as unknown)
+      .find((element): element is HTMLImageElement => element instanceof HTMLImageElement);
+
+    image!.dispatchEvent(new Event('load'));
+    await settledPromises();
+
+    expect(contextOf(texture.image).images).toEqual([image]);
+  });
+
+  it('faces that do not match the shape are refused citing both counts', () => {
+    const meshes = new ThreeDiceMeshes(three, document, TEST_DICE_LOOK);
+
+    expect(() => meshes.rollObjects(['d6'], COLORED, [skinsOf(4)])).toThrow(
+      'Custom faces of d6 are 4: expected 6, one per face of the shape.',
+    );
+  });
+
+  it('the face image comes from the look and is drawn into the face once it loads', async () => {
+    const created = vi.spyOn(document, 'createElement');
+    const [die] = new ThreeDiceMeshes(three, document, TEST_DICE_LOOK).rollObjects(
+      ['d6'],
+      COLORED,
+      [skinsOf(6, { 0: { imageId: IMAGE_ID } })],
+    ).dice;
+    const texture = textureOf(faceMaterialsOf(die!)[shapeFaceIndexOf('d6', 1)]!);
+    const image = created.mock.results
+      .map((result) => result.value as unknown)
+      .find((element): element is HTMLImageElement => element instanceof HTMLImageElement);
+    const versionBefore = texture.version;
+
+    image!.dispatchEvent(new Event('load'));
+    await settledPromises();
+
+    expect(image!.getAttribute('src')).toBe(`/face-images/${IMAGE_ID}`);
+    expect(contextOf(texture.image).images).toEqual([image]);
+    expect(texture.version).toBeGreaterThan(versionBefore);
+  });
+
+  it('a face image that fails to load leaves the face in its color', async () => {
+    const created = vi.spyOn(document, 'createElement');
+    const [die] = new ThreeDiceMeshes(three, document, TEST_DICE_LOOK).rollObjects(
+      ['d6'],
+      COLORED,
+      [skinsOf(6, { 0: { imageId: IMAGE_ID } })],
+    ).dice;
+    const texture = textureOf(faceMaterialsOf(die!)[shapeFaceIndexOf('d6', 1)]!);
+    const image = created.mock.results
+      .map((result) => result.value as unknown)
+      .find((element): element is HTMLImageElement => element instanceof HTMLImageElement);
+    const versionBefore = texture.version;
+
+    image!.dispatchEvent(new Event('error'));
+    await settledPromises();
+
+    expect(contextOf(texture.image).images).toEqual([]);
+    expect(texture.version).toBe(versionBefore);
+  });
+
+  it('dispose frees the skin textures of that roll', () => {
+    const roll = new ThreeDiceMeshes(three, document, TEST_DICE_LOOK).rollObjects(['d6'], COLORED, [
+      skinsOf(6, { 0: { label: 'A' } }),
+    ]);
+    let disposed = 0;
+    new Set(faceMaterialsOf(roll.dice[0]!).map(textureOf)).forEach((texture) =>
+      texture.addEventListener('dispose', () => (disposed += 1)),
+    );
+
+    roll.dispose();
+
+    expect(disposed).toBe(2);
   });
 });
