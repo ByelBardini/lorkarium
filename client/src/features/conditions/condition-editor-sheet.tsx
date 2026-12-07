@@ -2,6 +2,7 @@ import type { ConditionDefinitionDto } from '@lorkarium/contracts';
 import { Trash2Icon } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from '@/components/ui/sheet';
+import { keepOpenOnChangedForm } from '@/lib/form-escape';
 import type { BoardCommandResult } from '@/services/table-board-commands';
 import {
   NEW_CONDITION_VALUES,
@@ -50,14 +51,6 @@ export function ConditionEditorSheet(props: ConditionEditorSheetProps): React.JS
       </SheetContent>
     </Sheet>
   );
-}
-
-// Radix hears Esc on the document before React: the form's preventDefault comes too late, so the
-// sheet itself declines to close while the form holds a change (the form then resets it).
-function keepOpenOnChangedForm(event: KeyboardEvent): void {
-  if (event.target instanceof Element && event.target.closest('form[data-dirty]')) {
-    event.preventDefault();
-  }
 }
 
 function openDefinitionOf(
