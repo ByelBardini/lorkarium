@@ -28,4 +28,5 @@ export const PLAN_COUNT_LABELS: Readonly<Record<PlanCountResource, string>> = {
   roundCycles: 'Ciclos de rodada por mesa',
   roundCyclePhases: 'Fases por ciclo de rodada',
   customEmojis: 'Emojis personalizados',
+  customDice: 'Dados personalizados por mesa',
 };

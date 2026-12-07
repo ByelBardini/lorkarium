@@ -55,6 +55,7 @@ describe('play room · the table menu after the name', () => {
   const MASTER_ITEMS = [
     'Configurações da mesa',
     'Condições da mesa',
+    'Dados da mesa',
     'Copiar código',
     'Sair da mesa',
   ];
@@ -102,6 +103,7 @@ describe('play room · the table menu after the name', () => {
   it.each([
     ['Configurações da mesa', 'settings'],
     ['Condições da mesa', 'conditions'],
+    ['Dados da mesa', 'custom-dice'],
   ])('"%s" opens its page over the room', async (item, page) => {
     await renderRoomAs(ANA, VHARN_AS_MASTER);
 

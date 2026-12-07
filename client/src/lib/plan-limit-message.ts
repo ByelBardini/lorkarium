@@ -97,6 +97,11 @@ export const PLAN_COUNT_LABEL: Readonly<Record<PlanCountResource, PlanCountLabel
     'Emoji personalizado está',
     'account',
   ),
+  customDice: countLabel(
+    'dado personalizado por mesa',
+    'dados personalizados por mesa',
+    'Dado personalizado está',
+  ),
 };
 
 /** The pt-BR name of every feature a plan may lack, as the subject of "está no plano Narrador". */

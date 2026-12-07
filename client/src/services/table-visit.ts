@@ -9,6 +9,7 @@ import {
   boardPingedDto,
   boardSyncAckDto,
   chatSentDto,
+  diceChosenDto,
   diceRolledDto,
   diceRolledSecretlyDto,
   documentTabChangedDto,
@@ -301,6 +302,9 @@ export class TableVisit {
       ),
       this.onTableEvent(DICE_EVENTS.rolledSecretly, diceRolledSecretlyDto, (event) =>
         this.notify({ kind: 'diceRolledSecretly', event }),
+      ),
+      this.onTableEvent(DICE_EVENTS.chosen, diceChosenDto, (event) =>
+        this.notify({ kind: 'diceChosen', event }),
       ),
     ];
   }
