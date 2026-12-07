@@ -12,9 +12,19 @@ import {
   diceRollLabelDto,
   diceRollPartDto,
   diceVisibilityDto,
+  customDieTallyDto,
   dieStatusDto,
 } from '../dice/dice.dto';
 import { SAVED_ROLLS_MAX, savedRollDto } from '../dice/saved-roll.dto';
+import {
+  CUSTOM_DICE_MAX,
+  CUSTOM_DIE_FACES_MAX,
+  customDiceCatalogDto,
+  customDieCodeDto,
+  customDieDto,
+  customDieFaceDto,
+} from '../dice/custom-die.dto';
+import { diceChoicePartsDto, diceChoicePicksDto } from '../dice/dice-choice.dto';
 import { createSheetBarResponseDto, sheetBarCostDto, sheetBarCreationDto } from './sheet.dto';
 import { sheetFrameDocumentResultDtos } from './sheet-bridge-documents.dto';
 import {
@@ -171,6 +181,14 @@ export const sheetFrameMessageDto = z.discriminatedUnion('type', [
   z.strictObject({ type: z.literal('dice.tray.addSaved'), ...requestShape, savedRollId: z.uuid() }),
   z.strictObject({ type: z.literal('dice.tray.roll'), ...requestShape }),
   z.strictObject({ type: z.literal('dice.saved.list'), ...requestShape }),
+  // The mixed faces of a roll the viewer made (or any, for a master), once; the server decides.
+  z.strictObject({
+    type: z.literal('dice.choose'),
+    ...requestShape,
+    rollId: z.uuid(),
+    picks: diceChoicePicksDto,
+  }),
+  z.strictObject({ type: z.literal('dice.custom.list'), ...requestShape }),
   z.strictObject({ type: z.literal('values.set'), ...requestShape, changes: sheetValuesPatchDto }),
   z.strictObject({
     type: z.literal('values.patch'),
@@ -232,35 +250,77 @@ export const sheetFrameCharacterDto = z.strictObject({
 });
 export type SheetFrameCharacterDto = z.infer<typeof sheetFrameCharacterDto>;
 
-/** One die of a sheet's roll: what the author reads, without the 3D model indices. */
-export const sheetFrameRolledDieDto = z.strictObject({
-  sides: z.number().int().min(2).max(1000),
-  value: z.number().int().min(1),
-  status: dieStatusDto,
-  success: z.boolean().optional(),
-});
+/** A custom die face as the frame sees it: label and options, no image (bytes do not cross). */
+export const sheetFrameCustomFaceDto = customDieFaceDto.omit({ imageAssetId: true });
+export type SheetFrameCustomFaceDto = z.infer<typeof sheetFrameCustomFaceDto>;
+
+/** One die of a sheet's roll: what the author reads, without the 3D model indices. A custom die
+ *  carries its `face` and its `custom` code, both or neither. */
+export const sheetFrameRolledDieDto = z
+  .strictObject({
+    sides: z.number().int().min(2).max(1000),
+    value: z.number().int().min(1),
+    status: dieStatusDto,
+    success: z.boolean().optional(),
+    face: sheetFrameCustomFaceDto.optional(),
+    custom: customDieCodeDto.optional(),
+  })
+  .refine(
+    (die) => (die.face === undefined) === (die.custom === undefined),
+    'custom die has only one of face, custom; expected both or neither',
+  );
 export type SheetFrameRolledDieDto = z.infer<typeof sheetFrameRolledDieDto>;
 
-/** What `dice.roll` resolves with once the dice settle: the expression as rolled, its total and
- *  its dice in throw order (a `rerolled` or `dropped` die does not count in the total).
- *
- *  Example: `sheetFrameRollDto.parse({ expression: '1d20+5', total: 17, dice: [{ sides: 20, value: 12, status: 'kept' }] })` */
-export const sheetFrameRollDto = z.strictObject({
+const sheetFrameRollPartFields = {
   expression: diceRollPartDto.shape.expression,
   total: z.number().int(),
   dice: z.array(sheetFrameRolledDieDto),
+  tally: customDieTallyDto.optional(),
+};
+
+/** What `dice.roll` resolves with once the dice settle: the roll id (for `dice.choose`), the
+ *  expression as rolled, its total, its dice in throw order (a `rerolled` or `dropped` die does
+ *  not count in the total) and, with custom dice, the tally.
+ *
+ *  Example: `sheetFrameRollDto.parse({ rollId, expression: '1d20+5', total: 17, dice: [{ sides: 20, value: 12, status: 'kept' }] })` */
+export const sheetFrameRollDto = z.strictObject({
+  rollId: z.uuid().optional(),
+  ...sheetFrameRollPartFields,
 });
 export type SheetFrameRollDto = z.infer<typeof sheetFrameRollDto>;
 
-/** What `dice.tray.roll` resolves with: the grand total and each part of the tray as rolled, in
- *  the tray's order (the loose formula first, unlabeled).
+/** What `dice.tray.roll` resolves with: the roll id, the grand total and each part of the tray
+ *  as rolled, in the tray's order (the loose formula first, unlabeled).
  *
- *  Example: `sheetFrameTrayRollDto.parse({ total: 25, parts: [{ label: 'Acerto', expression: '1d20', total: 17, dice }] })` */
+ *  Example: `sheetFrameTrayRollDto.parse({ rollId, total: 25, parts: [{ label: 'Acerto', expression: '1d20', total: 17, dice }] })` */
 export const sheetFrameTrayRollDto = z.strictObject({
+  rollId: z.uuid().optional(),
   total: z.number().int(),
-  parts: z.array(sheetFrameRollDto.extend({ label: z.string().nullable() })).min(1),
+  parts: z
+    .array(z.strictObject({ ...sheetFrameRollPartFields, label: z.string().nullable() }))
+    .min(1),
 });
 export type SheetFrameTrayRollDto = z.infer<typeof sheetFrameTrayRollDto>;
+
+/** What `dice.choose` answers: the final tally of each part of the roll (`null` without custom
+ *  dice).
+ *
+ *  Example: `sheetFrameChoiceDto.parse({ parts: [{ tally }] })` */
+export const sheetFrameChoiceDto = z.strictObject({ parts: diceChoicePartsDto });
+export type SheetFrameChoiceDto = z.infer<typeof sheetFrameChoiceDto>;
+
+/** What `dice.custom.list` answers: the table's symbols and dice, faces without their image.
+ *
+ *  Example: `sheetFrameCustomDiceDto.parse({ symbols, dice: [{ id, code: 'F', name: 'Fate', shape: 'd6', faces, planLocked: false }] })` */
+export const sheetFrameCustomDiceDto = z.strictObject({
+  symbols: customDiceCatalogDto.shape.symbols,
+  dice: z
+    .array(
+      customDieDto.extend({ faces: z.array(sheetFrameCustomFaceDto).max(CUSTOM_DIE_FACES_MAX) }),
+    )
+    .max(CUSTOM_DICE_MAX),
+});
+export type SheetFrameCustomDiceDto = z.infer<typeof sheetFrameCustomDiceDto>;
 
 /** What `dice.saved.list` answers: the viewer's saved rolls at the table (no owner, no dates).
  *
@@ -272,7 +332,8 @@ export type SheetFrameSavedRollsDto = z.infer<typeof sheetFrameSavedRollsDto>;
 
 /** What a `result` carries back: the new asset (`assets.upload`), the bar (`bars.create`), the
  *  bytes (`assets.read`), the roll (`dice.roll`, `dice.tray.roll`), the saved rolls
- *  (`dice.saved.list`) or a document read (`documents.*`). */
+ *  (`dice.saved.list`), the tally after a choice (`dice.choose`), the table's custom dice
+ *  (`dice.custom.list`) or a document read (`documents.*`). */
 export const sheetBridgeResultValueDto = z.union([
   z.strictObject({ assetId: z.uuid() }),
   createSheetBarResponseDto,
@@ -280,6 +341,8 @@ export const sheetBridgeResultValueDto = z.union([
   sheetFrameRollDto,
   sheetFrameTrayRollDto,
   sheetFrameSavedRollsDto,
+  sheetFrameChoiceDto,
+  sheetFrameCustomDiceDto,
   ...sheetFrameDocumentResultDtos,
 ]);
 export type SheetBridgeResultValueDto = z.infer<typeof sheetBridgeResultValueDto>;

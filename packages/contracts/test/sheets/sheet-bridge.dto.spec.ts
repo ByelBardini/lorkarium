@@ -24,6 +24,12 @@ const hp = {
   display: 'number',
 };
 
+function withoutKey(source: Record<string, unknown>, key: string): Record<string, unknown> {
+  const rest = { ...source };
+  delete rest[key];
+  return rest;
+}
+
 function stateWith(image: unknown): unknown {
   return {
     type: 'state',
@@ -110,6 +116,28 @@ describe('frame to host messages', () => {
 });
 
 const logLine = { type: 'console', level: 'error', message: 'x is not defined', at: [] };
+
+describe('frame to host: custom dice', () => {
+  const choose = {
+    type: 'dice.choose',
+    requestId: '4',
+    rollId: id,
+    picks: [{ part: 0, die: 1, option: 0 }],
+  };
+  it('accepts dice.choose with the roll id and a pick per mixed die', () =>
+    expect(sheetFrameMessageDto.parse(choose)).toEqual(choose));
+  it('refuses dice.choose without the roll id or with option 2', () => {
+    const withoutRoll = withoutKey(choose, 'rollId');
+    const optionTwo = { ...choose, picks: [{ part: 0, die: 1, option: 2 }] };
+    for (const message of [withoutRoll, optionTwo])
+      expect(sheetFrameMessageDto.safeParse(message).success).toBe(false);
+  });
+  it('accepts dice.custom.list with only its request id', () =>
+    expect(sheetFrameMessageDto.parse({ type: 'dice.custom.list', requestId: '5' })).toEqual({
+      type: 'dice.custom.list',
+      requestId: '5',
+    }));
+});
 
 describe('frame console lines', () => {
   it.each(['log', 'info', 'warn', 'error', 'debug'])(
@@ -220,6 +248,58 @@ describe('host to frame messages', () => {
       expect(sheetHostMessageDto.safeParse({ type: 'result', requestId: '2', value }).success).toBe(
         false,
       );
+  });
+  const symbolId = '00000000-0000-4000-8000-000000000002';
+  const tally = { raw: { [symbolId]: 2 }, net: { [symbolId]: 2 }, value: 0, pending: 1 };
+  const mixedFace = {
+    label: 'L',
+    options: [
+      { symbols: [{ symbolId, count: 2 }], value: null },
+      { symbols: [], value: 1 },
+    ],
+  };
+  const lorkDie = { sides: 8, value: 3, status: 'kept', face: mixedFace, custom: 'L8' };
+  const customRoll = { rollId: id, expression: '1dL8', total: 0, dice: [lorkDie], tally };
+  const resultOf = (value: unknown) => ({ type: 'result', requestId: '2', value });
+  it('accepts a roll of dice.roll with its id, the face and code of a custom die and the tally', () =>
+    expect(sheetHostMessageDto.parse(resultOf(customRoll))).toEqual(resultOf(customRoll)));
+  it('refuses a custom die face carrying its image asset: the bytes do not cross', () => {
+    const face = { ...mixedFace, imageAssetId: id };
+    const value = { ...customRoll, dice: [{ ...lorkDie, face }] };
+    expect(sheetHostMessageDto.safeParse(resultOf(value)).success).toBe(false);
+  });
+  it('refuses a die with a face but no code, or a code but no face', () => {
+    for (const die of [withoutKey(lorkDie, 'custom'), withoutKey(lorkDie, 'face')])
+      expect(sheetHostMessageDto.safeParse(resultOf({ ...customRoll, dice: [die] })).success).toBe(
+        false,
+      );
+  });
+  it('accepts a tray roll with its id and a tally on the custom part', () => {
+    const part = { ...withoutKey(customRoll, 'rollId'), label: null };
+    const value = { rollId: id, total: 0, parts: [part] };
+    expect(sheetHostMessageDto.parse(resultOf(value))).toEqual(resultOf(value));
+  });
+  it('accepts the result of dice.choose: the tally of each part, null without custom dice', () => {
+    const value = { parts: [{ tally: { ...tally, pending: 0 } }, { tally: null }] };
+    expect(sheetHostMessageDto.parse(resultOf(value))).toEqual(resultOf(value));
+  });
+  const catalogDie = {
+    id,
+    code: 'L8',
+    name: 'Lork',
+    shape: 'd8',
+    faces: [mixedFace],
+    planLocked: false,
+  };
+  const symbol = { id: symbolId, name: 'Sucesso', color: 'gold', cancels: null };
+  it('accepts the result of dice.custom.list: symbols and dice with label and options', () => {
+    const value = { symbols: [symbol], dice: [catalogDie] };
+    expect(sheetHostMessageDto.parse(resultOf(value))).toEqual(resultOf(value));
+  });
+  it('refuses a dice.custom.list face carrying its image asset', () => {
+    const faces = [{ ...mixedFace, imageAssetId: null }];
+    const value = { symbols: [symbol], dice: [{ ...catalogDie, faces }] };
+    expect(sheetHostMessageDto.safeParse(resultOf(value)).success).toBe(false);
   });
   it('accepts an error without a requestId when the message could not be read', () =>
     expect(

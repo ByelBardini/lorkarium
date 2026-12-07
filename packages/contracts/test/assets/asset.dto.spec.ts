@@ -191,6 +191,11 @@ describe('assetPurposeDto', () => {
     expect(ASSET_MAX_SIDE.chat_image).toBe(2048);
     expect(CHAT_IMAGE_MAX_BYTES).toBe(10 * 1024 * 1024);
   });
+
+  it('die_face is sent like any image and kept up to 128 px, the texture of one face', () => {
+    expect(uploadAssetQueryDto.parse({ purpose: 'die_face' })).toEqual({ purpose: 'die_face' });
+    expect(ASSET_MAX_SIDE.die_face).toBe(128);
+  });
 });
 
 function polygonOf(points: number): number[][] {

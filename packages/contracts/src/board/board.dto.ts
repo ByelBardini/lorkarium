@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { campaignRoleDto } from '../campaigns/campaign.dto';
+import type { CustomDiceServerEvents } from '../dice/custom-die.dto';
 import type { DiceClientEvents, DiceServerEvents } from '../dice/dice.dto';
 import type { ChatClientEvents, ChatServerEvents } from '../chat/chat.dto';
 import type { DmClientEvents, DmServerEvents } from '../direct-messages/direct-message.dto';
@@ -517,6 +518,7 @@ export type TableServerEvents = SessionServerEvents &
   BoardServerEvents &
   LibraryServerEvents &
   DiceServerEvents &
+  CustomDiceServerEvents &
   ChatServerEvents &
   SheetServerEvents &
   PresenceServerEvents &

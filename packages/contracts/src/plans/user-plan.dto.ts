@@ -39,6 +39,7 @@ export const PLAN_COUNT_RESOURCES = [
   'roundCycles',
   'roundCyclePhases',
   'customEmojis',
+  'customDice',
 ] as const;
 
 /** Things a plan has or has not: the table's (`sceneCopy`, `auraKind`…) or, for `diceTexture`,

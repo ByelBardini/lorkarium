@@ -2,11 +2,15 @@ import { z } from 'zod';
 import { diceNumberColorDto } from '../account/dice-texture.dto';
 import { memberColorDto } from '../account/username.dto';
 import { realtimeAckFailureDto } from '../http/realtime-ack.dto';
+import { CUSTOM_DIE_SYMBOLS_MAX, customDieDto, customDieSymbolDto } from './custom-die.dto';
+import type { DiceChooseAckDto, DiceChooseCommandDto, DiceChosenDto } from './dice-choice.dto';
 
 export const DICE_EVENTS = {
   roll: 'dice:roll',
   rolled: 'dice:rolled',
   rolledSecretly: 'dice:rolledSecretly',
+  choose: 'dice:choose',
+  chosen: 'dice:chosen',
 } as const;
 
 /** Parts of one roll; repeats the composition ceiling of the game-core's `parseDiceParts`. */
@@ -136,9 +140,16 @@ export type DiceAppearanceDto = z.infer<typeof diceAppearanceDto>;
 export const dieStatusDto = z.enum(['kept', 'dropped', 'exploded', 'rerolled']);
 export type DieStatusDto = z.infer<typeof dieStatusDto>;
 
+/** A custom die of the result: `die` is its index in the roll's `customDice` copies, `face` the
+ *  face that came up (0-based; the die's `value` is `face + 1`). */
+const rolledDieFaceDto = z.strictObject({
+  die: z.number().int().nonnegative(),
+  face: z.number().int().nonnegative(),
+});
+
 /** One die of the result. `success` only on a counted die of a term with `>=`/`<=`; `model` are
  *  the indices in `throw.models` that show it (two for a d100: tens, then units; absent when the
- *  die has no 3D model). */
+ *  die has no 3D model); `custom` only on a custom die. */
 export const rolledDieDto = z
   .strictObject({
     sides: z.number().int().min(2).max(1000),
@@ -146,6 +157,7 @@ export const rolledDieDto = z
     status: dieStatusDto,
     success: z.boolean().optional(),
     model: z.array(z.number().int().nonnegative()).min(1).max(2).optional(),
+    custom: rolledDieFaceDto.optional(),
   })
   .superRefine((die, context) => {
     if (die.value <= die.sides) return;
@@ -156,13 +168,77 @@ export const rolledDieDto = z
   });
 export type RolledDieDto = z.infer<typeof rolledDieDto>;
 
-/** One part of the result: the part as rolled, its total and its dice in throw order. */
+const symbolCountsDto = z.record(z.uuid(), z.number().int().nonnegative());
+
+/** The symbols of a part's custom dice: `raw` as the faces gave them, `net` after the pairs
+ *  cancel 1 for 1, `value` the sum of the counted options and `pending` the mixed faces still
+ *  without a pick. Counts by symbol id, zeros left out (the game-core's `customDieTallyOf`).
+ *
+ *  Example: `customDieTallyDto.parse({ raw: { [sucesso]: 2, [falha]: 1 }, net: { [sucesso]: 1 }, value: 0, pending: 0 })` */
+export const customDieTallyDto = z.strictObject({
+  raw: symbolCountsDto,
+  net: symbolCountsDto,
+  value: z.number().int(),
+  pending: z.number().int().nonnegative(),
+});
+export type CustomDieTallyDto = z.infer<typeof customDieTallyDto>;
+
+/** One part of the result: the part as rolled, its total and its dice in throw order; `tally`
+ *  only on a part with custom dice. */
 export const rolledPartDto = z.strictObject({
   ...diceRollPartDto.shape,
   total: z.number().int(),
   dice: z.array(rolledDieDto),
+  tally: customDieTallyDto.optional(),
 });
 export type RolledPartDto = z.infer<typeof rolledPartDto>;
+
+/** The copy of a custom die as it was rolled, so editing the die later never rewrites the
+ *  history (no id nor plan lock: it stands apart from the catalog). */
+export const rolledCustomDieDto = customDieDto.pick({
+  code: true,
+  name: true,
+  shape: true,
+  faces: true,
+});
+export type RolledCustomDieDto = z.infer<typeof rolledCustomDieDto>;
+
+/** A mixed face of the roll still waits for a pick, until `closesAt` (then it counts nothing). */
+export const diceRollChoiceDto = z.strictObject({
+  pending: z.literal(true),
+  closesAt: z.iso.datetime(),
+});
+export type DiceRollChoiceDto = z.infer<typeof diceRollChoiceDto>;
+
+// Absent on a roll without custom dice (and on events before them): the same as empty / null.
+const customRollFields = {
+  customDice: z.array(rolledCustomDieDto).max(DICE_ROLL_PARTS_MAX).optional(),
+  customSymbols: z.array(customDieSymbolDto).max(CUSTOM_DIE_SYMBOLS_MAX).optional(),
+  choice: diceRollChoiceDto.nullable().optional(),
+};
+
+type CustomRollShape = Readonly<{
+  parts: readonly RolledPartDto[];
+  customDice?: readonly RolledCustomDieDto[] | undefined;
+}>;
+
+/** The first problem of a die pointing at a copy or face the roll does not carry. */
+function customDieProblemOf(die: RolledDieDto, copies: readonly RolledCustomDieDto[]): string {
+  if (!die.custom) return '';
+  const { die: index, face } = die.custom;
+  const copy = copies[index];
+  if (!copy)
+    return `custom die ${index} is invalid; expected an index below ${copies.length} custom dice`;
+  if (face < copy.faces.length) return '';
+  return `custom die ${index} face ${face} is invalid; expected an index below ${copy.faces.length} faces`;
+}
+
+function refineCustomDice(roll: CustomRollShape, context: z.RefinementCtx): void {
+  const copies = roll.customDice ?? [];
+  const dice = roll.parts.flatMap((part) => part.dice);
+  const problem = dice.map((die) => customDieProblemOf(die, copies)).find(Boolean);
+  if (problem) context.addIssue({ code: 'custom', message: problem });
+}
 
 /** Answer to `dice:roll`: the id of the roll (its events carry the same) and, to the roller only,
  *  the result as `dice:rolled` has it (a sheet's `dice.roll` answers with it once the dice settle,
@@ -170,13 +246,16 @@ export type RolledPartDto = z.infer<typeof rolledPartDto>;
  *
  *  Example: `diceRollAckDto.parse(answer).ok` */
 export const diceRollAckDto = z.discriminatedUnion('ok', [
-  z.strictObject({
-    ok: z.literal(true),
-    rollId: z.uuid(),
-    parts: z.array(rolledPartDto).min(1).max(DICE_ROLL_PARTS_MAX),
-    total: z.number().int(),
-    settlesInMs: z.number().nonnegative(),
-  }),
+  z
+    .strictObject({
+      ok: z.literal(true),
+      rollId: z.uuid(),
+      parts: z.array(rolledPartDto).min(1).max(DICE_ROLL_PARTS_MAX),
+      total: z.number().int(),
+      settlesInMs: z.number().nonnegative(),
+      ...customRollFields,
+    })
+    .superRefine(refineCustomDice),
   realtimeAckFailureDto,
 ]);
 export type DiceRollAckDto = z.infer<typeof diceRollAckDto>;
@@ -198,8 +277,10 @@ export const diceRolledDto = z
     throw: diceThrowDto.nullable(),
     settlesInMs: z.number().nonnegative(),
     at: z.iso.datetime(),
+    ...customRollFields,
   })
   .superRefine((event, context) => {
+    refineCustomDice(event, context);
     const modelCount = event.throw?.models.length ?? 0;
     const indices = event.parts.flatMap((part) => part.dice.flatMap((die) => die.model ?? []));
     const missing = indices.find((index) => index >= modelCount);
@@ -227,10 +308,12 @@ export type DiceRolledSecretlyDto = z.infer<typeof diceRolledSecretlyDto>;
 /** Client → server dice events, for the Socket.IO generics on both ends. */
 export type DiceClientEvents = {
   'dice:roll': (command: DiceRollCommandDto, ack: (answer: DiceRollAckDto) => void) => void;
+  'dice:choose': (command: DiceChooseCommandDto, ack: (answer: DiceChooseAckDto) => void) => void;
 };
 
 /** Server → client dice events. */
 export type DiceServerEvents = {
   'dice:rolled': (event: DiceRolledDto) => void;
   'dice:rolledSecretly': (event: DiceRolledSecretlyDto) => void;
+  'dice:chosen': (event: DiceChosenDto) => void;
 };
