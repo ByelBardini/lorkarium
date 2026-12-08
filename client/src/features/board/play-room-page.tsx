@@ -107,6 +107,8 @@ import { useGridSetupLock } from './use-grid-setup-lock';
 import { usePlayerIdsOf } from './table-players';
 import { useRoomSightOutlines } from './table-sight-outlines';
 import { RoomContexts } from './room-contexts';
+import { InitiativePrompt } from '@/features/combat/initiative-prompt';
+import { useRoomInitiativeRules } from './table-initiative-rules';
 import { useRoomTokenKeys } from './table-token-rights';
 import { useViewerRole } from './use-viewer-role';
 import { useBoardPings } from './use-board-pings';
@@ -264,6 +266,7 @@ export function PlayRoomPage(props: PlayRoomPageProps): React.JSX.Element {
     scopeOf,
   });
   const tokenKeys = useRoomTokenKeys(openTables, campaign);
+  const initiativeRules = useRoomInitiativeRules(openTables, campaign);
   useEditShortcuts({
     scopeOf,
     table: activeDocument ? null : table,
@@ -302,7 +305,12 @@ export function PlayRoomPage(props: PlayRoomPageProps): React.JSX.Element {
   };
   const diceWindow = useRoomDiceWindow(tablePanels, props.chatWindowHost);
   return (
-    <RoomContexts players={players} tokenKeys={tokenKeys} sightOutlines={sightOutlines}>
+    <RoomContexts
+      players={players}
+      tokenKeys={tokenKeys}
+      initiativeRules={initiativeRules}
+      sightOutlines={sightOutlines}
+    >
       {openTable?.imagePresentation && (
         <RoomImagePresentation
           store={openTable.imagePresentation}
@@ -502,6 +510,17 @@ export function PlayRoomPage(props: PlayRoomPageProps): React.JSX.Element {
                 selection={deletion}
                 interaction={interaction}
                 onClose={() => setDeletion(null)}
+              />
+            )}
+            {table && session.status === 'authenticated' && !watchesOnly(role) && (
+              <InitiativePrompt
+                table={table}
+                interaction={interaction}
+                memory={{
+                  storage: window.localStorage,
+                  accountId: session.user.id,
+                  campaignId: campaign.id,
+                }}
               />
             )}
             <BoardStatusLine table={table} interaction={interaction} />
