@@ -18,6 +18,10 @@ Detalhe de [`../campaigns.md`](../campaigns.md). O papel de cada membro mora em 
 
 Duas colunas da mesa (`players_create_tokens`, `players_delete_tokens`, padrão `false`, migração 0062), ligadas e desligadas pelo mestre no `PATCH /campaigns/:id` (mesa aberta, como as outras configurações) e avisadas no `session:campaignUpdated` (o `campaignInfoDto` as leva, como o resumo e o detalhe). Com a de criar, o jogador cria tokens e edita os que **ele criou** (menos visão e luz); com a de excluir, exclui os que criou. Valem para todo jogador; o espectador nunca recebe (`requireMember`). A regra é o `canCreateTokens`/`tokenRightsOf` do game-core, aplicada no server pelo `TokenAuthorshipBo` ([`../tokens.md`](../tokens.md)); o server lê as chaves a cada comando, então desligar vale no comando seguinte. As chaves não valem para o token ligado: quem controla o personagem edita o token dele com as duas desligadas ([`../tokens/autoria.md`](../tokens/autoria.md)).
 
+## Regra de iniciativa da mesa
+
+Duas colunas no mesmo molde (`players_roll_initiative` padrão `false`, `initiative_formula` padrão `'1d20'`, migração 0136): "Jogadores rolam a própria iniciativa" e a fórmula de que toda rolagem parte. Só o mestre, com a mesa aberta, muda no `PATCH /campaigns/:id`; a fórmula passa pelo `requireInitiativeFormula` do game-core antes de gravar (ilegível ou com dado da mesa → 400 `INVALID_BODY` com o motivo, ver [`regras.md`](regras.md)). A mesa toda recebe pelo `session:campaignUpdated` (`playersRollInitiative`, `initiativeFormula` no `campaignInfoDto`). O combate lê a regra por `CampaignsDao.initiativeRulesOf(campaignId)` → `{ playersRoll, formula }` a cada comando, então mudar vale no comando seguinte.
+
 ## Nega por padrão (`CampaignAccessBo`)
 
 - `requireViewer()` → o papel de qualquer membro, espectador incluído; quem não é membro → `CAMPAIGN_NOT_FOUND`.
