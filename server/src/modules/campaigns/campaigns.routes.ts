@@ -25,6 +25,7 @@ import {
   CampaignError,
   CampaignJoinRateLimitedError,
   InvalidCampaignIdError,
+  InvalidInitiativeFormulaError,
   InvalidMemberParamsError,
   type CampaignErrorCode,
 } from './campaigns.error';
@@ -223,7 +224,11 @@ function toApiError(error: CampaignError): ApiErrorDto {
     error instanceof CampaignJoinRateLimitedError
       ? { retryAfterSeconds: error.retryAfterSeconds }
       : {};
-  return { code: error.code, message: PUBLIC_MESSAGE[error.code], ...retry };
+  const message =
+    error instanceof InvalidInitiativeFormulaError
+      ? error.publicMessage
+      : PUBLIC_MESSAGE[error.code];
+  return { code: error.code, message, ...retry };
 }
 
 async function replyWithApiError(

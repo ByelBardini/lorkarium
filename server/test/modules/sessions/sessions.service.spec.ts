@@ -473,6 +473,8 @@ describe('TableSessionService campaign changes', () => {
     tags: [],
     playersCreateTokens: false,
     playersDeleteTokens: false,
+    playersRollInitiative: false,
+    initiativeFormula: '1d20',
     limits: PLAN_LIMITS.free,
   };
 

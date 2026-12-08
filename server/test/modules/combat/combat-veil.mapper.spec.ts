@@ -37,6 +37,7 @@ function combatOn(currentCombatantId: string): CombatDto {
     id: 'c0000000-0000-4000-8000-0000000000ff',
     round: 2,
     currentCombatantId,
+    rollingInitiative: false,
     combatants: [
       entry(ENTRY.lobo, null, [LOBO_ID], 0),
       entry(ENTRY.enemies, 'Inimigos', [LOBO_ID, GOBLIN_ID], 1),

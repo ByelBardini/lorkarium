@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { CampaignAccessBo } from '../../../src/modules/campaigns/campaign-access.bo';
-import { CombatBo, type CombatState } from '../../../src/modules/combat/combat.bo';
+import { CombatBo, openingTurnOf, type CombatState } from '../../../src/modules/combat/combat.bo';
 import { ANA_ID } from '../../support/auth-factories';
 import { BIA_ID, CAIO_ID, VHARN_ID } from '../../support/campaigns-factories';
 
@@ -41,12 +41,15 @@ const FERAS = {
   tieOrder: 3,
 };
 const COVIL = { id: 'c-covil', tokens: [], initiative: 20, tieOrder: 4 };
+const RULE_OFF = { playersRoll: false } as const;
+const RULE_ON = { playersRoll: true } as const;
 
 function combat(overrides: Partial<CombatState> = {}): CombatState {
   return {
     id: 'combat',
     round: 1,
     currentCombatantId: 'c-kael',
+    rollingInitiative: false,
     combatants: [KAEL, LYRA, GOBLIN],
     ...overrides,
   };
@@ -72,8 +75,8 @@ describe('CombatBo', () => {
   });
 
   it('Bia sets the initiative of her Kael; Caio cannot set it', () => {
-    expect(as(BIA_ID).setInitiative('c-kael', 20)).toBe(20);
-    expect(() => as(CAIO_ID).setInitiative('c-kael', 20)).toThrow(
+    expect(as(BIA_ID).setInitiative('c-kael', 20, RULE_OFF)).toBe(20);
+    expect(() => as(CAIO_ID).setInitiative('c-kael', 20, RULE_OFF)).toThrow(
       expect.objectContaining({ code: 'FORBIDDEN' }),
     );
   });
@@ -119,7 +122,7 @@ describe('CombatBo', () => {
   it('Caio, who controls the Goblin and the Lobo, sets the initiative of Inimigos and passes its turn', () => {
     const state = combat({ currentCombatantId: 'c-inimigos', combatants: [INIMIGOS, KAEL] });
 
-    expect(as(CAIO_ID, state).setInitiative('c-inimigos', 12)).toBe(12);
+    expect(as(CAIO_ID, state).setInitiative('c-inimigos', 12, RULE_OFF)).toBe(12);
     expect(as(CAIO_ID, state).nextTurn('c-inimigos')).toMatchObject({ currentId: 'c-kael' });
   });
 
@@ -131,7 +134,7 @@ describe('CombatBo', () => {
 
   it('Caio, who controls only the Goblin, setting the initiative of the group is FORBIDDEN, citing the Lobo', () => {
     const state = combat({ combatants: [KAEL, FERAS] });
-    const set = () => as(CAIO_ID, state).setInitiative('c-feras', 12);
+    const set = () => as(CAIO_ID, state).setInitiative('c-feras', 12, RULE_OFF);
 
     expect(set).toThrow(expect.objectContaining({ code: 'FORBIDDEN' }));
     expect(set).toThrow(/set the initiative of token t-lobo/);
@@ -144,5 +147,82 @@ describe('CombatBo', () => {
     expect(() => as(CAIO_ID, state).nextTurn('c-covil')).toThrow(
       expect.objectContaining({ code: 'FORBIDDEN' }),
     );
+  });
+
+  describe('the "Rolando iniciativa" phase', () => {
+    // Kael 21, Orc 14 and Lyra not rolled yet, in that order of entry.
+    const ROLLED_KAEL = { ...KAEL, initiative: 21 };
+    const ORC = { ...GOBLIN, id: 'c-orc', initiative: 14, tieOrder: 1 };
+    const BLANK_LYRA = { ...LYRA, initiative: null, tieOrder: 2 };
+    const rolling = combat({
+      rollingInitiative: true,
+      currentCombatantId: null,
+      combatants: [BLANK_LYRA, ROLLED_KAEL, ORC],
+    });
+
+    it('with the rule on, the combat opens rolling initiative and nobody on turn', () => {
+      expect(openingTurnOf([KAEL, LYRA], RULE_ON)).toEqual({
+        rollingInitiative: true,
+        currentId: null,
+      });
+    });
+
+    it('with the rule off, the combat opens on the highest initiative', () => {
+      expect(openingTurnOf([LYRA, KAEL], RULE_OFF)).toEqual({
+        rollingInitiative: false,
+        currentId: 'c-kael',
+      });
+    });
+
+    it('beginRounds puts Kael (21) on turn in round 1, Lyra in blank at the end', () => {
+      const bo = as(ANA_ID, rolling);
+
+      expect(bo.beginRounds()).toEqual({ round: 1, currentId: 'c-kael' });
+      expect(bo.order()).toEqual(['c-kael', 'c-orc', 'c-lyra']);
+    });
+
+    it('a player beginning the rounds is FORBIDDEN', () => {
+      expect(() => as(BIA_ID, rolling).beginRounds()).toThrow(
+        expect.objectContaining({ code: 'FORBIDDEN' }),
+      );
+    });
+
+    it('beginRounds once the rounds began is INITIATIVE_PHASE_OVER', () => {
+      expect(() => as(ANA_ID).beginRounds()).toThrow(
+        expect.objectContaining({
+          code: 'INITIATIVE_PHASE_OVER',
+          message: expect.stringMatching(/combat combat/),
+        }),
+      );
+    });
+
+    it('beginRounds with no combat is COMBAT_NOT_ACTIVE', () => {
+      expect(() => as(ANA_ID, null).beginRounds()).toThrow(
+        expect.objectContaining({ code: 'COMBAT_NOT_ACTIVE' }),
+      );
+    });
+
+    it.each([
+      ['nextTurn', (bo: CombatBo) => bo.nextTurn('c-kael')],
+      ['previousTurn', (bo: CombatBo) => bo.previousTurn('c-kael')],
+    ])('the master calling %s while rolling is ROLLING_INITIATIVE', (_, call) => {
+      expect(() => call(as(ANA_ID, rolling))).toThrow(
+        expect.objectContaining({
+          code: 'ROLLING_INITIATIVE',
+          message: expect.stringMatching(/still rolling initiative/),
+        }),
+      );
+    });
+
+    it('Bia typing the initiative of her Kael with the rule on is FORBIDDEN, citing her and the table', () => {
+      const set = () => as(BIA_ID, rolling).setInitiative('c-kael', 20, RULE_ON);
+
+      expect(set).toThrow(expect.objectContaining({ code: 'FORBIDDEN' }));
+      expect(set).toThrow(new RegExp(`${BIA_ID}.*set the initiative of entry c-kael.*${VHARN_ID}`));
+    });
+
+    it('the master types any initiative with the rule on', () => {
+      expect(as(ANA_ID, rolling).setInitiative('c-lyra', 9, RULE_ON)).toBe(9);
+    });
   });
 });

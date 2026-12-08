@@ -1,0 +1,1 @@
+ALTER TABLE "combats" ADD COLUMN "rolling_initiative" boolean DEFAULT false NOT NULL;

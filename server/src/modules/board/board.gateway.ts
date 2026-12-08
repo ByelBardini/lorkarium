@@ -1,6 +1,8 @@
 import {
   activateSceneCommandDto,
   addCombatantsCommandDto,
+  beginRoundsCommandDto,
+  rollInitiativeCommandDto,
   adjustBarCommandDto,
   applyConditionCommandDto,
   applyConditionsCommandDto,
@@ -65,6 +67,7 @@ import type { CampaignCommandQueue } from '../../realtime/campaign-command-queue
 import type { CommandRateGuard } from '../../realtime/command-rate-guard';
 import type { Realtime, RealtimeSocket } from '../../realtime/realtime-server';
 import type { CombatService } from '../combat/combat.service';
+import type { InitiativeRollService } from '../combat/initiative-roll.service';
 import type { ConditionsService } from '../conditions/conditions.service';
 import type { DrawingsService } from '../drawings/drawings.service';
 import type { EffectAreasService } from '../effect-areas/effect-areas.service';
@@ -138,7 +141,11 @@ export type BoardGatewayDeps = Readonly<{
     | 'setInitiative'
     | 'nextTurn'
     | 'previousTurn'
+    | 'beginRounds'
   >;
+  initiativeRoll: Pick<InitiativeRollService, 'roll'>;
+  /** The dice bucket (`DICE_RATE`): one initiative command is one roll of it, whatever its size. */
+  diceRate: CommandRateGuard;
   drawings: Pick<DrawingsService, 'createMany' | 'moveMany' | 'deleteMany'>;
   effectAreas: Pick<EffectAreasService, 'createMany' | 'reshapeMany' | 'deleteMany'>;
   walls: Pick<
@@ -390,6 +397,17 @@ export function createBoardGateway(deps: BoardGatewayDeps): (socket: RealtimeSoc
     socket.on(
       'combat:previousTurn',
       mutate(previousTurnCommandDto, combat.previousTurn.bind(combat)),
+    );
+    socket.on('combat:beginRounds', mutate(beginRoundsCommandDto, combat.beginRounds.bind(combat)));
+    socket.on(
+      'combat:rollInitiative',
+      // The dice bucket before the table's queue: a burst waiting in line must not refill it.
+      bind(rollInitiativeCommandDto, (userId, command) => {
+        deps.diceRate.admit(socket);
+        const { campaignId } = command;
+        const roll = () => versionOf(deps.initiativeRoll.roll(userId, campaignId, command));
+        return deps.queue.run(campaignId, roll);
+      }),
     );
   };
 }

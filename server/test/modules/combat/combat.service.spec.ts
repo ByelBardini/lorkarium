@@ -7,7 +7,11 @@ import { ClockFake } from '../../support/auth-fakes';
 import { ANA_ID } from '../../support/auth-factories';
 import { CampaignMembersDaoFake, CampaignsDaoFake } from '../../support/campaigns-fakes';
 import { BIA_ID, CAIO_ID, VHARN_ID, campaignMemberPo } from '../../support/campaigns-factories';
-import { CombatDaoFake, CombatTransactionRunnerFake } from '../../support/combat-fakes';
+import {
+  CombatDaoFake,
+  CombatTransactionRunnerFake,
+  InitiativeRulesFake,
+} from '../../support/combat-fakes';
 import { ConditionsDaoFake } from '../../support/conditions-fakes';
 import { BoardPublisherFake, ScenesDaoFake } from '../../support/scenes-fakes';
 import { VHARN_SCENE_ID, scenePo } from '../../support/scenes-factories';
@@ -61,6 +65,7 @@ describe('CombatService', () => {
       publisher,
       characterPublisher: new CharacterPublisherFake(scenes.journal),
       roundCyclePublisher: new RoundCyclePublisherFake(),
+      initiativeRules: new InitiativeRulesFake(),
       clock: new ClockFake(NOW),
     });
   });

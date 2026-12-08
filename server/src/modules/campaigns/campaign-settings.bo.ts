@@ -1,6 +1,15 @@
-import { hasOwnerPowers, type TableSeat } from '@lorkarium/game-core';
+import {
+  DiceNotationError,
+  hasOwnerPowers,
+  requireInitiativeFormula,
+  type TableSeat,
+} from '@lorkarium/game-core';
 import type { CampaignAccessBo } from './campaign-access.bo';
-import { CampaignNotOpenError, InvalidCampaignCoverError } from './campaigns.error';
+import {
+  CampaignNotOpenError,
+  InvalidCampaignCoverError,
+  InvalidInitiativeFormulaError,
+} from './campaigns.error';
 
 /** What a settings save does to the campaign password. */
 export type CampaignPasswordChange =
@@ -71,6 +80,20 @@ export class CampaignSettingsBo {
     if (password === undefined) return { kind: 'keep' };
     if (password === null) return { kind: 'remove' };
     return { kind: 'replace', password };
+  }
+
+  /** The initiative formula to save, trimmed; `undefined` keeps the stored one. Unreadable or with
+   *  a table die (a roll of symbols, never a total) → INVALID_BODY with the domain reason.
+   *
+   *  Example: `settings.checkedInitiativeFormula(' 1d20+2 ') // '1d20+2'` */
+  checkedInitiativeFormula(formula: string | undefined): string | undefined {
+    if (formula === undefined) return undefined;
+    try {
+      return requireInitiativeFormula(formula);
+    } catch (error) {
+      if (!(error instanceof DiceNotationError)) throw error;
+      throw new InvalidInitiativeFormulaError(this.access.campaignIdOf(), formula, error.message);
+    }
   }
 
   /** Refuses with INVALID_BODY an image that is not an asset of this campaign sent for `slot`.

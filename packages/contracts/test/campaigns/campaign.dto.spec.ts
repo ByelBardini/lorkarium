@@ -30,6 +30,8 @@ const SUMMARY = {
   tags: ['sandbox'],
   playersCreateTokens: false,
   playersDeleteTokens: false,
+  playersRollInitiative: false,
+  initiativeFormula: '1d20',
   limits: PLAN_LIMITS.free,
   lastEnteredAt: null,
 } as const;
@@ -116,6 +118,31 @@ describe('campaignSummaryDto photo and banner', () => {
     delete without[key];
 
     expect(campaignSummaryDto.safeParse(without).success).toBe(false);
+  });
+});
+
+describe('campaignSummaryDto initiative rule', () => {
+  it('carries whether players roll their own initiative and the table formula', () => {
+    const summary = { ...SUMMARY, playersRollInitiative: true, initiativeFormula: '1d20+2' };
+
+    expect(campaignSummaryDto.parse(summary)).toEqual(summary);
+  });
+
+  it.each(['playersRollInitiative', 'initiativeFormula'])('refuses a summary without %s', (key) => {
+    const without: Record<string, unknown> = { ...SUMMARY };
+    delete without[key];
+
+    expect(campaignSummaryDto.safeParse(without).success).toBe(false);
+  });
+
+  it('refuses an empty initiative formula', () => {
+    expect(campaignSummaryDto.safeParse({ ...SUMMARY, initiativeFormula: '' }).success).toBe(false);
+  });
+
+  it('refuses a non-boolean playersRollInitiative', () => {
+    const summary = { ...SUMMARY, playersRollInitiative: 'sim' };
+
+    expect(campaignSummaryDto.safeParse(summary).success).toBe(false);
   });
 });
 

@@ -37,7 +37,8 @@ export type DiceModelIndices = readonly (readonly (readonly number[] | undefined
 export type DiceRollOutcome = Readonly<{
   rollId: string;
   rollerId: string;
-  command: DiceRollCommandDto;
+  /** The roll as asked; the envelope's `actionId` never reaches the event. */
+  command: Omit<DiceRollCommandDto, 'actionId'>;
   result: DiceRollResult;
   appearance: DiceAppearanceDto;
   models: readonly DieThrowModel[];

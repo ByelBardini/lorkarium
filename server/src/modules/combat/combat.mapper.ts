@@ -11,21 +11,21 @@ export function toCombatState(
   row: CombatRow,
   controllersOf: (tokenId: string) => readonly string[],
 ): CombatState {
-  const { id, round, currentCombatantId } = row.combat;
+  const { id, round, currentCombatantId, rollingInitiative } = row.combat;
   const combatants = row.combatants.map(({ id: combatantId, tokenIds, initiative, tieOrder }) => ({
     id: combatantId,
     tokens: tokenIds.map((tokenId) => ({ tokenId, controllerIds: controllersOf(tokenId) })),
     initiative,
     tieOrder,
   }));
-  return { id, round, currentCombatantId, combatants };
+  return { id, round, currentCombatantId, rollingInitiative, combatants };
 }
 
 /** The combat clients see, with the combatants already in turn order.
  *
  *  Example: `toCombatDto(await combat.findOfScene(scene.id))` */
 export function toCombatDto(row: CombatRow): CombatDto {
-  const { id, round, currentCombatantId } = row.combat;
+  const { id, round, currentCombatantId, rollingInitiative } = row.combat;
   const combatants = orderCombatants(row.combatants).map(
     ({ id: combatantId, name, tokenIds, initiative, tieOrder }) => ({
       id: combatantId,
@@ -35,5 +35,5 @@ export function toCombatDto(row: CombatRow): CombatDto {
       tieOrder,
     }),
   );
-  return { id, round, currentCombatantId, combatants };
+  return { id, round, currentCombatantId, rollingInitiative, combatants };
 }

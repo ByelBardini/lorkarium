@@ -66,6 +66,9 @@ export const campaigns = pgTable(
     // Table settings read on every token command: turning one off counts from the next command on.
     playersCreateTokens: boolean('players_create_tokens').notNull().default(false),
     playersDeleteTokens: boolean('players_delete_tokens').notNull().default(false),
+    // Read when the combat rolls initiative; the formula is checked by the BO before it is saved.
+    playersRollInitiative: boolean('players_roll_initiative').notNull().default(false),
+    initiativeFormula: text('initiative_formula').notNull().default('1d20'),
     // The version of the table's characters: every character:* event counts it, apart from the
     // version of each grid (spec §5.5).
     charactersVersion: integer('characters_version').notNull().default(0),

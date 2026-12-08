@@ -112,6 +112,8 @@ describe('campaigns mapper', () => {
       tags: [],
       playersCreateTokens: false,
       playersDeleteTokens: false,
+      playersRollInitiative: false,
+      initiativeFormula: '1d20',
       limits: PLAN_LIMITS.free,
       lastEnteredAt: '2026-10-13T22:30:00.000Z',
     });

@@ -15,6 +15,7 @@ import { ProfilesDao } from '../modules/profiles/profiles.dao';
 import { CommandRateGuard } from '../realtime/command-rate-guard';
 import { DICE_RATE } from '../realtime/command-rate.bo';
 import type { Realtime } from '../realtime/realtime-server';
+import type { DiceModule } from '../modules/dice/dice.plugin';
 
 export type DiceWiring = Readonly<{
   db: Database;
@@ -23,12 +24,16 @@ export type DiceWiring = Readonly<{
   log: FastifyBaseLogger;
 }>;
 
+/** What other modules get of the dice: the roll in two steps and the dice bucket, which the
+ *  initiative roll drains too (one token per command). */
+export type DiceWired = Readonly<{ rolls: DiceModule['rolls']; rate: CommandRateGuard }>;
+
 /** Puts `dice:roll` on every connection: crypto feeds the physics and draws the dice without a
  *  model, the custom dice DAO answers the table's dice system, and the dice drain a bucket of
  *  their own (`DICE_RATE`), apart from the board's.
  *
  *  Example: `wireDice(realtime, { db, members, clock, log: app.log })` */
-export function wireDice(realtime: Realtime, wiring: DiceWiring): void {
+export function wireDice(realtime: Realtime, wiring: DiceWiring): DiceWired {
   const { db, members, clock, log } = wiring;
   const random = new CryptoDiceRandom();
   const rate = new CommandRateGuard(
@@ -52,4 +57,5 @@ export function wireDice(realtime: Realtime, wiring: DiceWiring): void {
     log,
   });
   realtime.onConnection(dice.gateway);
+  return { rolls: dice.rolls, rate };
 }

@@ -187,3 +187,41 @@ describe('CampaignSettingsBo.requireCampaignImage', () => {
     );
   });
 });
+
+describe('CampaignSettingsBo.checkedInitiativeFormula', () => {
+  it('a readable formula of numbered dice and numbers comes back trimmed', () => {
+    expect(settingsOf('master').checkedInitiativeFormula(' 1d20+2 ')).toBe('1d20+2');
+  });
+
+  it('an absent formula stays absent, so the stored one is kept', () => {
+    expect(settingsOf('master').checkedInitiativeFormula(undefined)).toBeUndefined();
+  });
+
+  it('an unreadable formula is refused with INVALID_BODY citing the table, the formula and the position', () => {
+    expect(() => settingsOf('master').checkedInitiativeFormula('2d')).toThrow(
+      expect.objectContaining({
+        code: 'INVALID_BODY',
+        message: expect.stringMatching(new RegExp(`campaign ${VHARN_ID}.*'2d'.*position 2`)),
+      }),
+    );
+  });
+
+  it('the public text of the refusal is the domain message under the initiativeFormula path', () => {
+    expect(() => settingsOf('master').checkedInitiativeFormula('2d')).toThrow(
+      expect.objectContaining({
+        publicMessage: expect.stringMatching(
+          /^initiativeFormula: Initiative formula '2d'.*position 2/,
+        ),
+      }),
+    );
+  });
+
+  it('a formula with a table die is refused with INVALID_BODY: the total must be a number', () => {
+    expect(() => settingsOf('master').checkedInitiativeFormula('1dF')).toThrow(
+      expect.objectContaining({
+        code: 'INVALID_BODY',
+        message: expect.stringContaining("'1dF' uses a table die"),
+      }),
+    );
+  });
+});

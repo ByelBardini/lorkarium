@@ -326,6 +326,67 @@ describe('campaign settings HTTP edge', () => {
     });
   });
 
+  describe('the initiative rule of the table', () => {
+    async function initiativeOf(campaignId: string, token: string) {
+      const response = await call('GET', `/campaigns/${campaignId}`, token);
+      const { playersRollInitiative, initiativeFormula } = campaignResponseDto.parse(
+        response.json(),
+      ).campaign;
+      return { playersRollInitiative, initiativeFormula };
+    }
+
+    it('a new table starts with players not rolling and the formula 1d20', async () => {
+      expect(await initiativeOf(vharn.id, bia)).toEqual({
+        playersRollInitiative: false,
+        initiativeFormula: '1d20',
+      });
+    });
+
+    it('the master turns it on with 2d6: 200, and the player reads both back', async () => {
+      const rule = { playersRollInitiative: true, initiativeFormula: ' 2d6 ' };
+      const response = await call('PATCH', `/campaigns/${vharn.id}`, ana, rule);
+      expect(response.statusCode).toBe(200);
+      expect(await initiativeOf(vharn.id, bia)).toEqual({
+        playersRollInitiative: true,
+        initiativeFormula: '2d6',
+      });
+    });
+
+    it.each([
+      ['2d', /initiativeFormula: .*'2d'.*position 2/],
+      ['1dF', /initiativeFormula: .*'1dF' uses a table die/],
+    ])(
+      'the formula %s answers 400 INVALID_BODY with the reason and nothing changes',
+      async (formula, reason) => {
+        const sent = { playersRollInitiative: true, initiativeFormula: formula };
+        const response = await call('PATCH', `/campaigns/${vharn.id}`, ana, sent);
+        expect(errorOf(response)).toEqual({ status: 400, code: 'INVALID_BODY' });
+        expect(apiErrorDto.parse(response.json()).message).toMatch(reason);
+        expect(await initiativeOf(vharn.id, ana)).toEqual({
+          playersRollInitiative: false,
+          initiativeFormula: '1d20',
+        });
+      },
+    );
+
+    it('a player turning it on answers 403 FORBIDDEN and nothing changes', async () => {
+      const sent = { playersRollInitiative: true, initiativeFormula: '2d6' };
+      const response = await call('PATCH', `/campaigns/${vharn.id}`, bia, sent);
+      expect(errorOf(response)).toEqual({ status: 403, code: 'FORBIDDEN' });
+      expect((await initiativeOf(vharn.id, ana)).playersRollInitiative).toBe(false);
+    });
+
+    it('changing it in one table leaves another table as it was (isolation)', async () => {
+      const quelm = await createCampaign(caio, { name: 'Quelm' });
+      const rule = { playersRollInitiative: true, initiativeFormula: '2d6' };
+      await call('PATCH', `/campaigns/${vharn.id}`, ana, rule);
+      expect(await initiativeOf(quelm.id, caio)).toEqual({
+        playersRollInitiative: false,
+        initiativeFormula: '1d20',
+      });
+    });
+  });
+
   describe('POST /campaigns/:id/join-code', () => {
     it('hands out another code; the old one no longer finds the table, members stay and the newcomer only watches', async () => {
       const response = await call('POST', `/campaigns/${vharn.id}/join-code`, ana);

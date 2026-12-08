@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import {
   addCombatantsCommandDto,
+  beginRoundsCommandDto,
   combatantDto,
+  combatDto,
   combatEntriesDto,
   combatEntryInputDto,
   combatTurnChangedDto,
@@ -9,6 +11,7 @@ import {
   nextTurnCommandDto,
   regroupTokensCommandDto,
   renameCombatantCommandDto,
+  rollInitiativeCommandDto,
   setInitiativeCommandDto,
   startCombatCommandDto,
 } from '../../src/board/combat.dto';
@@ -101,6 +104,7 @@ describe('combatTurnChangedDto', () => {
         id: IDS[1],
         round: 2,
         currentCombatantId: KAEL,
+        rollingInitiative: false,
         combatants: [{ id: KAEL, name: null, tokenIds: [OGRO], initiative: 18, tieOrder: 0 }],
       },
       conditionChanges: [{ tokenId: OGRO, conditions: [] }],
@@ -232,6 +236,96 @@ describe('renameCombatantCommandDto', () => {
     const command = { ...BASE, combatantId: KAEL, name: '' };
 
     expect(renameCombatantCommandDto.safeParse(command).success).toBe(false);
+  });
+});
+
+describe('combatDto initiative phase', () => {
+  const COMBAT = {
+    id: IDS[1],
+    round: 1,
+    currentCombatantId: null,
+    rollingInitiative: true,
+    combatants: [{ id: KAEL, name: null, tokenIds: [OGRO], initiative: null, tieOrder: 0 }],
+  };
+
+  it('a combat rolling initiative with nobody on turn passes', () => {
+    expect(combatDto.parse(COMBAT)).toEqual(COMBAT);
+  });
+
+  it('a combat without rollingInitiative is refused', () => {
+    const withoutPhase: Record<string, unknown> = { ...COMBAT };
+    delete withoutPhase.rollingInitiative;
+
+    expect(combatDto.safeParse(withoutPhase).success).toBe(false);
+  });
+});
+
+describe('rollInitiativeCommandDto', () => {
+  function rollsOf(count: number): { combatantId: string; modifier: string }[] {
+    return idsOf(count).map((combatantId) => ({ combatantId, modifier: '' }));
+  }
+
+  it('one roll with an empty modifier passes', () => {
+    const rolls = [{ combatantId: KAEL, modifier: '' }];
+
+    expect(rollInitiativeCommandDto.parse({ ...BASE, rolls }).rolls).toEqual(rolls);
+  });
+
+  it('64 rolls pass', () => {
+    expect(rollInitiativeCommandDto.parse({ ...BASE, rolls: rollsOf(64) }).rolls).toHaveLength(64);
+  });
+
+  it.each([0, 65])('%i rolls are refused', (count) => {
+    expect(rollInitiativeCommandDto.safeParse({ ...BASE, rolls: rollsOf(count) }).success).toBe(
+      false,
+    );
+  });
+
+  it('trims the modifier', () => {
+    const rolls = [{ combatantId: KAEL, modifier: '  5+1d6 ' }];
+
+    expect(rollInitiativeCommandDto.parse({ ...BASE, rolls }).rolls[0]?.modifier).toBe('5+1d6');
+  });
+
+  it('a modifier of 100 characters passes and one of 101 is refused', () => {
+    const rollWith = (modifier: string) => ({ ...BASE, rolls: [{ combatantId: KAEL, modifier }] });
+
+    expect(rollInitiativeCommandDto.safeParse(rollWith('1'.repeat(100))).success).toBe(true);
+    expect(rollInitiativeCommandDto.safeParse(rollWith('1'.repeat(101))).success).toBe(false);
+  });
+
+  it('the same combatant twice is refused, citing it', () => {
+    const rolls = [
+      { combatantId: GOBLIN, modifier: '' },
+      { combatantId: GOBLIN, modifier: '2' },
+    ];
+    const result = rollInitiativeCommandDto.safeParse({ ...BASE, rolls });
+
+    expect(messagesOf(result).join()).toContain(
+      `combatant ${GOBLIN} appears twice; expected each entry once`,
+    );
+  });
+
+  it('a forged userId is refused', () => {
+    const command = { ...BASE, userId: KAEL, rolls: [{ combatantId: KAEL, modifier: '' }] };
+
+    expect(rollInitiativeCommandDto.safeParse(command).success).toBe(false);
+  });
+
+  it('a roll without a combatant uuid is refused', () => {
+    const command = { ...BASE, rolls: [{ combatantId: 'kael', modifier: '' }] };
+
+    expect(rollInitiativeCommandDto.safeParse(command).success).toBe(false);
+  });
+});
+
+describe('beginRoundsCommandDto', () => {
+  it('the board command alone passes', () => {
+    expect(beginRoundsCommandDto.parse(BASE)).toEqual(BASE);
+  });
+
+  it('an extra key is refused', () => {
+    expect(beginRoundsCommandDto.safeParse({ ...BASE, combatantId: KAEL }).success).toBe(false);
   });
 });
 

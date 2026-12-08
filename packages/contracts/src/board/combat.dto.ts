@@ -68,11 +68,14 @@ export const combatantDto = z.strictObject({
 });
 export type CombatantDto = z.infer<typeof combatantDto>;
 
-/** The combat of the scene; `combatants` come already in turn order (game-core). */
+/** The combat of the scene; `combatants` come already in turn order (game-core).
+ *  `rollingInitiative` marks the "Rolando iniciativa" phase, before round 1: a null
+ *  `currentCombatantId` alone does not tell it, since the invisible-token veil also nulls it. */
 export const combatDto = z.strictObject({
   id: z.uuid(),
   round: z.number().int().min(1),
   currentCombatantId: z.uuid().nullable(),
+  rollingInitiative: z.boolean(),
   combatants: z.array(combatantDto).max(MAX_COMBATANTS),
 });
 export type CombatDto = z.infer<typeof combatDto>;
@@ -145,6 +148,43 @@ export const setInitiativeCommandDto = z.strictObject({
   initiative: initiativeDto,
 });
 export type SetInitiativeCommandDto = z.infer<typeof setInitiativeCommandDto>;
+
+/** The game-core `INITIATIVE_MODIFIER_MAX_LENGTH`, repeated: contracts depends only on zod. */
+export const INITIATIVE_MODIFIER_MAX_LENGTH = 100;
+
+/** What a player adds to the table formula (`5+1d6`; empty = the formula alone), trimmed; the
+ *  server reads the notation with the game-core. */
+const initiativeRollDto = z.strictObject({
+  combatantId: z.uuid(),
+  modifier: z.string().trim().max(INITIATIVE_MODIFIER_MAX_LENGTH),
+});
+export type InitiativeRollDto = z.infer<typeof initiativeRollDto>;
+
+/** `combat:rollInitiative` (master: any entry, any time; player: their own blank entries): the
+ *  server rolls the table formula plus each modifier and stores the totals. Who rolls comes
+ *  from the connection, never from the payload.
+ *
+ *  Example: `rollInitiativeCommandDto.parse({ actionId, campaignId, rolls: [{ combatantId, modifier: '5+1d6' }] })` */
+export const rollInitiativeCommandDto = z.strictObject({
+  ...boardCommandShape,
+  rolls: z
+    .array(initiativeRollDto)
+    .min(1)
+    .max(MAX_COMBATANTS)
+    .superRefine((rolls, context) => {
+      const repeated = firstRepeated(rolls.map((roll) => roll.combatantId));
+      if (repeated === undefined) return;
+      context.addIssue({
+        code: 'custom',
+        message: `combatant ${repeated} appears twice; expected each entry once`,
+      });
+    }),
+});
+export type RollInitiativeCommandDto = z.infer<typeof rollInitiativeCommandDto>;
+
+/** `combat:beginRounds` (master): ends the "Rolando iniciativa" phase, turn to the highest. */
+export const beginRoundsCommandDto = z.strictObject(boardCommandShape);
+export type BeginRoundsCommandDto = z.infer<typeof beginRoundsCommandDto>;
 
 /** `combat:nextTurn` / `combat:previousTurn`: `fromCombatantId` is whose turn the sender saw, so
  *  two quick "next" never skip two turns (`TURN_ALREADY_CHANGED`). */

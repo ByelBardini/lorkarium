@@ -12,7 +12,11 @@ import {
   linkedLyraRow,
 } from '../../support/character-fakes';
 import { LYRA_CHARACTER_ID } from '../../support/characters-factories';
-import { CombatTransactionRunnerFake, soloEntries } from '../../support/combat-fakes';
+import {
+  CombatTransactionRunnerFake,
+  soloEntries,
+  InitiativeRulesFake,
+} from '../../support/combat-fakes';
 
 const TORRE = { sceneId: VHARN_TORRE_ID };
 const LOCK_TORRE = `lockInCampaign:${VHARN_TORRE_ID}`;
@@ -43,6 +47,7 @@ describe('the end of the turn of a token linked to a character', () => {
       publisher,
       characterPublisher,
       roundCyclePublisher,
+      initiativeRules: new InitiativeRulesFake(),
       clock,
     };
     service = new CombatService(deps);

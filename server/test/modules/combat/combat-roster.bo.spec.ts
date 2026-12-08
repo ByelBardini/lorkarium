@@ -21,6 +21,7 @@ function combat(overrides: Partial<CombatState> = {}): CombatState {
     id: 'combat',
     round: 1,
     currentCombatantId: 'c-kael',
+    rollingInitiative: false,
     combatants: [KAEL, INIMIGOS, GIGANTE, COVIL],
     ...overrides,
   };

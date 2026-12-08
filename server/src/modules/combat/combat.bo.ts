@@ -5,14 +5,18 @@ import {
   orderCombatants,
   retreatTurn,
   type AdvancedTurn,
+  type OrderEntry,
   type TieDirection,
   type TurnState,
 } from '@lorkarium/game-core';
 import type { CampaignAccessBo } from '../campaigns/campaign-access.bo';
 import { TokenAccessBo } from '../tokens/token-access.bo';
+import type { CombatPhase } from './combat.dao';
 import {
   CombatNotActiveError,
   CombatantNotFoundError,
+  InitiativePhaseOverError,
+  RollingInitiativeError,
   TurnAlreadyChangedError,
 } from './combat.error';
 
@@ -30,8 +34,13 @@ export type CombatState = Readonly<{
   id: string;
   round: number;
   currentCombatantId: string | null;
+  /** The table is rolling its initiative: nobody is on turn until the master begins round 1. */
+  rollingInitiative: boolean;
   combatants: readonly CombatantState[];
 }>;
+
+/** What decides the initiative phase: whether the players roll their own (the table's rule). */
+export type InitiativeRule = Readonly<{ playersRoll: boolean }>;
 
 export type TieOrderChange = Readonly<{ combatantId: string; tieOrder: number }>;
 
@@ -61,12 +70,30 @@ export class CombatBo {
       .map(({ id, tieOrder }) => ({ combatantId: id, tieOrder }));
   }
 
-  setInitiative(combatantId: string, value: number | null): number | null {
-    this.requireEntryControl(this.combatant(combatantId), 'set the initiative of');
+  /** With the players rolling their own, only the master types an initiative: the value comes
+   *  from the roll. */
+  setInitiative(combatantId: string, value: number | null, rule: InitiativeRule): number | null {
+    const entry = this.combatant(combatantId);
+    if (rule.playersRoll && !this.access.isMaster()) {
+      this.access.forbid(
+        `set the initiative of entry ${entry.id}`,
+        'the master role while players roll',
+      );
+    }
+    this.requireEntryControl(entry, 'set the initiative of');
     return initiative(value);
   }
 
+  /** "Começar rodada 1": the turn goes to the first of the order (the blank ones are last). */
+  beginRounds(): TurnState {
+    this.access.requireMaster('begin the rounds');
+    const combat = this.active();
+    if (!combat.rollingInitiative) throw new InitiativePhaseOverError(combat.id);
+    return { round: 1, currentId: this.order()[0] ?? null };
+  }
+
   nextTurn(fromCombatantId: string): AdvancedTurn {
+    this.requireRounds('pass the turn');
     const combat = this.turnFrom(fromCombatantId);
     const current = combat.combatants.find(({ id }) => id === combat.currentCombatantId);
     if (current) this.requireEntryControl(current, 'pass the turn of');
@@ -76,12 +103,18 @@ export class CombatBo {
 
   previousTurn(fromCombatantId: string): TurnState {
     this.access.requireMaster('go back a turn');
+    this.requireRounds('go back a turn');
     return retreatTurn(this.order(), turnOf(this.turnFrom(fromCombatantId)));
   }
 
   /** Ids in turn order (highest initiative first, ties by order of entry). */
   order(): string[] {
     return orderCombatants(this.combat?.combatants ?? []).map(({ id }) => id);
+  }
+
+  private requireRounds(action: string): void {
+    const combat = this.active();
+    if (combat.rollingInitiative) throw new RollingInitiativeError(combat.id, action);
   }
 
   private turnFrom(fromCombatantId: string): CombatState {
@@ -101,12 +134,34 @@ export class CombatBo {
     return entryIn(this.active(), combatantId);
   }
 
-  // The master runs any entry; a player only one whose every token they control, and never one
-  // without tokens. The first token they do not control is the one the refusal cites.
   private requireEntryControl(entry: CombatantState, action: string): void {
-    if (entry.tokens.length === 0) this.access.requireMaster(`${action} entry ${entry.id}`);
-    for (const token of entry.tokens) new TokenAccessBo(this.access, token).requireControl(action);
+    requireEntryControl(this.access, entry, action);
   }
+}
+
+/** The master runs any entry; a player only one whose every token they control, and never one
+ *  without tokens. The first token they do not control is the one the refusal cites.
+ *
+ *  Example: `requireEntryControl(access, entryIn(combat, combatantId), 'roll the initiative of')` */
+export function requireEntryControl(
+  access: CampaignAccessBo,
+  entry: CombatantState,
+  action: string,
+): void {
+  if (entry.tokens.length === 0) access.requireMaster(`${action} entry ${entry.id}`);
+  for (const token of entry.tokens) new TokenAccessBo(access, token).requireControl(action);
+}
+
+/** How a new combat opens: with the players rolling their own initiative, in the rolling phase
+ *  and nobody on turn; otherwise on the first of the order (the highest initiative).
+ *
+ *  Example: `openingTurnOf(started.combatants, { playersRoll: true }) // { rollingInitiative: true, currentId: null }` */
+export function openingTurnOf(
+  combatants: readonly OrderEntry[],
+  rule: InitiativeRule,
+): CombatPhase {
+  if (rule.playersRoll) return { rollingInitiative: true, currentId: null };
+  return { rollingInitiative: false, currentId: orderCombatants(combatants)[0]?.id ?? null };
 }
 
 /** The entry `combatantId` of the combat; one of another combat is COMBATANT_NOT_FOUND.

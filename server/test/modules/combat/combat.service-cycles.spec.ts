@@ -6,7 +6,11 @@ import { ANA_ID } from '../../support/auth-factories';
 import { CampaignMembersDaoFake, CampaignsDaoFake } from '../../support/campaigns-fakes';
 import { VHARN_ID, campaignMemberPo } from '../../support/campaigns-factories';
 import { CharacterPublisherFake, CharactersDaoFake } from '../../support/characters-fakes';
-import { CombatDaoFake, CombatTransactionRunnerFake } from '../../support/combat-fakes';
+import {
+  CombatDaoFake,
+  CombatTransactionRunnerFake,
+  InitiativeRulesFake,
+} from '../../support/combat-fakes';
 import { ConditionsDaoFake } from '../../support/conditions-fakes';
 import { roundCycleRow } from '../../support/round-cycles-factories';
 import { RoundCyclePublisherFake, RoundCyclesDaoFake } from '../../support/round-cycles-fakes';
@@ -51,6 +55,7 @@ describe('CombatService with round cycles', () => {
       publisher: new BoardPublisherFake(scenes.journal),
       characterPublisher: new CharacterPublisherFake(),
       roundCyclePublisher: cyclePublisher,
+      initiativeRules: new InitiativeRulesFake(),
       clock: new ClockFake(NOW),
     });
   });

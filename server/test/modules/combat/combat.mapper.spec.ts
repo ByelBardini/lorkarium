@@ -10,6 +10,7 @@ const ROW: CombatRow = {
     sceneId: 'scene',
     round: 2,
     currentCombatantId: 'c-lyra',
+    rollingInitiative: false,
     startedAt: STARTED,
   },
   combatants: [
@@ -68,5 +69,13 @@ describe('combat mapper', () => {
       { tokenId: 't-kael', controllerIds: ['bia'] },
     ]);
     expect(state.currentCombatantId).toBe('c-lyra');
+  });
+
+  it('a combat rolling initiative stays rolling in the DTO and in the state', () => {
+    const rolling = { ...ROW, combat: { ...ROW.combat, rollingInitiative: true } };
+
+    expect(toCombatDto(rolling).rollingInitiative).toBe(true);
+    expect(toCombatState(rolling, () => []).rollingInitiative).toBe(true);
+    expect(toCombatDto(ROW).rollingInitiative).toBe(false);
   });
 });
