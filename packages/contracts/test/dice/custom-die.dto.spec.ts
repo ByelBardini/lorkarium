@@ -76,6 +76,15 @@ describe('customDieFaceDto', () => {
     expect(customDieFaceDto.parse(blank)).toEqual(blank);
   });
 
+  it('keeps the choice of hiding the count mark, and reads a face without it as before', () => {
+    expect(customDieFaceDto.parse({ ...FATE_PLUS, hidesCount: true }).hidesCount).toBe(true);
+    expect(customDieFaceDto.parse(FATE_PLUS)).not.toHaveProperty('hidesCount');
+  });
+
+  it('refuses a hidesCount that is not a boolean', () => {
+    expect(customDieFaceDto.safeParse({ ...FATE_PLUS, hidesCount: 'yes' }).success).toBe(false);
+  });
+
   it('refuses a label of 4 characters', () => {
     expect(customDieFaceDto.safeParse({ ...FATE_PLUS, label: 'ABCD' }).success).toBe(false);
   });
