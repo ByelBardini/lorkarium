@@ -1,5 +1,10 @@
 import { z } from 'zod';
-import { campaignStatusDto, campaignVisibilityDto, contentWarningsDto } from './campaign.dto';
+import {
+  campaignStatusDto,
+  campaignVisibilityDto,
+  contentWarningsDto,
+  initiativeFormulaDto,
+} from './campaign.dto';
 import { campaignCoverDto } from './campaign-cover.dto';
 import { campaignTagsDto } from './campaign-tags.dto';
 import {
@@ -40,6 +45,8 @@ export const updateCampaignRequestDto = z
     password: campaignPasswordDto.nullable().optional(),
     playersCreateTokens: z.boolean().optional(),
     playersDeleteTokens: z.boolean().optional(),
+    playersRollInitiative: z.boolean().optional(),
+    initiativeFormula: initiativeFormulaDto.optional(),
   })
   .refine((body) => Object.values(body).some((value) => value !== undefined), {
     message: 'Expected at least one campaign field to change, received an empty body',

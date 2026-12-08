@@ -9,12 +9,12 @@ import {
   joinByCodeAndEnter,
   showRoomTab,
 } from './support/tables';
-import { applyConditionFromCard, chooseController, statusOf } from './support/token-cards';
-
-// Only the entries: the tokens of a group are list items nested inside them.
-function entries(page: Page): Locator {
-  return page.getByRole('list', { name: 'Ordem de iniciativa' }).locator(':scope > li');
-}
+import { applyConditionFromCard, statusOf } from './support/token-cards';
+import {
+  createCombatToken as createToken,
+  trackerEntriesOf as entries,
+  turnLineOf as turnLine,
+} from './support/combat';
 
 // The line of a token in the tracker is named after it, then who plays it and its bar.
 function rowOf(page: Page, name: string): Locator {
@@ -35,10 +35,6 @@ function recapOf(page: Page): Locator {
   return page.getByRole('status', { name: 'O que aconteceu' });
 }
 
-function turnLine(page: Page): Locator {
-  return page.getByRole('region', { name: 'Abas da sala' }).getByLabel('Rodada e vez');
-}
-
 async function choose(page: Page, menu: string, item: string): Promise<void> {
   await page.getByRole('button', { name: menu }).click();
   await page.getByRole('menuitem', { name: item }).click();
@@ -57,21 +53,6 @@ async function deleteFromTheBoard(admin: Page, token: Locator, question: string)
 
 async function showCombat(page: Page): Promise<void> {
   await showRoomTab(page, 'Combate');
-}
-
-async function createToken(
-  admin: Page,
-  name: string,
-  controller: string | null,
-  side: 'Aliado' | 'Inimigo' = 'Aliado',
-): Promise<void> {
-  await admin.getByRole('button', { name: 'Novo token' }).click();
-  const dialog = admin.getByRole('dialog', { name: 'Novo token' });
-  await dialog.getByLabel('Nome').fill(name);
-  await dialog.getByRole('radio', { name: side }).check();
-  if (controller) await chooseController(dialog, controller);
-  await dialog.getByRole('button', { name: 'Criar token' }).click();
-  await expect(dialog).toBeHidden();
 }
 
 async function typeInitiative(page: Page, name: string, value: string): Promise<void> {

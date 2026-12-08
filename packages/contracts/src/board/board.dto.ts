@@ -19,6 +19,7 @@ import type { RoundCycleClientEvents, RoundCycleServerEvents } from './round-cyc
 import {
   combatDto,
   type AddCombatantsCommandDto,
+  type BeginRoundsCommandDto,
   type CombatEndedDto,
   type CombatStartedDto,
   type CombatTurnChangedDto,
@@ -28,6 +29,7 @@ import {
   type RegroupTokensCommandDto,
   type RemoveCombatantCommandDto,
   type RenameCombatantCommandDto,
+  type RollInitiativeCommandDto,
   type SetInitiativeCommandDto,
   type StartCombatCommandDto,
   type TurnCommandDto,
@@ -274,6 +276,8 @@ export const BOARD_EVENTS = {
   previousTurn: 'combat:previousTurn',
   regroupTokens: 'combat:regroupTokens',
   renameCombatant: 'combat:renameCombatant',
+  rollInitiative: 'combat:rollInitiative',
+  beginRounds: 'combat:beginRounds',
   combatStarted: 'combat:started',
   combatUpdated: 'combat:updated',
   combatTurnChanged: 'combat:turnChanged',
@@ -439,6 +443,8 @@ export type BoardClientEvents = {
   'combat:previousTurn': Command<TurnCommandDto>;
   'combat:regroupTokens': Command<RegroupTokensCommandDto>;
   'combat:renameCombatant': Command<RenameCombatantCommandDto>;
+  'combat:rollInitiative': Command<RollInitiativeCommandDto>;
+  'combat:beginRounds': Command<BeginRoundsCommandDto>;
   'board:ping': (command: PingCommandDto, ack: BoardAck<PingAckDto>) => void;
 } & CharacterClientEvents &
   RoundCycleClientEvents &

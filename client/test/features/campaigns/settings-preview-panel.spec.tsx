@@ -22,6 +22,8 @@ const VALUES: SettingsValues = {
   password: '',
   playersCreateTokens: false,
   playersDeleteTokens: false,
+  playersRollInitiative: false,
+  initiativeFormula: '1d20',
 };
 
 const CAMPAIGN = { ownerId: 'owner-1', masterName: 'Ana', memberCount: 3 } as const;

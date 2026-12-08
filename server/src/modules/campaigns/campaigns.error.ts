@@ -122,6 +122,23 @@ export class InvalidCampaignCoverError extends CampaignError {
   }
 }
 
+// The formula is typed by the master: the public text tells them what to fix, under the field's path.
+export class InvalidInitiativeFormulaError extends CampaignError {
+  readonly publicMessage: string;
+
+  constructor(
+    readonly campaignId: string,
+    readonly received: string,
+    reason: string,
+  ) {
+    super(
+      'INVALID_BODY',
+      `initiative formula ${JSON.stringify(received)} of campaign ${campaignId} refused: ${reason}`,
+    );
+    this.publicMessage = `initiativeFormula: ${reason}`;
+  }
+}
+
 // The settings change the live table under everyone at it, so the master must be at it too.
 export class CampaignNotOpenError extends CampaignError {
   constructor(

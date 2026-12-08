@@ -7,8 +7,13 @@ import {
   type ContentWarningDto,
   type UpdateCampaignRequestInput,
 } from '@lorkarium/contracts';
+import { requireInitiativeFormula } from '@lorkarium/game-core';
 import { useState } from 'react';
-import { settingsFieldMessage, type SettingsField } from './campaign-settings-messages';
+import {
+  initiativeFormulaMessage,
+  settingsFieldMessage,
+  type SettingsField,
+} from './campaign-settings-messages';
 
 /** What the settings form shows: the confirmed campaign with the master's edits on top. The
  *  password is a switch plus a text that is only sent when typed. */
@@ -28,9 +33,12 @@ export type SettingsValues = Readonly<{
   password: string;
   playersCreateTokens: boolean;
   playersDeleteTokens: boolean;
+  playersRollInitiative: boolean;
+  /** Only read while `playersRollInitiative` is on: the field is hidden otherwise. */
+  initiativeFormula: string;
 }>;
 
-export type SettingsErrors = Partial<Record<SettingsField, string>>;
+export type SettingsErrors = Partial<Record<SettingsField | 'initiativeFormula', string>>;
 
 export type SettingsDraft = Readonly<{
   values: SettingsValues;
@@ -53,7 +61,7 @@ export function useCampaignSettingsDraft(campaign: CampaignDetailDto): SettingsD
   const values: SettingsValues = { ...confirmed, ...edits };
   const changes = changesOf(values, confirmed);
   const dirty = Object.keys(changes).length > 0;
-  const checked = dirty ? checkChanges(changes) : { update: null, errors: {} };
+  const checked = dirty ? checkDraft(changes) : { update: null, errors: {} };
   return {
     values,
     errors: checked.errors,
@@ -80,6 +88,8 @@ function confirmedValues(campaign: CampaignDetailDto): SettingsValues {
     password: '',
     playersCreateTokens: campaign.playersCreateTokens,
     playersDeleteTokens: campaign.playersDeleteTokens,
+    playersRollInitiative: campaign.playersRollInitiative,
+    initiativeFormula: campaign.initiativeFormula,
   };
 }
 
@@ -101,6 +111,7 @@ function changesOf(values: SettingsValues, confirmed: SettingsValues): Changes {
     ...changes,
     ...framedImageChanges(values, confirmed),
     ...tokenRightsChanges(values, confirmed),
+    ...initiativeChanges(values, confirmed),
     ...passwordChange(values, confirmed.requirePassword),
   };
 }
@@ -125,6 +136,19 @@ function tokenRightsChanges(values: SettingsValues, confirmed: SettingsValues): 
   return changes;
 }
 
+// The formula is hidden while players do not roll: what was typed there neither goes nor blocks.
+function initiativeChanges(values: SettingsValues, confirmed: SettingsValues): Changes {
+  const changes: Changes = {};
+  if (values.playersRollInitiative !== confirmed.playersRollInitiative) {
+    changes.playersRollInitiative = values.playersRollInitiative;
+  }
+  const formulaEdited = values.initiativeFormula !== confirmed.initiativeFormula;
+  if (values.playersRollInitiative && formulaEdited) {
+    changes.initiativeFormula = values.initiativeFormula;
+  }
+  return changes;
+}
+
 // Switched on with nothing typed is kept for a campaign that has a password; for one that has
 // none, the empty text goes to the DTO, which refuses it and the field asks for the password.
 function passwordChange(values: SettingsValues, hasPassword: boolean): Changes {
@@ -143,10 +167,23 @@ function sameCover(left: CampaignCoverDto, right: CampaignCoverDto): boolean {
   return left.drawing === right.drawing && left.tone === right.tone;
 }
 
-function checkChanges(changes: Changes): {
-  update: UpdateCampaignRequestInput | null;
-  errors: SettingsErrors;
-} {
+type CheckedDraft = Readonly<{ update: UpdateCampaignRequestInput | null; errors: SettingsErrors }>;
+
+// The DTO only knows the formula's length: whether it reads as dice is the game-core's to say.
+function checkDraft(changes: Changes): CheckedDraft {
+  const checked = checkChanges(changes);
+  const formula = changes.initiativeFormula;
+  if (formula === undefined) return checked;
+  try {
+    requireInitiativeFormula(formula);
+    return checked;
+  } catch (error) {
+    const errors = { ...checked.errors, initiativeFormula: initiativeFormulaMessage(error) };
+    return { update: null, errors };
+  }
+}
+
+function checkChanges(changes: Changes): CheckedDraft {
   const parsed = updateCampaignRequestDto.safeParse(changes);
   if (parsed.success) return { update: changes, errors: {} };
   const errors: SettingsErrors = {};

@@ -84,6 +84,39 @@ describe('updateCampaignRequestDto token settings', () => {
   });
 });
 
+describe('updateCampaignRequestDto initiative settings', () => {
+  it('accepts only playersRollInitiative as the one field to change', () => {
+    const body = updateCampaignRequestDto.parse({ playersRollInitiative: true });
+
+    expect(body).toEqual({ playersRollInitiative: true });
+  });
+
+  it('trims the initiative formula', () => {
+    expect(updateCampaignRequestDto.parse({ initiativeFormula: '  1d20 ' }).initiativeFormula).toBe(
+      '1d20',
+    );
+  });
+
+  it('accepts a formula of 100 characters', () => {
+    const initiativeFormula = `1d20+${'1'.repeat(95)}`;
+
+    expect(updateCampaignRequestDto.parse({ initiativeFormula }).initiativeFormula).toBe(
+      initiativeFormula,
+    );
+  });
+
+  it.each(['', '   ', `1d20+${'1'.repeat(96)}`])(
+    'refuses the formula %j on its path',
+    (initiativeFormula) => {
+      expect(issuePathsOf({ initiativeFormula })).toEqual(['initiativeFormula']);
+    },
+  );
+
+  it('refuses a non-boolean playersRollInitiative on its path', () => {
+    expect(issuePathsOf({ playersRollInitiative: 'sim' })).toEqual(['playersRollInitiative']);
+  });
+});
+
 describe('updateCampaignRequestDto photo and banner', () => {
   const PHOTO = '7c2e4a1b-9d3f-4b6a-8e5c-2f1a0b9c8d7e';
 

@@ -273,7 +273,8 @@ describe('the queries each hot board command costs', () => {
       lightGroup: 6,
       lightsCreateMany: 6,
       // Each +1 since the round cycles: does the table keep any (spec §3.16)?
-      combatStart: 18,
+      // +1 since "Rolando iniciativa": the table's initiative rule decides how the combat opens.
+      combatStart: 19,
       regroupOwn: 16,
       moveInTie: 13,
       setKindMany: 6,

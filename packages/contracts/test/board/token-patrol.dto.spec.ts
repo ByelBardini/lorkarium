@@ -185,7 +185,10 @@ describe('patrolPausesShape', () => {
       faces: [{ tokenId: KAEL_ID, facing: 0 }],
       patrolPauses: [KAEL_PAUSE],
     };
-    const combat = { id: OGRE_ID, round: 1, currentCombatantId: null, combatants: [] };
+    const combat = {
+      ...{ id: OGRE_ID, round: 1, currentCombatantId: null },
+      ...{ rollingInitiative: false, combatants: [] },
+    };
     const started = { ...EVENT, combat, patrolPauses: [KAEL_PAUSE] };
 
     expect(tokensFacedDto.parse(faced)).toEqual(faced);

@@ -7,6 +7,7 @@ import {
 import { publishVeiledLights, withSeersOf } from '../tokens/token-veil';
 import { combatEventSeenBy, turnChangedSeenBy } from './combat-veil.mapper';
 import type {
+  BeginRoundsCommandDto,
   EndCombatCommandDto,
   AddCombatantsCommandDto,
   CombatDto,
@@ -21,10 +22,11 @@ import type {
   StartCombatCommandDto,
   TurnCommandDto,
 } from '@lorkarium/contracts';
-import { orderCombatants, type TurnState } from '@lorkarium/game-core';
+import type { TurnState } from '@lorkarium/game-core';
 import type { ClockPort } from '../auth/clock.port';
 import type { CampaignAccessBo } from '../campaigns/campaign-access.bo';
 import type { CampaignMembersDao } from '../campaigns/campaign-members.dao';
+import type { CampaignsDao } from '../campaigns/campaigns.dao';
 import { toCampaignAccessBo } from '../campaigns/campaigns.mapper';
 import type { CharacterPublisherPort } from '../characters/character-publisher.port';
 import type { CharactersDao } from '../characters/characters.dao';
@@ -49,7 +51,7 @@ import {
 import { cyclesIn, lockTableIfCycles, turnedRow } from './combat-cycles-sync';
 import { changeOf, holdersOf, holdersToTick, tickConditions } from './combat-ticks';
 import type { RoundCyclePublisherPort } from '../round-cycles/round-cycle-publisher.port';
-import { CombatBo } from './combat.bo';
+import { CombatBo, openingTurnOf, type InitiativeRule } from './combat.bo';
 import { CombatRosterBo, type RosterChange } from './combat-roster.bo';
 import type { CombatDao, CombatRow } from './combat.dao';
 import { toCombatDto, toCombatState } from './combat.mapper';
@@ -64,6 +66,7 @@ export type RenameCombatant = Omit<RenameCombatantCommandDto, Envelope>;
 export type MoveInTie = Omit<MoveInTieCommandDto, Envelope>;
 export type SetInitiative = Omit<SetInitiativeCommandDto, Envelope>;
 export type TurnCommand = Omit<TurnCommandDto, Envelope>;
+export type BeginRounds = Omit<BeginRoundsCommandDto, Envelope>;
 
 /** The DAOs a transaction hands out, bound to the open `tx`. */
 export type CombatWriteDaos = Readonly<{
@@ -81,6 +84,7 @@ export type CombatWriteDaos = Readonly<{
     | 'setInitiative'
     | 'setTieOrders'
     | 'setTurn'
+    | 'setPhase'
     | 'end'
   >;
   conditions: Pick<ConditionsDao, 'listOfHolders' | 'decrementRemaining' | 'deleteActive'>;
@@ -102,6 +106,8 @@ export type CombatServiceDeps = Readonly<{
   characterPublisher: CharacterPublisherPort;
   /** The cycles' list after a combat command changed them, and the announced phases. */
   roundCyclePublisher: RoundCyclePublisherPort;
+  /** Whether the players roll their own initiative, read on each command: a change counts next. */
+  initiativeRules: Pick<CampaignsDao, 'initiativeRulesOf'>;
   clock: ClockPort;
 }>;
 
@@ -136,16 +142,17 @@ type TurnChange = Readonly<{ combat: CombatDto; conditionChanges: ConditionChang
 export class CombatService {
   constructor(private readonly deps: CombatServiceDeps) {}
 
-  /** The tokens that enter pause their patrols where they are now (`patrolPauses`). */
+  /** The tokens that enter pause their patrols where they are now (`patrolPauses`). With the
+   *  players rolling their own initiative, the combat opens rolling it, with nobody on turn. */
   async start(userId: string, campaignId: string, command: StartCombat): Promise<number> {
     const now = this.deps.clock.now();
+    const rule = await this.initiativeRuleOf(campaignId);
     const saved = await this.inCombat(
       { userId, campaignId, sceneId: command.sceneId, moment: 'start' },
       async ({ daos, scene, tokens, roster }) => {
         const entries = roster.start(command.entries, idsOf(tokens));
         const started = await daos.combat.start(scene.id, entries);
-        const first = orderCombatants(started.combatants)[0]?.id ?? null;
-        await daos.combat.setTurn(started.combat.id, 1, first);
+        await daos.combat.setPhase(started.combat.id, openingTurnOf(started.combatants, rule));
         const paused = await pauseEnteringOf(daos, scene.id, entryTokenIdsOf(entries), now);
         return { combat: await combatOf(daos, scene), paused };
       },
@@ -218,9 +225,10 @@ export class CombatService {
     });
   }
 
-  setInitiative(userId: string, campaignId: string, command: SetInitiative): Promise<number> {
+  async setInitiative(userId: string, campaignId: string, command: SetInitiative): Promise<number> {
+    const rule = await this.initiativeRuleOf(campaignId);
     return this.updated(userId, campaignId, command.sceneId, async ({ daos, bo }) => {
-      const value = bo.setInitiative(command.combatantId, command.initiative);
+      const value = bo.setInitiative(command.combatantId, command.initiative, rule);
       await daos.combat.setInitiative(command.combatantId, value);
     });
   }
@@ -277,6 +285,22 @@ export class CombatService {
       async ({ daos, row, bo }) => {
         const turn = bo.previousTurn(command.fromCombatantId);
         await saveTurn(daos, row, turn);
+        return { combat: turnedCombat(row, turn), conditionChanges: [] };
+      },
+    );
+    this.publishTurn(campaignId, saved);
+    this.publishCycles(campaignId, saved);
+    return saved.version;
+  }
+
+  /** "Começar rodada 1" (master): the rolling ends and the turn goes to the first of the order;
+   *  nobody ended a turn, so no condition counts down. */
+  async beginRounds(userId: string, campaignId: string, command: BeginRounds): Promise<number> {
+    const saved = await this.inCombat(
+      { userId, campaignId, sceneId: command.sceneId, moment: 'roster' },
+      async ({ daos, row, bo }) => {
+        const turn = bo.beginRounds();
+        await daos.combat.setPhase(combatIdOf(row), { rollingInitiative: false, ...turn });
         return { combat: turnedCombat(row, turn), conditionChanges: [] };
       },
     );
@@ -354,6 +378,11 @@ export class CombatService {
     return { daos, scene, tokens, row, bo, roster, veil };
   }
 
+  private async initiativeRuleOf(campaignId: string): Promise<InitiativeRule> {
+    const rules = await this.deps.initiativeRules.initiativeRulesOf(campaignId);
+    return { playersRoll: rules?.playersRoll ?? false };
+  }
+
   private async accessOf(userId: string, campaignId: string): Promise<CampaignAccessBo> {
     const membership = await this.deps.members.findMembership(campaignId, userId);
     const access = toCampaignAccessBo(campaignId, userId, membership);
@@ -383,11 +412,13 @@ function idsOf(tokens: readonly TokenControlPo[]): string[] {
   return tokens.map(({ tokenId }) => tokenId);
 }
 
-// The combat as saved by `saveTurn`, without reading it again: only the turn changed.
+// The combat as saved by `saveTurn`, without reading it again: only the turn changed. A turn
+// moves only once the rolling is over, so the phase is always the rounds'.
 function turnedCombat(row: CombatRow | undefined, turn: TurnState): CombatDto {
   if (!row) throw new Error('the combat rule let a turn through without a combat');
   const { round, currentId: currentCombatantId } = turn;
-  return toCombatDto({ ...row, combat: { ...row.combat, round, currentCombatantId } });
+  const combat = { ...row.combat, round, currentCombatantId, rollingInitiative: false };
+  return toCombatDto({ ...row, combat });
 }
 
 function combatIdOf(row: CombatRow | undefined): string {

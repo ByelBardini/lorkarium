@@ -26,7 +26,7 @@ import { cn } from '@/lib/utils';
 import type { Clipboard } from '@/services/clipboard';
 import { CampaignImageFields, type CampaignImageFieldsProps } from './campaign-image-fields';
 import { CampaignTagsField, ContentWarningsField } from './campaign-label-fields';
-import { PLAYER_TOKEN_RIGHTS_TEXT } from './campaign-settings-messages';
+import { INITIATIVE_RULES_TEXT, PLAYER_TOKEN_RIGHTS_TEXT } from './campaign-settings-messages';
 import { DeleteCampaignDialog } from './delete-campaign-dialog';
 import { JoinCodeSetting } from './join-code-setting';
 import { SETTINGS_SECTIONS } from './settings-sections';
@@ -309,11 +309,18 @@ function SwitchRow({ label, hint, ...toggle }: SwitchRowProps): React.JSX.Elemen
   );
 }
 
+export type PlayersSectionProps = Readonly<{
+  draft: SettingsDraft;
+  /** The last save, which carried the formula, was refused by the server. */
+  formulaRefused?: boolean;
+}>;
+
 /** "Permissões dos jogadores": the two campaign switches that let every player create and edit,
- *  and delete, the tokens they created (the server reads them on each command).
+ *  and delete, the tokens they created (the server reads them on each command), and whether the
+ *  players roll their own initiative, by which table formula.
  *
- *  Example: `<PlayersSection draft={draft} />` */
-export function PlayersSection({ draft }: Readonly<{ draft: SettingsDraft }>): React.JSX.Element {
+ *  Example: `<PlayersSection draft={draft} formulaRefused={false} />` */
+export function PlayersSection({ draft, formulaRefused }: PlayersSectionProps): React.JSX.Element {
   const { values, change } = draft;
   return (
     <SettingsSection
@@ -337,8 +344,57 @@ export function PlayersSection({ draft }: Readonly<{ draft: SettingsDraft }>): R
             onCheckedChange={(playersDeleteTokens) => change({ playersDeleteTokens })}
           />
         </SettingCard>
+        <SettingCard>
+          <InitiativeRulesSetting draft={draft} formulaRefused={formulaRefused ?? false} />
+        </SettingCard>
       </div>
     </SettingsSection>
+  );
+}
+
+type InitiativeRulesSettingProps = Readonly<{ draft: SettingsDraft; formulaRefused: boolean }>;
+
+function InitiativeRulesSetting(props: InitiativeRulesSettingProps): React.JSX.Element {
+  const { values, change } = props.draft;
+  return (
+    <div className="flex flex-col gap-4">
+      <SwitchRow
+        label={INITIATIVE_RULES_TEXT.roll}
+        hint={INITIATIVE_RULES_TEXT.rollHint}
+        checked={values.playersRollInitiative}
+        onCheckedChange={(playersRollInitiative) => change({ playersRollInitiative })}
+      />
+      {values.playersRollInitiative && <InitiativeFormulaField {...props} />}
+    </div>
+  );
+}
+
+// Indented under the switch's label (switch width + gap), so it reads as part of that choice.
+function InitiativeFormulaField(props: InitiativeRulesSettingProps): React.JSX.Element {
+  const id = useId();
+  const { values, errors, change } = props.draft;
+  const refused = props.formulaRefused ? INITIATIVE_RULES_TEXT.serverRefused : undefined;
+  const error = errors.initiativeFormula ?? refused;
+  return (
+    <div className="pl-12">
+      <FormField
+        id={id}
+        label={INITIATIVE_RULES_TEXT.formula}
+        error={error}
+        hint={INITIATIVE_RULES_TEXT.formulaHint}
+      >
+        <Input
+          id={id}
+          className="w-40 font-mono"
+          value={values.initiativeFormula}
+          spellCheck={false}
+          autoComplete="off"
+          onChange={(event) => change({ initiativeFormula: event.target.value })}
+          aria-invalid={error !== undefined}
+          aria-describedby={`${id}-${error ? 'error' : 'hint'}`}
+        />
+      </FormField>
+    </div>
   );
 }
 

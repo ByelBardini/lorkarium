@@ -126,6 +126,8 @@ describe('the campaign events', () => {
     tags: [],
     playersCreateTokens: false,
     playersDeleteTokens: false,
+    playersRollInitiative: true,
+    initiativeFormula: '1d20',
     limits: PLAN_LIMITS.narrador,
   } as const;
 

@@ -61,6 +61,16 @@ export type DiceRollOutcome = Readonly<
   >
 >;
 
+/** A roll as `dice:roll` asks it, without the envelope's `actionId`. */
+export type DiceRollRequest = Omit<DiceRollCommandDto, 'actionId'>;
+
+/** A roll thrown but not out yet: `publish` counts it and sends the events, once. */
+export type PreparedDiceRoll = Readonly<{
+  total: number;
+  outcome: DiceRollOutcome;
+  publish: () => Promise<void>;
+}>;
+
 /** The roll of the table: ephemeral, so it moves no version; only the account counters are kept. */
 export class DiceService {
   constructor(private readonly deps: DiceServiceDeps) {}
@@ -73,18 +83,27 @@ export class DiceService {
    *
    *  Example: `const { rollId, total } = await diceService.roll(user.id, command)` */
   async roll(userId: string, command: DiceRollCommandDto): Promise<DiceRollOutcome> {
-    const access = await memberAccessOf(this.deps.members, command.campaignId, userId);
-    const maxModels = await this.maxModelsOf(command, userId);
-    const catalog = await this.readableCatalogOf(command);
+    const prepared = await this.prepare(userId, command);
+    await prepared.publish();
+    return prepared.outcome;
+  }
+
+  /** The roll without going out: access, catalog, physics and waves, but no counter and no event
+   *  until `publish`. Who must save something with the total first (the initiative) publishes
+   *  only after its commit, so no roll goes out of a refused command.
+   *
+   *  Example: `const { total, publish } = await diceService.prepare(user.id, request); …; await publish()` */
+  async prepare(userId: string, request: DiceRollRequest): Promise<PreparedDiceRoll> {
+    const access = await memberAccessOf(this.deps.members, request.campaignId, userId);
+    const maxModels = await this.maxModelsOf(request, userId);
+    const catalog = await this.readableCatalogOf(request);
     const resolve = customDieResolverOf(catalog.dice);
-    const { result, waves } = this.throwAll(command, maxModels, resolve);
+    const { result, waves } = this.throwAll(request, maxModels, resolve);
     const profile = await this.deps.profiles.findById(userId);
-    // Persist before publishing (spec §5.5): a secret roll counts too, the roller threw it.
-    await this.deps.stats.addRoll(userId, countNaturalTwenties(result));
     const event = toDiceRolledDto({
       rollId: this.deps.newId(),
       rollerId: userId,
-      command,
+      command: request,
       result,
       appearance: toDiceAppearanceDto(userId, profile),
       models: waves.modelsOf(),
@@ -93,15 +112,19 @@ export class DiceService {
       at: this.deps.clock.now().toISOString(),
       catalog,
     });
-    const audience = audienceOf(command.visibility, userId, access.isMaster());
-    // Held before it goes out: the roller may answer the event at once.
-    this.deps.choices.hold(event, audience);
-    this.publish(event, audience);
-    return ackOf(event);
+    const audience = audienceOf(request.visibility, userId, access.isMaster());
+    const publish = async (): Promise<void> => {
+      // Persist before publishing (spec §5.5): a secret roll counts too, the roller threw it.
+      await this.deps.stats.addRoll(userId, countNaturalTwenties(result));
+      // Held before it goes out: the roller may answer the event at once.
+      this.deps.choices.hold(event, audience);
+      this.publish(event, audience);
+    };
+    return { total: event.total, outcome: ackOf(event), publish };
   }
 
   // The pieces must read before the catalog is asked for; a roll of common dice reads nothing.
-  private async readableCatalogOf(command: DiceRollCommandDto): Promise<DiceCustomCatalog> {
+  private async readableCatalogOf(command: DiceRollRequest): Promise<DiceCustomCatalog> {
     const expressions = command.parts.map((part) => part.expression);
     requireReadableDice(expressions);
     const terms = customTermsOf(expressions);
@@ -117,7 +140,7 @@ export class DiceService {
 
   // Read from the database on every roll, never the socket's identity: a plan changed in the
   // backoffice counts at once.
-  private async maxModelsOf(command: DiceRollCommandDto, userId: string): Promise<number> {
+  private async maxModelsOf(command: DiceRollRequest, userId: string): Promise<number> {
     const { campaignId } = command;
     const owner = await this.deps.tables.findOwnerPlan(campaignId);
     if (!owner) throw new CampaignNotFoundError({ campaignId, userId });
@@ -125,7 +148,7 @@ export class DiceService {
   }
 
   private throwAll(
-    command: DiceRollCommandDto,
+    command: DiceRollRequest,
     maxModels: number,
     resolve: CustomDieResolver,
   ): ThrownRoll {

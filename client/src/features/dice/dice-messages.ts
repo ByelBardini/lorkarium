@@ -60,6 +60,13 @@ const CUSTOM_NOTATION_MESSAGES: ReadonlyArray<readonly [RegExp, string]> = [
   [/Custom die code '[^']+' at position \d+ has/, 'O código do dado da mesa vai até 8 caracteres.'],
 ];
 
+/** The refusal of a roll comment past the label's limit (chat and "Fórmula" alike).
+ *
+ *  Example: `rollCommentTooLongText(40) // 'Comentário da rolagem: até 40 caracteres.'` */
+export function rollCommentTooLongText(max: number): string {
+  return `Comentário da rolagem: até ${max} caracteres.`;
+}
+
 /** A notation error (the game-core's or the server's, in English) in pt-BR, by category.
  *
  *  Example: `notationMessageOf("Expected the number of sides at position 2; got the end of the expression.") // 'Faltou o número de faces.'` */

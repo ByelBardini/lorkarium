@@ -1,4 +1,4 @@
-import { index, integer, pgTable, text, timestamp, uuid } from 'drizzle-orm/pg-core';
+import { boolean, index, integer, pgTable, text, timestamp, uuid } from 'drizzle-orm/pg-core';
 import { scenes } from '../scenes/scenes.po';
 import { tokens } from '../tokens/tokens.po';
 
@@ -12,6 +12,8 @@ export const combats = pgTable('combats', {
   round: integer('round').notNull().default(1),
   // No foreign key: the service moves the turn before a combatant leaves, in the same transaction.
   currentCombatantId: uuid('current_combatant_id'),
+  // The table rolls its initiative before round 1: nobody is on turn until the master begins it.
+  rollingInitiative: boolean('rolling_initiative').notNull().default(false),
   startedAt: timestamp('started_at', { withTimezone: true }).notNull().defaultNow(),
 });
 

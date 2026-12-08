@@ -68,6 +68,15 @@ Máquina de estados pura: `startDiceRoll(expressões, resolver?)` valida pelo `p
 - `advantageBlockOf(expressões)` → `AdvantageBlock | null`: `'no-dice'` (nenhum termo de dado comum: só `4dF` não aceita vantagem), `'modified'` (o **primeiro** termo de dado já tem keep, drop, `!`, `r` ou sucesso), `'too-many-dice'` (mais um dado passaria de 1000); `null` = pode. Expressão ilegível lança o erro do `parseDiceParts` (o client lê a notação antes).
 - `withAdvantage(expressões, 'advantage' | 'disadvantage')`: o primeiro termo de dado **comum** da rolagem (pula o personalizado: `4dF+1d20` → `4dF+2d20kh1`) (pula a peça sem dado) ganha um dado e mantém a quantidade de antes: `1d20+5` → `2d20kh1+5`, `3d6` → `4d6kh3`, `kl` na desvantagem. Só a peça mexida é reescrita, na forma canônica; as outras voltam como vieram. Composição bloqueada → `RangeError` "Cannot apply advantage to [\"1d6!\"]: blocked by 'modified'; …". O sinal do termo fica (um `-1d4` com vantagem vira `-2d4kh1`).
 
+## Expressão da iniciativa (`initiative-expression.ts`)
+
+A fórmula da mesa somada ao modificador do jogador numa expressão só, conferida igual no server (que rola) e no client (que mostra a prévia e recusa antes de enviar).
+
+- `INITIATIVE_FORMULA_DEFAULT` (`'1d20'`), `INITIATIVE_FORMULA_MAX_LENGTH` (100), `INITIATIVE_MODIFIER_MAX_LENGTH` (100).
+- `requireInitiativeFormula(texto)` → a fórmula aparada: legível pelo `parseDiceExpression`, sem dado da mesa (o termo `custom` rola símbolos, não total) e até 100 caracteres.
+- `initiativeExpressionOf(fórmula, modificador)` → a expressão a rolar. Confere a fórmula primeiro (a recusa dela vem como da fórmula). Modificador vazio ou só espaço → a fórmula; começando por `+` ou `-` → colado (`2d6` + `-1` → `2d6-1`); senão com `+` (`1d20` + `5+1d6` → `1d20+5+1d6`). Os dois lados são aparados; o meio fica como foi escrito (não passa pelo `formatDiceExpression`). Fórmula de 100 + modificador de 100 passa do `maxLength` (200) da notação e é recusada por ele.
+- Erros (`DiceNotationError`, `part: null`), com a `position` **dentro do texto recusado** (no modificador, para o client apontar): `Initiative formula has 101 characters: expected at most 100.` (posição 100; idem `modifier`); `Initiative formula '2d' is invalid: <mensagem da notação>` (a mensagem de dentro cita a posição na expressão inteira); `Initiative modifier '2+1dF' uses a table die: expected only numbered dice and numbers.` (posição do termo, 2).
+
 ## Formas e numeração (`dice-shapes.ts`)
 
 - `dieShapeOf(tipo)` → `DieShape` `{ kind, reads, vertices, faces, vertexValues }`, o mesmo poliedro na física do server e na malha do client. Cada `DieFace` tem normal, âncora e `value`. Memoizado e **compartilhado**; o congelamento é raso (o objeto, cada face e o `vertexValues`; os arrays `vertices`/`faces` e os vetores não): não mute. Tipo sem modelo (`'d7'`) → `RangeError`. Vértices anti-horários vistos de fora; faces em ordem fixa (de cima para baixo, depois pelo ângulo em volta de y).

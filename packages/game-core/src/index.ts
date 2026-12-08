@@ -71,6 +71,13 @@ export {
 export { barLabelKey, missingManifestBars, type ManifestBarsPlan } from './manifest-bars';
 export { INITIATIVE_LIMIT, initiative, type Initiative } from './initiative.vo';
 export {
+  INITIATIVE_FORMULA_DEFAULT,
+  INITIATIVE_FORMULA_MAX_LENGTH,
+  INITIATIVE_MODIFIER_MAX_LENGTH,
+  initiativeExpressionOf,
+  requireInitiativeFormula,
+} from './initiative-expression';
+export {
   moveWithinTie,
   orderCombatants,
   type OrderEntry,

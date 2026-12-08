@@ -32,7 +32,7 @@ describe('dice.tray.add', () => {
     const { frameSends, tray, port } = await trayHarness();
     await frameSends(add('1d4+5', 'Bênção'));
     expect(tray.getState().choice.tray.pieces).toEqual([
-      { id: 'piece-1', label: 'Ficha Tormenta · Bênção', expression: '1d4+5' },
+      { id: 'piece-1', label: 'Bênção', expression: '1d4+5' },
     ]);
     expect(port.ofType('result')).toEqual([{ type: 'result', requestId: '1' }]);
   });
@@ -101,13 +101,13 @@ describe('dice.tray.roll', () => {
     dice.answer = biaRollAck({
       parts: [
         {
-          label: 'Ficha Tormenta · Acerto',
+          label: 'Acerto',
           expression: '1d20',
           total: 17,
           dice: [{ sides: 20, value: 17, status: 'kept', model: [0] }],
         },
         {
-          label: 'Ficha Tormenta · Bênção',
+          label: 'Bênção',
           expression: '1d4+5',
           total: 8,
           dice: [{ sides: 4, value: 3, status: 'kept', model: [1] }],
@@ -123,8 +123,8 @@ describe('dice.tray.roll', () => {
         request: {
           label: null,
           parts: [
-            { label: 'Ficha Tormenta · Acerto', expression: '1d20' },
-            { label: 'Ficha Tormenta · Bênção', expression: '1d4+5' },
+            { label: 'Acerto', expression: '1d20' },
+            { label: 'Bênção', expression: '1d4+5' },
           ],
           visibility: 'masters',
           aspect: 1,
@@ -145,13 +145,13 @@ describe('dice.tray.roll', () => {
         total: 25,
         parts: [
           {
-            label: 'Ficha Tormenta · Acerto',
+            label: 'Acerto',
             expression: '1d20',
             total: 17,
             dice: [{ sides: 20, value: 17, status: 'kept' }],
           },
           {
-            label: 'Ficha Tormenta · Bênção',
+            label: 'Bênção',
             expression: '1d4+5',
             total: 8,
             dice: [{ sides: 4, value: 3, status: 'kept' }],
@@ -166,9 +166,7 @@ describe('dice.tray.roll', () => {
     await frameSends(add('1d20', 'Acerto'));
     tray.getState().chooseMode('advantage');
     await frameSends(roll);
-    expect(dice.sent[0]?.request.parts).toEqual([
-      { label: 'Ficha Tormenta · Acerto', expression: '2d20kh1' },
-    ]);
+    expect(dice.sent[0]?.request.parts).toEqual([{ label: 'Acerto', expression: '2d20kh1' }]);
   });
 
   it('an empty tray is TRAY_EMPTY and sends no command', async () => {

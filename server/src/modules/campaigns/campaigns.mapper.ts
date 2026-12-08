@@ -93,10 +93,12 @@ function campaignBaseOf(row: CampaignBaseRow): Omit<CampaignInfoDto, 'limits'> {
   const { campaign, masterName, memberCount } = row;
   const { id, name, system, status, description, visibility, tags, ownerId } = campaign;
   const { playersCreateTokens, playersDeleteTokens, photoAssetId, bannerAssetId } = campaign;
+  const { playersRollInitiative, initiativeFormula } = campaign;
   return {
     ...{ id, name, system, status, description, visibility, masterName, memberCount, tags },
     ownerId,
     ...{ playersCreateTokens, playersDeleteTokens },
+    ...{ playersRollInitiative, initiativeFormula },
     cover: coverOf(campaign),
     ...{ photoAssetId, bannerAssetId },
     campaignArt: effectiveLimitsOf(row.owner).campaignArt,
@@ -183,6 +185,8 @@ export function toCampaignInfoDto(detail: CampaignDetailDto): CampaignInfoDto {
     ownerId: detail.ownerId,
     ...{ cover, photoAssetId, bannerAssetId, campaignArt: detail.campaignArt },
     ...{ contentWarnings, tags, playersCreateTokens, playersDeleteTokens },
+    playersRollInitiative: detail.playersRollInitiative,
+    initiativeFormula: detail.initiativeFormula,
     limits: detail.limits,
   };
 }
@@ -393,9 +397,10 @@ export function toCampaignPatch(
   const { name, system, status, description, visibility, contentWarnings, tags } = input;
   const { playersCreateTokens, playersDeleteTokens, photoAssetId, bannerAssetId } = input;
   const fields = { name, system, status, description, visibility, contentWarnings, tags };
-  const tokenRights = { playersCreateTokens, playersDeleteTokens };
+  const { playersRollInitiative, initiativeFormula } = input;
+  const rights = { playersCreateTokens, playersDeleteTokens, playersRollInitiative };
   const images = { photoAssetId, bannerAssetId, ...coverColumnsOf(input.cover) };
-  const columns = { ...fields, ...tokenRights, ...images, ...written };
+  const columns = { ...fields, ...rights, initiativeFormula, ...images, ...written };
   const present = Object.entries(columns).filter(([, value]) => value !== undefined);
   return Object.fromEntries(present) as Partial<NewCampaignPo>;
 }

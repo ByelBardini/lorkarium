@@ -252,3 +252,49 @@ describe('DiceService.roll and the account counters', () => {
     expect(stats.added).toEqual([]);
   });
 });
+
+describe('DiceService.prepare — the roll in two steps', () => {
+  it('prepare throws and knows the total, but counts and publishes nothing until publish', async () => {
+    const { service, physics, publisher, stats } = harness([20]);
+
+    const prepared = await service.prepare(BIA_ID, rollOf(['1d20+5'], { label: 'Iniciativa' }));
+
+    expect(prepared.total).toBe(25);
+    expect(physics.throws).toHaveLength(1);
+    expect(stats.added).toEqual([]);
+    expect(publisher.journal).toEqual([]);
+  });
+
+  it('publish counts the roll, then sends dice:rolled with the total prepare gave', async () => {
+    const { service, publisher } = harness([20]);
+    const prepared = await service.prepare(BIA_ID, rollOf(['1d20+5']));
+
+    await prepared.publish();
+
+    expect(publisher.journal).toEqual([`stats:${BIA_ID}+1`, 'publish:full:table']);
+    expect(publisher.full[0]).toMatchObject({ rollId: ROLL_ID, rollerId: BIA_ID, total: 25 });
+  });
+
+  it('a masters-only prepared roll goes out to the masters and as a notice to the rest', async () => {
+    const { service, publisher } = harness([7]);
+    const prepared = await service.prepare(ANA_ID, rollOf(['1d20'], { visibility: 'masters' }));
+
+    await prepared.publish();
+
+    expect(publisher.journal).toEqual([
+      `stats:${ANA_ID}+0`,
+      'publish:full:masters',
+      'publish:secret',
+    ]);
+  });
+
+  it('prepare refuses a spectator and an unreadable piece before any throw', async () => {
+    const { service, physics } = harness();
+
+    await expect(service.prepare(DUDA_ID, rollOf(['1d20']))).rejects.toThrow(ForbiddenActionError);
+    await expect(service.prepare(BIA_ID, rollOf(['5+d']))).rejects.toThrow(
+      InvalidDiceExpressionError,
+    );
+    expect(physics.throws).toEqual([]);
+  });
+});

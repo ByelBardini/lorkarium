@@ -38,10 +38,21 @@ export const contentWarningsDto = z
   .array(contentWarningDto)
   .transform((warnings) => [...new Set(warnings)]);
 
+/** The game-core `INITIATIVE_FORMULA_MAX_LENGTH`, repeated: contracts depends only on zod. */
+export const INITIATIVE_FORMULA_MAX_LENGTH = 100;
+
+/** The table's initiative dice (`1d20`), trimmed; the notation is read by the server with the
+ *  game-core, not here.
+ *
+ *  Example: `initiativeFormulaDto.parse('  1d20 ') // '1d20'` */
+export const initiativeFormulaDto = z.string().trim().min(1).max(INITIATIVE_FORMULA_MAX_LENGTH);
+
 /** The campaign as anyone in it sees it, without what depends on who reads it; the payload of
  *  `session:campaignUpdated`. `ownerId` is the creator, the one fixed master (`masterName` is
  *  theirs); co-masters are other `master` members. `playersCreateTokens`/`playersDeleteTokens` are the table settings
  *  that open creating, editing and deleting their own tokens to players (game-core `token-rights`).
+ *  `playersRollInitiative` opens the "Rolando iniciativa" phase, where each player rolls
+ *  `initiativeFormula` plus a modifier of their own (the server rolls it).
  *  `photoAssetId`/`bannerAssetId` are the 1:1 photo and the 3:1 banner (`null` = the screen falls
  *  back to the `cover`, which the client resolves).
  *  `limits` are the owner's effective ones (an admin owner gets `amigo_do_dono`'s): they hold for
@@ -66,6 +77,8 @@ export const campaignInfoDto = z.strictObject({
   tags: campaignTagsDto,
   playersCreateTokens: z.boolean(),
   playersDeleteTokens: z.boolean(),
+  playersRollInitiative: z.boolean(),
+  initiativeFormula: initiativeFormulaDto,
   limits: planLimitsDto,
 });
 

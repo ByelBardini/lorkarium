@@ -4,11 +4,16 @@ import type {
   CombatDao,
   CombatantLinks,
   CombatantRow,
+  CombatPhase,
   CombatRow,
   NewCombatant,
   TieOrderChange,
 } from '../../src/modules/combat/combat.dao';
 import type { CombatTransactionRunner } from '../../src/modules/combat/combat.service';
+import type {
+  CampaignInitiativeRules,
+  CampaignsDao,
+} from '../../src/modules/campaigns/campaigns.dao';
 import type { ConditionsDaoFake } from './conditions-fakes';
 import type { ScenesDaoFake } from './scenes-fakes';
 import type { TokensDaoFake } from './tokens-fakes';
@@ -39,6 +44,7 @@ export class CombatDaoFake implements Pick<
   | 'setInitiative'
   | 'setTieOrders'
   | 'setTurn'
+  | 'setPhase'
   | 'end'
 > {
   readonly rows = new Map<string, CombatRow>();
@@ -52,6 +58,7 @@ export class CombatDaoFake implements Pick<
       sceneId,
       round: 1,
       currentCombatantId: null,
+      rollingInitiative: false,
       startedAt: STARTED,
     };
     const row: CombatRow = {
@@ -124,6 +131,14 @@ export class CombatDaoFake implements Pick<
     }));
   }
 
+  async setPhase(combatId: string, phase: CombatPhase): Promise<void> {
+    const { rollingInitiative, currentId: currentCombatantId } = phase;
+    this.change(combatId, (row) => ({
+      ...row,
+      combat: { ...row.combat, round: 1, rollingInitiative, currentCombatantId },
+    }));
+  }
+
   async end(combatId: string): Promise<void> {
     this.journal.push('save');
     for (const [sceneId, row] of this.rows)
@@ -183,4 +198,22 @@ export class CombatTransactionRunnerFake {
     this.daos.scenes.journal.push('commit');
     return result;
   };
+}
+
+/** The initiative rule of each table, as the master last saved it; a table never set reads as the
+ *  real DAO reads a vanished one (`undefined`). Every read is counted: the rule is read per command.
+ *
+ *  Example: `const rules = new InitiativeRulesFake(); rules.set(VHARN_ID, { playersRoll: true, formula: '1d20' })` */
+export class InitiativeRulesFake implements Pick<CampaignsDao, 'initiativeRulesOf'> {
+  reads = 0;
+  private readonly rules = new Map<string, CampaignInitiativeRules>();
+
+  set(campaignId: string, rules: CampaignInitiativeRules): void {
+    this.rules.set(campaignId, rules);
+  }
+
+  async initiativeRulesOf(campaignId: string): Promise<CampaignInitiativeRules | undefined> {
+    this.reads += 1;
+    return this.rules.get(campaignId);
+  }
 }

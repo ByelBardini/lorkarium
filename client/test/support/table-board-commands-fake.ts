@@ -5,6 +5,7 @@ import type {
   DrawingShapeInput,
   CharacterChangesInput,
   ExploredRunDto,
+  InitiativeRollDto,
   SceneGridDto,
   SceneVisionDto,
   TokenLayerDto,
@@ -526,6 +527,17 @@ export class TableBoardCommandsFake implements TableBoardCommands {
     direction: 'up' | 'down',
   ): Promise<BoardCommandResult> {
     return this.record('moveInTie', scope, { combatantId, direction });
+  }
+
+  rollInitiative(
+    scope: BoardScope,
+    rolls: readonly InitiativeRollDto[],
+  ): Promise<BoardCommandResult> {
+    return this.record('rollInitiative', scope, { rolls: [...rolls] });
+  }
+
+  beginRounds(scope: BoardScope): Promise<BoardCommandResult> {
+    return this.record('beginRounds', scope, {});
   }
 
   setInitiative(

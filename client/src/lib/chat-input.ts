@@ -6,6 +6,7 @@ import {
 } from '@lorkarium/contracts';
 import { savedRollCommandsOf, savedRollSlugOf } from './chat-commands-catalog';
 import { savedRollPartsOf } from './dice-tray';
+import { ROLL_COMMENT_MAX_LENGTH, isRollCommentTooLong, splitRollComment } from './roll-comment';
 import { searchText } from './search-text';
 
 /** Someone `/w` may name: by the nickname or by the @ (the composer leaves the viewer out). */
@@ -27,6 +28,7 @@ export type ChatInputRefusal =
   | Readonly<{ kind: 'missing_text'; name: string }>
   | Readonly<{ kind: 'missing_roll'; command: 'r' | 'gr' }>
   | Readonly<{ kind: 'too_long'; max: number }>
+  | Readonly<{ kind: 'comment_too_long'; max: number }>
   | Readonly<{
       kind:
         | 'missing_member'
@@ -57,19 +59,20 @@ const VISIBILITY_OF: Readonly<Record<'r' | 'gr', DiceVisibilityDto>> = {
 };
 
 /** Reads the composer's field: `/r 1d20+5`, `/gr 2d6`, `/<saved roll>`, `/gr <saved roll>`,
- *  `/w Bia texto` (or `/w "Ana Clara" texto`), or plain text.
+ *  `/w Bia texto` (or `/w "Ana Clara" texto`), or plain text. A roll takes a comment after its
+ *  first `:` or `#` (`/r 1d20+5:ataque`) as its label, in place of a saved roll's name.
  *
  *  Example: `readChatInput('/gr ataque', context) // { kind: 'roll', visibility: 'masters', label: 'Ataque', parts }` */
 export function readChatInput(raw: string, context: ChatInputContext): ChatInputIntent {
   const text = raw.trim();
   if (text === '') return { kind: 'empty' };
   if (!text.startsWith('/')) return messageOf(text);
-  const [, command = '', rest = ''] = /^\/(\S*)\s*([\s\S]*)$/u.exec(text) ?? [];
+  const [, command = '', rest = ''] = /^\/([^\s:#]*)\s*([\s\S]*)$/u.exec(text) ?? [];
   const name = searchText(command);
   if (name === 'w') return whisperOf(rest, context);
   if (name === 'r' || name === 'gr') return commandRollOf(name, rest, context);
   const saved = savedRollCommandsOf(context.savedRolls).get(name);
-  if (saved) return rollBlockOf(context) ?? savedRollIntentOf(saved, 'public');
+  if (saved) return rollBlockOf(context) ?? savedCommandIntentOf(saved, rest);
   return refused({ kind: 'unknown_command', command });
 }
 
@@ -85,11 +88,24 @@ function commandRollOf(
 ): ChatInputIntent {
   const blocked = rollBlockOf(context);
   if (blocked) return blocked;
-  if (rest === '') return refused({ kind: 'missing_roll', command });
+  const { expression, comment } = splitRollComment(rest);
+  if (expression === '') return refused({ kind: 'missing_roll', command });
+  if (isRollCommentTooLong(comment)) return commentTooLong();
   const visibility = VISIBILITY_OF[command];
-  const saved = savedRollCommandsOf(context.savedRolls).get(savedRollSlugOf(rest));
-  if (saved) return savedRollIntentOf(saved, visibility);
-  return { kind: 'roll', visibility, label: null, parts: [{ label: null, expression: rest }] };
+  const saved = savedRollCommandsOf(context.savedRolls).get(savedRollSlugOf(expression));
+  if (saved) return savedRollIntentOf(saved, visibility, comment);
+  return { kind: 'roll', visibility, label: comment, parts: [{ label: null, expression }] };
+}
+
+// After `/<saved roll>` only a comment counts (`/ataque:contra o orc`); other text is left out.
+function savedCommandIntentOf(saved: SavedRollDto, rest: string): ChatInputIntent {
+  const { comment } = splitRollComment(rest);
+  if (isRollCommentTooLong(comment)) return commentTooLong();
+  return savedRollIntentOf(saved, 'public', comment);
+}
+
+function commentTooLong(): ChatInputIntent {
+  return refused({ kind: 'comment_too_long', max: ROLL_COMMENT_MAX_LENGTH });
 }
 
 function rollBlockOf(context: ChatInputContext): ChatInputIntent | null {
@@ -98,8 +114,12 @@ function rollBlockOf(context: ChatInputContext): ChatInputIntent | null {
   return null;
 }
 
-function savedRollIntentOf(saved: SavedRollDto, visibility: DiceVisibilityDto): ChatInputIntent {
-  return { kind: 'roll', visibility, label: saved.name, parts: savedRollPartsOf(saved) };
+function savedRollIntentOf(
+  saved: SavedRollDto,
+  visibility: DiceVisibilityDto,
+  comment: string | null,
+): ChatInputIntent {
+  return { kind: 'roll', visibility, label: comment ?? saved.name, parts: savedRollPartsOf(saved) };
 }
 
 function whisperOf(rest: string, context: ChatInputContext): ChatInputIntent {

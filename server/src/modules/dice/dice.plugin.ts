@@ -14,7 +14,11 @@ export type DiceModuleOptions = Omit<DiceServiceDeps, 'choices'> &
     log: FastifyBaseLogger;
   }>;
 
-export type DiceModule = Readonly<{ gateway: (socket: RealtimeSocket) => void }>;
+export type DiceModule = Readonly<{
+  gateway: (socket: RealtimeSocket) => void;
+  /** The roll in two steps, for who saves its total before it goes out (the initiative). */
+  rolls: Pick<DiceService, 'prepare'>;
+}>;
 
 /** Wires the dice module: the roll and the choice of its mixed faces, which share one memory of
  *  the pending choices, and their Socket.IO edge.
@@ -30,5 +34,5 @@ export function createDiceModule(options: DiceModuleOptions): DiceModule {
     pending: new PendingChoicesBo(),
   });
   const dice = new DiceService({ ...serviceDeps, choices });
-  return { gateway: createDiceGateway({ dice, choices, rate, realtime, log }) };
+  return { gateway: createDiceGateway({ dice, choices, rate, realtime, log }), rolls: dice };
 }

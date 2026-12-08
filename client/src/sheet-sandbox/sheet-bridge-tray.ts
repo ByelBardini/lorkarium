@@ -39,7 +39,7 @@ export type SheetTrayRequest = Extract<
 export type SheetTrayContext = Readonly<{
   target: SheetTrayTarget | null;
   campaignId: string;
-  /** Names a piece the sheet adds ("<template> · <label>"). */
+  /** Names a piece the sheet adds (its label; the template name without one). */
   pieceLabelOf: (label: string | null | undefined) => string;
   dice: DiceCommands;
   clock: InteractionClock;

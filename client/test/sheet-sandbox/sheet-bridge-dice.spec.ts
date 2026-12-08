@@ -87,10 +87,18 @@ describe('sheetRollLabelOf', () => {
     expect(sheetRollLabelOf('Ficha Tormenta', undefined)).toBe('Ficha Tormenta');
   });
 
+  it('a roll with its own label carries that label alone, without the template name', () => {
+    expect(sheetRollLabelOf('Ficha Tormenta', 'Ataque')).toBe('Ataque');
+  });
+
+  it('a blank label still falls back to the template name', () => {
+    expect(sheetRollLabelOf('Ficha Tormenta', '   ')).toBe('Ficha Tormenta');
+  });
+
   it('a label past 40 characters is cut to 40 with an ellipsis', () => {
-    const label = sheetRollLabelOf('Ficha Tormenta de Arton', 'Ataque com espada longa');
+    const label = sheetRollLabelOf('Ficha Tormenta', 'Ataque com espada longa e escudo de torre');
     expect({ label, length: label.length }).toEqual({
-      label: 'Ficha Tormenta de Arton · Ataque com es…',
+      label: 'Ataque com espada longa e escudo de tor…',
       length: 40,
     });
   });

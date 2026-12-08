@@ -19,6 +19,9 @@ export type NewCombatant = Readonly<{
 
 export type TieOrderChange = Readonly<{ combatantId: string; tieOrder: number }>;
 
+/** How round 1 stands: rolling initiative with nobody on turn, or on `currentId`. */
+export type CombatPhase = Readonly<{ rollingInitiative: boolean; currentId: string | null }>;
+
 /** The tokens one entry gets. */
 export type CombatantLinks = Readonly<{ combatantId: string; tokenIds: readonly string[] }>;
 
@@ -122,6 +125,18 @@ export class CombatDao {
     await this.db
       .update(combats)
       .set({ round, currentCombatantId })
+      .where(eq(combats.id, combatId));
+  }
+
+  /** Round 1 opens rolling initiative (nobody on turn) or on `currentId`, in one `UPDATE`: when
+   *  the combat starts, and again when "Começar rodada 1" ends the rolling.
+   *
+   *  Example: `await dao.setPhase(combatId, { rollingInitiative: false, currentId: kael })` */
+  async setPhase(combatId: string, phase: CombatPhase): Promise<void> {
+    const { rollingInitiative, currentId: currentCombatantId } = phase;
+    await this.db
+      .update(combats)
+      .set({ rollingInitiative, round: 1, currentCombatantId })
       .where(eq(combats.id, combatId));
   }
 

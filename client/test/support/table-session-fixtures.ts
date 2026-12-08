@@ -197,6 +197,8 @@ export function vharnRenamed(
       tags: VHARN.tags,
       playersCreateTokens: VHARN.playersCreateTokens,
       playersDeleteTokens: VHARN.playersDeleteTokens,
+      playersRollInitiative: VHARN.playersRollInitiative,
+      initiativeFormula: VHARN.initiativeFormula,
       limits: VHARN.limits,
       cover: { kind: 'image', assetId: 'e1d2c3b4-a596-4877-8899-aabbccddeeff' },
       photoAssetId: null,
@@ -455,6 +457,7 @@ export function vharnCombat(overrides: Partial<CombatDto> = {}): CombatDto {
     id: 'c3c4d5e6-f7a8-4b9c-8d1e-2f3a4b5c6d7e',
     round: 1,
     currentCombatantId: KAEL_COMBATANT,
+    rollingInitiative: false,
     combatants: [
       soloCombatant(KAEL_COMBATANT, 'kael-token', 18, 0),
       soloCombatant(LYRA_COMBATANT, LYRA_ID, 14, 1),

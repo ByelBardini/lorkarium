@@ -41,6 +41,7 @@ describe('chat messages', () => {
     [{ kind: 'missing_text', name: 'Bia' } as const, 'Escreva o que sussurrar para Bia.'],
     [{ kind: 'missing_roll', command: 'gr' } as const, 'Escreva a rolagem depois do /gr.'],
     [{ kind: 'too_long', max: 2000 } as const, 'A mensagem passa de 2000 caracteres.'],
+    [{ kind: 'comment_too_long', max: 40 } as const, 'Comentário da rolagem: até 40 caracteres.'],
     [{ kind: 'rolls_only_at_table' } as const, 'Rolagens só na Mesa.'],
     [{ kind: 'spectator_cannot_roll' } as const, 'Quem assiste à mesa não rola dados.'],
   ])('the field refusal %o reads "%s"', (reason, expected) => {

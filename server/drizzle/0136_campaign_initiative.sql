@@ -1,0 +1,2 @@
+ALTER TABLE "campaigns" ADD COLUMN "players_roll_initiative" boolean DEFAULT false NOT NULL;--> statement-breakpoint
+ALTER TABLE "campaigns" ADD COLUMN "initiative_formula" text DEFAULT '1d20' NOT NULL;

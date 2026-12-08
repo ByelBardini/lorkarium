@@ -11,6 +11,7 @@ const row: CombatRow = {
     sceneId: 'scene-1',
     round: 2,
     currentCombatantId: 'c-ogro',
+    rollingInitiative: false,
     startedAt: new Date('2026-11-25T21:00:00Z'),
   },
   combatants: [],

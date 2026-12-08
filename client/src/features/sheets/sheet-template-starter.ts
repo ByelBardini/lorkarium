@@ -46,7 +46,7 @@ document.getElementById('dano').addEventListener('click', () => {
   lorkarium.bars.adjust('PV', { op: 'add', amount: -5 }).catch(console.error);
 });
 
-// dice.roll: rola os dados 3D para a mesa, com o rótulo "<modelo> · Ataque".
+// dice.roll: rola os dados 3D para a mesa, com o rótulo "Ataque".
 document.getElementById('ataque').addEventListener('click', () => {
   lorkarium.dice.roll({ expression: '1d20+5', label: 'Ataque' }).catch(console.error);
 });

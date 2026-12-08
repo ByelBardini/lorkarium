@@ -469,7 +469,15 @@ function wireRealtime(
   const { service: conditions, catalog: conditionCatalog } = conditionsModule;
   const roundCyclePublisher = new SocketIoRoundCyclePublisher(realtime.io);
   const roundCycles = createRoundCyclesModule({ ...shared, publisher: roundCyclePublisher });
-  const combat = createCombatModule({ ...shared, characterPublisher, roundCyclePublisher }).service;
+  // Before the board, whose edge rolls the initiative with the dice and drains their bucket.
+  const dice = wireDice(realtime, { db, members, clock, log: app.log });
+  const combatModule = createCombatModule({
+    ...shared,
+    characterPublisher,
+    roundCyclePublisher,
+    initiativeDice: dice.rolls,
+  });
+  const { service: combat, initiativeRoll } = combatModule;
   const drawings = createDrawingsModule(shared).service;
   const effectAreas = createEffectAreasModule(shared).service;
   const walls = createWallsModule({ ...shared, sceneWalls }).service;
@@ -513,6 +521,8 @@ function wireRealtime(
     roundCycles: roundCycles.service,
     sheetBars,
     combat,
+    initiativeRoll,
+    diceRate: dice.rate,
     drawings,
     effectAreas,
     walls,
@@ -524,7 +534,6 @@ function wireRealtime(
     log: app.log,
   });
   realtime.onConnection(board.gateway);
-  wireDice(realtime, { db, members, clock, log: app.log });
   wireChat(realtime, { db, members, clock, emojis: emojiRefs, log: app.log });
   const memberRemoved = removedInOrder(sessions.service, characters.seats);
   const { seatIn } = characters;

@@ -36,6 +36,8 @@ export const VHARN: CampaignSummaryDto = {
   tags: ['Investigação', 'Masmorra'],
   playersCreateTokens: false,
   playersDeleteTokens: false,
+  playersRollInitiative: false,
+  initiativeFormula: '1d20',
   // No plan limit: the specs of the plan set a smaller grid themselves.
   limits: PLAN_LIMITS.amigo_do_dono,
 };
@@ -61,6 +63,8 @@ export const QUELM: CampaignSummaryDto = {
   tags: [],
   playersCreateTokens: false,
   playersDeleteTokens: false,
+  playersRollInitiative: false,
+  initiativeFormula: '1d20',
   // No plan limit: the specs of the plan set a smaller grid themselves.
   limits: PLAN_LIMITS.amigo_do_dono,
 };

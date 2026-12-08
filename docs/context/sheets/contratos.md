@@ -7,7 +7,7 @@ Fontes: `packages/contracts/src/sheets/`, exportadas por `@lorkarium/contracts`.
 - O código é `files` (lista ordenada de `{ path, content }`, até 512 KiB somados): contrato e mensagens em [`arquivos.md`](arquivos.md). `SHEET_TEMPLATE_NAME_MAX_LENGTH` (60; nome aparado, 1–60) e `UNNAMED_SHEET_TEMPLATE_NAME` ("Modelo sem nome").
 - `sheetTemplateSummaryDto`: `id`, `folderId` (nulo = raiz), `name`, `version`, `planLocked` (o modelo passou do teto de modelos do dono e está só leitura; ver [`modelos.md`](modelos.md)), `updatedAt`, **sem código**. É a linha do agregado da biblioteca do mestre (o `campaignLibraryDto` ainda não o leva).
 - `sheetTemplateDto`: o resumo mais `files` e `manifest` (obrigatório). É o que o editor do mestre lê.
-- `sheetTemplateCodeDto`: `name`, `version`, `files` e `manifest`. É o código que a ficha roda e vai junto da leitura da ficha. O `name` monta o rótulo do dado ("Ficha Tormenta · Ataque").
+- `sheetTemplateCodeDto`: `name`, `version`, `files` e `manifest`. É o código que a ficha roda e vai junto da leitura da ficha. O `name` é o rótulo do dado quando a ficha rola sem rótulo próprio.
 - `createSheetTemplateRequestDto`: `name?`, `folderId?` (nullable), `files` obrigatório, `manifest?` (ausente = um que não declara nada). Sem `actionId`, como os grids e pastas da biblioteca.
 - `updateSheetTemplateRequestDto`: `expectedVersion` (conflito entre mestres), `name?`, `folderId?` (nulo move à raiz), `manifest?` (inteiro) e `files?` (a lista inteira; só outra ordem já é mudança). Sem alteração nenhuma, a mensagem é "changes is empty; expected at least one of name, folderId, files, manifest".
 - `sheetTemplateParamsDto` (`campaignId`, `templateId`) e `sheetTemplateResponseDto` (`{ template }`).
@@ -119,4 +119,4 @@ Driver do `/testar` sem achado.
 
 - `JSON.parse('{"__proto__":1}')` cria a chave própria `__proto__`, mas o literal `{ __proto__: 1 }` muda o protótipo e não cria chave. O spec usa o `JSON.parse`, porque é o que chega pela rede.
 - `ArrayBuffer` vindo de outro realm (o frame opaco) falha no `instanceof`. A imagem é conferida por `Object.prototype.toString`.
-- O rótulo do dado montado pelo host ("<modelo> · <rótulo>") pode passar dos 40 caracteres do `diceRollLabelDto`. O host corta antes de enviar o `dice:roll`.
+- O rótulo do dado (o da ficha, ou o nome do modelo sem ele) pode passar dos 40 caracteres do `diceRollLabelDto`. O host corta antes de enviar o `dice:roll`.

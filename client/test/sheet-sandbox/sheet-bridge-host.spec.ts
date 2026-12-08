@@ -247,7 +247,7 @@ describe('sheet bridge host', () => {
       {
         campaignId: VHARN.id,
         request: {
-          label: 'Ficha Tormenta · Ataque',
+          label: 'Ataque',
           parts: [{ label: null, expression: '1d20+5' }],
           visibility: 'public',
           aspect: 1.5,

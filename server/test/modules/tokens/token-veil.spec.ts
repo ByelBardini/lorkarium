@@ -65,7 +65,10 @@ describe('the veil of a write (token-veil.ts)', () => {
   });
 
   it('an event with a combat that has tokens joins every hidden token of the scene', async () => {
-    const combat = { id: 'c', round: 1, currentCombatantId: null, combatants: [] };
+    const combat = {
+      ...{ id: 'c', round: 1, currentCombatantId: null },
+      ...{ rollingInitiative: false, combatants: [] },
+    };
     const withTokens = {
       ...combat,
       combatants: [{ id: 'e', name: null, tokenIds: [LYRA_ID], initiative: null, tieOrder: 0 }],

@@ -4,7 +4,6 @@ import { migrate } from 'drizzle-orm/node-postgres/migrator';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { readEnv } from '../../src/config/env';
 import { createDatabase, type DatabaseConnection } from '../../src/database/database';
-import { CombatDao } from '../../src/modules/combat/combat.dao';
 import {
   databaseUrlNamed,
   LAST_MIGRATION_WITH_PLAIN_EMAIL,
@@ -85,11 +84,19 @@ describe('migrations 0019_combatant_tokens and 0020_combatants_drop_token', () =
 
     await migrate(database.db, { migrationsFolder: laterFolder });
 
-    const found = await new CombatDao(database.db).findOfScene(SCENE);
-    expect(found?.combat).toMatchObject({ round: 2, currentCombatantId: LYRA_ENTRY });
-    expect(found?.combatants).toEqual([
-      expect.objectContaining({ id: KAEL_ENTRY, name: null, tokenIds: [KAEL], initiative: 18 }),
-      expect.objectContaining({ id: LYRA_ENTRY, name: null, tokenIds: [LYRA], initiative: null }),
+    // Raw SQL: the CombatDao reads today's columns (0137 added `rolling_initiative`), which a
+    // database stopped at 0038 lacks.
+    const combat = await database.db.execute(
+      sql`SELECT round, current_combatant_id AS current FROM combats WHERE scene_id = ${SCENE}`,
+    );
+    const entries = await database.db.execute(sql`
+      SELECT c.id, c.name, c.initiative, array_agg(t.token_id) AS "tokenIds"
+      FROM combatants c JOIN combatant_tokens t ON t.combatant_id = c.id
+      WHERE c.combat_id = ${COMBAT} GROUP BY c.id ORDER BY c.tie_order`);
+    expect(combat.rows).toEqual([{ round: 2, current: LYRA_ENTRY }]);
+    expect(entries.rows).toEqual([
+      { id: KAEL_ENTRY, name: null, tokenIds: [KAEL], initiative: 18 },
+      { id: LYRA_ENTRY, name: null, tokenIds: [LYRA], initiative: null },
     ]);
   });
 

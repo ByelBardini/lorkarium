@@ -40,6 +40,10 @@ import { createTablePresenceStore, type TablePresenceStore } from '@/stores/tabl
 
 export type { TabStorage } from '@/stores/scene-tabs-storage';
 
+/** How initiative is rolled on a table: by the players themselves (`playersRoll`) with the table
+ *  `formula` plus their modifier. */
+export type TableInitiativeRules = Readonly<{ playersRoll: boolean; formula: string }>;
+
 export const OPEN_TABLES_STORAGE_KEY = 'lorkarium.openTables';
 
 /** `cover`: the campaign's; without it (a list stored by an older tab) the id's drawing.
@@ -67,6 +71,9 @@ export type OpenTable = Omit<OpenTableRef, 'cover' | 'photoAssetId'> &
     /** The owner's effective plan limits from the last `session:campaignUpdated` (a plan changed
      *  in the backoffice comes this way); `null` until one comes, like `tokenRights`. */
     limits: PlanLimits | null;
+    /** The initiative rules from the last `session:campaignUpdated`; `null` until one comes, like
+     *  `tokenRights`. */
+    initiativeRules: TableInitiativeRules | null;
     presence: StoreApi<TablePresenceStore>;
     board: StoreApi<BoardStore>;
     /** The table stream (one version per table): the characters — the cards, the dock and
@@ -275,6 +282,7 @@ class OpenTablesActions {
       photoAssetId: table.photoAssetId ?? null,
       tokenRights: null,
       limits: null,
+      initiativeRules: null,
       presence,
       board,
       characters,
@@ -408,9 +416,13 @@ function retitled(table: OpenTable, campaign: CampaignInfoDto): OpenTable {
     photoAssetId: campaign.photoAssetId ?? null,
     tokenRights: tableTokenRightsOf(campaign),
     limits: campaign.limits,
+    initiativeRules: {
+      playersRoll: campaign.playersRollInitiative,
+      formula: campaign.initiativeFormula,
+    },
   };
-  const { name, cover, photoAssetId, tokenRights, limits } = table;
-  const kept = { name, cover, photoAssetId, tokenRights, limits };
+  const { name, cover, photoAssetId, tokenRights, limits, initiativeRules } = table;
+  const kept = { name, cover, photoAssetId, tokenRights, limits, initiativeRules };
   const same = JSON.stringify(kept) === JSON.stringify(shown);
   return same ? table : { ...table, ...shown };
 }

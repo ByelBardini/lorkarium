@@ -40,6 +40,8 @@ export type BoardModuleOptions = Readonly<{
   roundCycles: BoardGatewayDeps['roundCycles'];
   sheetBars: BoardGatewayDeps['sheetBars'];
   combat: BoardGatewayDeps['combat'];
+  initiativeRoll: BoardGatewayDeps['initiativeRoll'];
+  diceRate: BoardGatewayDeps['diceRate'];
   drawings: BoardGatewayDeps['drawings'];
   effectAreas: BoardGatewayDeps['effectAreas'];
   walls: BoardGatewayDeps['walls'];
@@ -62,7 +64,7 @@ export function createBoardModule(options: BoardModuleOptions): BoardModule {
   const { realtime, rate, queue, log } = options;
   const { members, sceneWatch, sceneActivation, tokenLink, pings, conditionCatalog } = options;
   const { tokenVisibility, tokenForm, tokenPatrol, sheetBars, characters, roundCycles } = options;
-  const { explorations } = options;
+  const { explorations, initiativeRoll, diceRate } = options;
   const snapshot: BoardSnapshotRunner = (work) =>
     runInSnapshot(db, (tx) =>
       work({
@@ -97,6 +99,8 @@ export function createBoardModule(options: BoardModuleOptions): BoardModule {
     roundCycles,
     sheetBars,
     combat,
+    initiativeRoll,
+    diceRate,
     drawings,
     effectAreas,
     walls,

@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { entryDefeated, roundsLeftText } from '@/features/combat/combat-view';
+import {
+  entryDefeated,
+  missingInitiativeText,
+  npcRollDoneText,
+  roundsLeftText,
+} from '@/features/combat/combat-view';
 import { lyra } from '../../support/table-session-fixtures';
 
 describe('entryDefeated', () => {
@@ -23,5 +28,24 @@ describe('roundsLeftText', () => {
     [null, 'sem limite'],
   ])('%s left reads "%s"', (rounds, text) => {
     expect(roundsLeftText(rounds)).toBe(text);
+  });
+});
+
+describe('missingInitiativeText', () => {
+  it.each([
+    [2, 'Faltam 2'],
+    [1, 'Falta 1'],
+    [0, 'Todos rolaram'],
+  ])('%i missing reads "%s"', (count, text) => {
+    expect(missingInitiativeText(count)).toBe(text);
+  });
+});
+
+describe('npcRollDoneText', () => {
+  it.each([
+    [1, '1 NPC rolado.'],
+    [3, '3 NPCs rolados.'],
+  ])('%i rolled reads "%s"', (count, text) => {
+    expect(npcRollDoneText(count)).toBe(text);
   });
 });

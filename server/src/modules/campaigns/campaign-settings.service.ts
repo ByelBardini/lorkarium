@@ -67,8 +67,10 @@ export class CampaignSettingsService {
     const settings = await this.masterSettings(userId, campaignId, 'change the campaign settings');
     await this.checkImages(settings, campaignId, input);
     await this.checkPlan(userId, campaignId, input);
+    const initiativeFormula = settings.checkedInitiativeFormula(input.initiativeFormula);
     const passwordHash = await this.passwordHashOf(settings, input.password);
-    const patch = toCampaignPatch(input, { passwordHash, updatedAt: this.deps.clock.now() });
+    const checked = { ...input, initiativeFormula };
+    const patch = toCampaignPatch(checked, { passwordHash, updatedAt: this.deps.clock.now() });
     const row = await this.deps.campaigns.update(campaignId, patch);
     if (!row) throw new CampaignNotFoundError({ campaignId, userId });
     return this.announce(userId, campaignId);

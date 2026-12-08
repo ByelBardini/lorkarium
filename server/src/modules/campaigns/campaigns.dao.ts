@@ -7,6 +7,9 @@ import { campaigns, type CampaignPo, type NewCampaignPo } from './campaigns.po';
 /** The two table settings that open tokens to players. */
 export type CampaignTokenRightsPo = Pick<CampaignPo, 'playersCreateTokens' | 'playersDeleteTokens'>;
 
+/** Whether players roll their own initiative, and the table formula every roll starts from. */
+export type CampaignInitiativeRules = Readonly<{ playersRoll: boolean; formula: string }>;
+
 /** The campaign row with what decides its limits: the owner's role, plan and Dono flag. */
 export type CampaignWithOwnerPo = CampaignPo & Readonly<{ owner: UserPlanPo }>;
 
@@ -151,6 +154,21 @@ export class CampaignsDao {
       .select({
         playersCreateTokens: campaigns.playersCreateTokens,
         playersDeleteTokens: campaigns.playersDeleteTokens,
+      })
+      .from(campaigns)
+      .where(eq(campaigns.id, campaignId));
+    return row;
+  }
+
+  /** The initiative rule of the table, read when the combat starts or rolls (a change counts from
+   *  the next command on); `undefined` when the campaign is gone.
+   *
+   *  Example: `await dao.initiativeRulesOf(campaignId) // { playersRoll: true, formula: '1d20' }` */
+  async initiativeRulesOf(campaignId: string): Promise<CampaignInitiativeRules | undefined> {
+    const [row] = await this.db
+      .select({
+        playersRoll: campaigns.playersRollInitiative,
+        formula: campaigns.initiativeFormula,
       })
       .from(campaigns)
       .where(eq(campaigns.id, campaignId));

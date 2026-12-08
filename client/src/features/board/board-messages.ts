@@ -1,3 +1,4 @@
+import { DiceNotationError, INITIATIVE_MODIFIER_MAX_LENGTH } from '@lorkarium/game-core';
 import type { RoomTab } from '@/stores/room-layout-store';
 import {
   TOKEN_PATROLS_RUNNING_MAX,
@@ -11,6 +12,7 @@ import {
   OFFLINE_MESSAGE,
   UNEXPECTED_MESSAGE,
 } from '@/features/campaigns/campaign-messages';
+import { notationMessageOf } from '@/features/dice/dice-messages';
 import { cellsText, positionText } from '@/lib/cells-text';
 import { facingLabel } from '@/lib/facing-label';
 import { planLimitMessage } from '@/lib/plan-limit-message';
@@ -72,6 +74,11 @@ const COMMAND_FAILURE_MESSAGE: Readonly<Record<BoardFailureCode, string>> = {
   turn_changed: 'A vez já passou.',
   combat_active: 'Já há um combate nesta cena.',
   combat_inactive: 'Não há combate nesta cena.',
+  initiative_already_set: 'Essa iniciativa já foi rolada.',
+  invalid_initiative: 'O total da iniciativa passou de ±999.',
+  rolling_initiative: 'A mesa ainda está rolando iniciativa.',
+  initiative_phase_over: 'A rodada 1 já começou.',
+  invalid_dice_expression: 'Modificador ilegível: confira a notação, por exemplo 5+1d6.',
   cycle_not_found: 'Esse ciclo ou fase não existe mais.',
   cycle_limit: 'Esta mesa já tem 20 ciclos.',
   cycle_not_active: 'Este ciclo não está no combate.',
@@ -159,6 +166,43 @@ export function boardCommandFailureMessage(failure: BoardCommandFailure): string
  *  Example: `tokenCommandFailureMessage('forbidden') // 'Esse token não é seu.'` */
 export function tokenCommandFailureMessage(failure: BoardCommandFailure): string {
   return failure === 'forbidden' ? NOT_YOUR_TOKEN : boardCommandFailureMessage(failure);
+}
+
+/** Why an initiative roll was refused; the bucket's refusal says how long to wait when the
+ *  server told it.
+ *
+ *  Example: `initiativeRollFailureMessage('rate_limited', 2) // 'Muitas rolagens seguidas. Tente de novo em 2 s.'` */
+export function initiativeRollFailureMessage(
+  failure: BoardCommandFailure,
+  retryAfterSeconds?: number,
+): string {
+  if (failure !== 'rate_limited' || !retryAfterSeconds) return tokenCommandFailureMessage(failure);
+  return `Muitas rolagens seguidas. Tente de novo em ${retryAfterSeconds} s.`;
+}
+
+/** "Rolar NPCs" refused, said next to the button.
+ *
+ *  Example: `npcRollFailureMessage('rate_limited', 2) // 'Não deu para rolar os NPCs: muitas rolagens seguidas. Tente de novo em 2 s.'` */
+export function npcRollFailureMessage(
+  failure: BoardCommandFailure,
+  retryAfterSeconds?: number,
+): string {
+  const reason = initiativeRollFailureMessage(failure, retryAfterSeconds);
+  return `Não deu para rolar os NPCs: ${reason.charAt(0).toLowerCase()}${reason.slice(1)}`;
+}
+
+/** Why the modifier of an initiative roll was refused before sending (`initiativeExpressionOf`).
+ *
+ *  Example: `initiativeModifierMessage(error) // 'Modificador ilegível: Faltou o número de faces.'` */
+export function initiativeModifierMessage(error: unknown): string {
+  if (!(error instanceof DiceNotationError)) throw error;
+  if (/uses a table die/.test(error.message)) {
+    return 'O modificador só leva dados numerados e números: nada de dado da mesa.';
+  }
+  if (/characters: expected at most/.test(error.message)) {
+    return `O modificador pode ter no máximo ${INITIATIVE_MODIFIER_MAX_LENGTH} caracteres.`;
+  }
+  return `Modificador ilegível: ${notationMessageOf(error.message)}`;
 }
 
 /** Cells are announced from 1, as a person counts them. */

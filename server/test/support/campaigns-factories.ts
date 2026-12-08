@@ -56,6 +56,8 @@ export function campaignPo(overrides: Partial<CampaignPo> = {}): CampaignPo {
     tags: [],
     playersCreateTokens: false,
     playersDeleteTokens: false,
+    playersRollInitiative: false,
+    initiativeFormula: '1d20',
     charactersVersion: 0,
     createdAt: new Date('2026-10-01T12:00:00Z'),
     updatedAt: new Date('2026-10-01T12:00:00Z'),
