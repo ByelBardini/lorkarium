@@ -14,6 +14,7 @@ import {
   rawCountText,
   revealAnnouncement,
   rollFailureMessage,
+  rollCommentTooLongText,
   rollResultText,
   savedRollFailureMessage,
   secretRollText,
@@ -33,6 +34,12 @@ function errorOf(read: () => unknown): string {
   }
   throw new Error('The notation was read: expected a DiceNotationError.');
 }
+
+describe('rollCommentTooLongText', () => {
+  it('names the limit it got', () => {
+    expect(rollCommentTooLongText(40)).toBe('Comentário da rolagem: até 40 caracteres.');
+  });
+});
 
 describe('notationMessageOf', () => {
   it.each([

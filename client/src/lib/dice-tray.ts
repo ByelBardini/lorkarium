@@ -19,12 +19,14 @@ import {
   type DiceExpressionTerm,
   type NumberTerm,
 } from '@lorkarium/game-core';
+import { isRollCommentTooLong, rollCommentStartOf, splitRollComment } from './roll-comment';
 
 /** One named part summed to the tray (a saved roll's part, a sheet's buff), removable by `id`. */
 export type TrayPiece = Readonly<{ id: string; label: string; expression: string }>;
 
 /** The roll being built: the formula (dice and numbers, as typed or clicked), rolled as the first
- *  unlabeled part, then the named pieces in the order they came (see `dice-tray-pieces.ts`). */
+ *  unlabeled part, then the named pieces in the order they came (see `dice-tray-pieces.ts`). The
+ *  formula may end in a comment (`1d20+5:ataque`, see `roll-comment.ts`): the roll's label. */
 export type DiceTray = Readonly<{ loose: string; pieces: readonly TrayPiece[] }>;
 
 export type DiceRollMode = 'normal' | AdvantageMode;
@@ -50,9 +52,11 @@ const ADVANTAGE_DIE_SIDES = 20;
  *
  *  Example: `addDie(addDie(EMPTY_TRAY, 20), 6).loose // '1d20+1d6'` */
 export function addDie(tray: DiceTray, sides: number): DiceTray {
-  const terms = readableTermsOf(tray.loose);
-  if (terms === null) return { ...tray, loose: `${tray.loose}+1d${sides}` };
-  return { ...tray, loose: looseTextOf(withOneMoreDie(terms, sides)) };
+  return withLooseExpression(tray, (expression) => {
+    const terms = readableTermsOf(expression);
+    if (terms === null) return `${expression}+1d${sides}`;
+    return looseTextOf(withOneMoreDie(terms, sides));
+  });
 }
 
 /** A die of any sides (d2, d7, d1000) typed by the person; outside 2 to 1000 is a `RangeError`.
@@ -74,20 +78,11 @@ export function addCustomDie(tray: DiceTray, sides: number): DiceTray {
  *
  *  Example: `addCustomDieByCode(EMPTY_TRAY, 'L8').loose // '1dL8'` */
 export function addCustomDieByCode(tray: DiceTray, code: string): DiceTray {
-  const terms = readableTermsOf(tray.loose);
-  if (terms === null) return { ...tray, loose: `${tray.loose}+1d${code}` };
-  const index = terms.findIndex((term) => isCustomDieOf(term, code));
-  const found = terms[index];
-  if (found?.kind === 'custom') {
-    return {
-      ...tray,
-      loose: looseTextOf(replacedAt(terms, index, [{ ...found, count: found.count + 1 }])),
-    };
-  }
-  return {
-    ...tray,
-    loose: looseTextOf(beforeNumbers(terms, { kind: 'custom', sign: 1, count: 1, code })),
-  };
+  return withLooseExpression(tray, (expression) => {
+    const terms = readableTermsOf(expression);
+    if (terms === null) return `${expression}+1d${code}`;
+    return looseTextOf(withOneMoreCustomDie(terms, code));
+  });
 }
 
 /** One die of the table (`code`, any case) less, from the last term of it; the last one drops
@@ -95,12 +90,12 @@ export function addCustomDieByCode(tray: DiceTray, code: string): DiceTray {
  *
  *  Example: `removeCustomDie(setLoose(EMPTY_TRAY, '1dF+1'), 'F').loose // '+1'` */
 export function removeCustomDie(tray: DiceTray, code: string): DiceTray {
-  const terms = readableTermsOf(tray.loose) ?? [];
+  const terms = readableTermsOf(looseExpressionOf(tray)) ?? [];
   const index = terms.findLastIndex((term) => isCustomDieOf(term, code));
   const found = terms[index];
   if (found?.kind !== 'custom') return tray;
   const less = found.count === 1 ? [] : [{ ...found, count: found.count - 1 }];
-  return { ...tray, loose: looseTextOf(replacedAt(terms, index, less)) };
+  return withLooseExpression(tray, () => looseTextOf(replacedAt(terms, index, less)));
 }
 
 /** How many loose dice of the table the tray holds, by code in lower case (the table's codes are
@@ -109,7 +104,7 @@ export function removeCustomDie(tray: DiceTray, code: string): DiceTray {
  *  Example: `trayCustomCountsOf(setLoose(EMPTY_TRAY, '2dL8+1dl8')).get('l8') // 3` */
 export function trayCustomCountsOf(tray: DiceTray): ReadonlyMap<string, number> {
   const counts = new Map<string, number>();
-  for (const term of readableTermsOf(tray.loose) ?? []) {
+  for (const term of readableTermsOf(looseExpressionOf(tray)) ?? []) {
     if (term.kind !== 'custom') continue;
     const key = term.code.toLowerCase();
     counts.set(key, (counts.get(key) ?? 0) + term.count);
@@ -121,12 +116,13 @@ export function trayCustomCountsOf(tray: DiceTray): ReadonlyMap<string, number> 
  *
  *  Example: `addModifier(addModifier(EMPTY_TRAY, 1), 1).loose // '+2'` */
 export function addModifier(tray: DiceTray, delta: number): DiceTray {
-  const terms = readableTermsOf(tray.loose);
-  const text = `${delta < 0 ? '-' : '+'}${Math.abs(delta)}`;
-  if (terms === null) return { ...tray, loose: tray.loose + text };
-  const dice = terms.filter((term) => term.kind !== 'number');
-  const sum = terms.reduce((total, term) => total + numberValueOf(term), 0) + delta;
-  return { ...tray, loose: looseTextOf([...dice, ...numberTermsOf(sum)]) };
+  return withLooseExpression(tray, (expression) => {
+    const terms = readableTermsOf(expression);
+    if (terms === null) return `${expression}${delta < 0 ? '-' : '+'}${Math.abs(delta)}`;
+    const dice = terms.filter((term) => term.kind !== 'number');
+    const sum = terms.reduce((total, term) => total + numberValueOf(term), 0) + delta;
+    return looseTextOf([...dice, ...numberTermsOf(sum)]);
+  });
 }
 
 /** The loose piece as the person typed it (read only when rolling or clicking).
@@ -173,7 +169,22 @@ export function isTrayEmpty(tray: DiceTray): boolean {
  *
  *  Example: `isTrayRollable(setLoose(EMPTY_TRAY, '1d')) // false` */
 export function isTrayRollable(tray: DiceTray, resolve?: CustomDieResolver): boolean {
-  return !isTrayEmpty(tray) && trayProblemOf(tray, resolve) === null;
+  if (isTrayEmpty(tray) || isTrayCommentTooLong(tray)) return false;
+  return trayProblemOf(tray, resolve) === null;
+}
+
+/** The comment after the formula's first `:` or `#`, the roll's label; `null` without one.
+ *
+ *  Example: `trayLabelOf(setLoose(EMPTY_TRAY, '1d20+5:ataque')) // 'ataque'` */
+export function trayLabelOf(tray: DiceTray): string | null {
+  return splitRollComment(tray.loose).comment;
+}
+
+/** Whether the comment passes the roll label's limit (it stops the roll, the formula aside).
+ *
+ *  Example: `isTrayCommentTooLong(setLoose(EMPTY_TRAY, '1d20:' + 'a'.repeat(41))) // true` */
+export function isTrayCommentTooLong(tray: DiceTray): boolean {
+  return isRollCommentTooLong(trayLabelOf(tray));
 }
 
 /** The notation error that stops the roll (a part unreadable, too many parts or dice, and with
@@ -213,7 +224,7 @@ export function trayAdvantageBlockOf(tray: DiceTray): TrayAdvantageBlock | null 
  *  Example: `trayDieCountsOf(setLoose(EMPTY_TRAY, '2d20+1d6+5')).get(20) // 2` */
 export function trayDieCountsOf(tray: DiceTray): ReadonlyMap<number, number> {
   const counts = new Map<number, number>();
-  for (const term of readableTermsOf(tray.loose) ?? []) {
+  for (const term of readableTermsOf(looseExpressionOf(tray)) ?? []) {
     if (term.kind !== 'dice' || !isPlainDieOf(term, term.sides)) continue;
     counts.set(term.sides, (counts.get(term.sides) ?? 0) + term.count);
   }
@@ -225,19 +236,19 @@ export function trayDieCountsOf(tray: DiceTray): ReadonlyMap<number, number> {
  *
  *  Example: `removeDie(setLoose(EMPTY_TRAY, '1d20+5'), 20).loose // '+5'` */
 export function removeDie(tray: DiceTray, sides: number): DiceTray {
-  const terms = readableTermsOf(tray.loose) ?? [];
+  const terms = readableTermsOf(looseExpressionOf(tray)) ?? [];
   const index = terms.findLastIndex((term) => isPlainDieOf(term, sides));
   const found = terms[index];
   if (found?.kind !== 'dice') return tray;
   const less = found.count === 1 ? [] : [{ ...found, count: found.count - 1 }];
-  return { ...tray, loose: looseTextOf(replacedAt(terms, index, less)) };
+  return withLooseExpression(tray, () => looseTextOf(replacedAt(terms, index, less)));
 }
 
 /** The sum of the loose piece's numbers (`1d20+5-2` → 3); `null` while the text is unreadable.
  *
  *  Example: `trayModifierOf(setLoose(EMPTY_TRAY, '1d20+5')) // 5` */
 export function trayModifierOf(tray: DiceTray): number | null {
-  const terms = readableTermsOf(tray.loose);
+  const terms = readableTermsOf(looseExpressionOf(tray));
   if (terms === null) return null;
   return terms.reduce((total, term) => total + numberValueOf(term), 0);
 }
@@ -286,9 +297,23 @@ export function appliedModeOf(choice: TrayChoice): DiceRollMode {
 }
 
 function trayPartsOf(tray: DiceTray): DiceRollPartDto[] {
-  const loose = tray.loose.trim();
+  const loose = looseExpressionOf(tray).trim();
   const pieces = tray.pieces.map(({ label, expression }) => ({ label, expression }));
   return loose === '' ? pieces : [{ label: null, expression: loose }, ...pieces];
+}
+
+// The comment and its separator stay as typed; the clicks edit only the formula before them.
+function withLooseExpression(tray: DiceTray, edit: (expression: string) => string): DiceTray {
+  const at = rollCommentStartOf(tray.loose);
+  if (at === -1) return { ...tray, loose: edit(tray.loose) };
+  const head = tray.loose.slice(0, at);
+  const gap = head.length - head.trimEnd().length;
+  return { ...tray, loose: edit(head) + tray.loose.slice(at - gap) };
+}
+
+function looseExpressionOf(tray: DiceTray): string {
+  const at = rollCommentStartOf(tray.loose);
+  return at === -1 ? tray.loose : tray.loose.slice(0, at);
 }
 
 function readableTermsOf(text: string): DiceExpressionTerm[] | null {
@@ -314,6 +339,15 @@ function withOneMoreDie(terms: DiceExpressionTerm[], sides: number): DiceExpress
     return terms.map((term, at) => (at === index ? { ...found, count: found.count + 1 } : term));
   }
   return beforeNumbers(terms, { kind: 'dice', sign: 1, count: 1, sides });
+}
+
+function withOneMoreCustomDie(terms: DiceExpressionTerm[], code: string): DiceExpressionTerm[] {
+  const index = terms.findIndex((term) => isCustomDieOf(term, code));
+  const found = terms[index];
+  if (found?.kind === 'custom') {
+    return replacedAt(terms, index, [{ ...found, count: found.count + 1 }]);
+  }
+  return beforeNumbers(terms, { kind: 'custom', sign: 1, count: 1, code });
 }
 
 function beforeNumbers(

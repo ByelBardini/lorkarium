@@ -9,6 +9,7 @@ import {
   isTrayRollable,
   toRollParts,
   trayAdvantageBlockOf,
+  trayLabelOf,
   withTray,
   type DiceRollMode,
   type DiceTray,
@@ -42,7 +43,7 @@ export type DiceTrayEditorProps = Readonly<{
 }>;
 
 /** "Montar rolagem": the dice by click with their count, the table's dice, the modifier and any die, the mode,
- *  "Fórmula", "Quem vê", the preview, "Rolar" and the bookmark. A roll the server took empties
+ *  "Fórmula" (its comment is the roll's label), "Quem vê", the preview, "Rolar" and the bookmark. A roll the server took empties
  *  the tray and puts the mode back on Normal ("Quem vê" stays).
  *
  *  Example: `<DiceTrayEditor choice={choice} onChoice={setChoice} roller={roller} saved={saved} tableDice={tableDice} />` */
@@ -78,7 +79,7 @@ async function rollTray(
   const parts = toRollParts(choice.tray, appliedModeOf(choice));
   if (parts === null || !isTrayRollable(choice.tray, resolve) || roller.busy) return;
   const visibility = choice.secret ? 'masters' : 'public';
-  const ok = await roller.roll({ label: null, parts, visibility });
+  const ok = await roller.roll({ label: trayLabelOf(choice.tray), parts, visibility });
   if (ok) onChoice(clearTray(choice));
 }
 

@@ -2,8 +2,9 @@ import { useId, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import type { CustomDieResolver } from '@lorkarium/game-core';
-import { setLoose, trayProblemOf, type DiceTray } from '@/lib/dice-tray';
-import { notationMessageOf } from './dice-messages';
+import { isTrayCommentTooLong, setLoose, trayProblemOf, type DiceTray } from '@/lib/dice-tray';
+import { ROLL_COMMENT_MAX_LENGTH } from '@/lib/roll-comment';
+import { notationMessageOf, rollCommentTooLongText } from './dice-messages';
 
 export type FormulaFieldProps = Readonly<{
   tray: DiceTray;
@@ -37,8 +38,7 @@ export function FormulaField(props: FormulaFieldProps): React.JSX.Element {
   const { tray, onTray, onEnter } = props;
   const id = useId();
   const [helpOpen, setHelpOpen] = useState(false);
-  const problem = trayProblemOf(tray, props.resolve);
-  const message = problem === null ? null : notationMessageOf(problem.message);
+  const message = formulaMessageOf(tray, props.resolve);
   return (
     <div className="flex flex-col gap-1.5">
       <div className="flex items-center justify-between">
@@ -81,6 +81,13 @@ export function FormulaField(props: FormulaFieldProps): React.JSX.Element {
       </div>
     </div>
   );
+}
+
+// A comment too long speaks first: the formula's own error shows once the comment fits.
+function formulaMessageOf(tray: DiceTray, resolve: CustomDieResolver | undefined): string | null {
+  if (isTrayCommentTooLong(tray)) return rollCommentTooLongText(ROLL_COMMENT_MAX_LENGTH);
+  const problem = trayProblemOf(tray, resolve);
+  return problem === null ? null : notationMessageOf(problem.message);
 }
 
 function NotationHelp(): React.JSX.Element {

@@ -126,6 +126,85 @@ describe('readChatInput', () => {
       });
     });
 
+    it('/r 1d20+5:iniciativa do joão rolls with the comment as the roll’s label', () => {
+      expect(readChatInput('/r 1d20+5:iniciativa do joão', PLAYER)).toEqual({
+        kind: 'roll',
+        visibility: 'public',
+        label: 'iniciativa do joão',
+        parts: [{ label: null, expression: '1d20+5' }],
+      });
+    });
+
+    it('/gr 1d20:furtividade rolls for the masters, labeled', () => {
+      expect(readChatInput('/gr 1d20:furtividade', PLAYER)).toEqual({
+        kind: 'roll',
+        visibility: 'masters',
+        label: 'furtividade',
+        parts: [{ label: null, expression: '1d20' }],
+      });
+    });
+
+    it('/r 1d20 # ataque splits at the # too', () => {
+      expect(readChatInput('/r 1d20 # ataque', PLAYER)).toMatchObject({
+        label: 'ataque',
+        parts: [{ label: null, expression: '1d20' }],
+      });
+    });
+
+    it('/r 1d20: with an empty comment stays unlabeled', () => {
+      expect(readChatInput('/r 1d20:', PLAYER)).toMatchObject({
+        label: null,
+        parts: [{ label: null, expression: '1d20' }],
+      });
+    });
+
+    it('/r ataque:contra o orc rolls the saved "Ataque" with the comment in its label', () => {
+      expect(readChatInput('/r ataque:contra o orc', PLAYER)).toEqual({
+        kind: 'roll',
+        visibility: 'public',
+        label: 'contra o orc',
+        parts: [{ label: 'Ataque', expression: '1d20+5' }],
+      });
+    });
+
+    it('/ataque:contra o orc does the same through the saved roll’s command', () => {
+      expect(readChatInput('/ataque:contra o orc', PLAYER)).toEqual({
+        kind: 'roll',
+        visibility: 'public',
+        label: 'contra o orc',
+        parts: [{ label: 'Ataque', expression: '1d20+5' }],
+      });
+    });
+
+    it('/ataque # contra o orc splits at the # after a space', () => {
+      expect(readChatInput('/ataque # contra o orc', PLAYER)).toMatchObject({
+        label: 'contra o orc',
+      });
+    });
+
+    it('a comment of 40 characters goes', () => {
+      expect(readChatInput(`/r 1d20:${'a'.repeat(40)}`, PLAYER)).toMatchObject({
+        label: 'a'.repeat(40),
+      });
+    });
+
+    it.each([`/r 1d20:${'a'.repeat(41)}`, `/ataque:${'a'.repeat(41)}`])(
+      'a comment of 41 characters is refused, citing the limit (%#)',
+      (raw) => {
+        expect(readChatInput(raw, PLAYER)).toEqual({
+          kind: 'refused',
+          reason: { kind: 'comment_too_long', max: 40 },
+        });
+      },
+    );
+
+    it('/r :ataque with no formula before the comment is refused as missing_roll', () => {
+      expect(readChatInput('/r :ataque', PLAYER)).toEqual({
+        kind: 'refused',
+        reason: { kind: 'missing_roll', command: 'r' },
+      });
+    });
+
     it.each(['/r 1d20', '/gr 1d20', '/ataque'])('a spectator typing %s is refused', (raw) => {
       expect(readChatInput(raw, { ...PLAYER, canRoll: false })).toEqual({
         kind: 'refused',

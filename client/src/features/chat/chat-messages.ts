@@ -3,6 +3,7 @@ import type { ChatAttachment, ChatAttachmentRejection } from '@/lib/chat-attachm
 import type { ChatMessage } from '@/lib/chat-conversations';
 import type { ChatInputRefusal } from '@/lib/chat-input';
 import type { ChatSendFailure } from '@/services/chat-commands';
+import { rollCommentTooLongText } from '@/features/dice/dice-messages';
 import {
   INVALID_MESSAGE,
   NOT_MEMBER_MESSAGE,
@@ -68,6 +69,7 @@ export function chatInputRefusalMessage(reason: ChatInputRefusal): string {
   if (reason.kind === 'missing_text') return `Escreva o que sussurrar para ${reason.name}.`;
   if (reason.kind === 'missing_roll') return `Escreva a rolagem depois do /${reason.command}.`;
   if (reason.kind === 'too_long') return `A mensagem passa de ${reason.max} caracteres.`;
+  if (reason.kind === 'comment_too_long') return rollCommentTooLongText(reason.max);
   return PLAIN_REFUSALS[reason.kind];
 }
 

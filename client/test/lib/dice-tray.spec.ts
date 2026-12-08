@@ -9,6 +9,7 @@ import {
   appliedModeOf,
   chooseMode,
   clearTray,
+  isTrayCommentTooLong,
   isTrayEmpty,
   isTrayRollable,
   removeCustomDie,
@@ -21,6 +22,7 @@ import {
   withTray,
   trayCustomCountsOf,
   trayDieCountsOf,
+  trayLabelOf,
   trayModifierOf,
   trayProblemOf,
 } from '@/lib/dice-tray';
@@ -398,5 +400,74 @@ describe('trayProblemOf with the table’s dice', () => {
 
   it('without the table’s dice (catalog not loaded) only the notation is read', () => {
     expect(trayProblemOf(setLoose(EMPTY_TRAY, '2dX'))).toBeNull();
+  });
+});
+
+describe('the comment in the formula', () => {
+  const ataque = setLoose(EMPTY_TRAY, '1d20:ataque');
+
+  it('a click edits only the formula and keeps the comment at the end', () => {
+    expect(addDie(ataque, 20).loose).toBe('2d20:ataque');
+  });
+
+  it('the comment keeps its separator and spaces as typed', () => {
+    expect(addDie(setLoose(EMPTY_TRAY, '1d20 # ataque'), 6).loose).toBe('1d20+1d6 # ataque');
+  });
+
+  it('a die on a comment alone goes before it', () => {
+    expect(addDie(setLoose(EMPTY_TRAY, ':ataque'), 20).loose).toBe('1d20:ataque');
+  });
+
+  it('removeDie, addModifier and the table’s dice keep the comment too', () => {
+    expect(removeDie(setLoose(EMPTY_TRAY, '2d20+5:ataque'), 20).loose).toBe('1d20+5:ataque');
+    expect(addModifier(ataque, 2).loose).toBe('1d20+2:ataque');
+    expect(addCustomDieByCode(ataque, 'F').loose).toBe('1d20+1dF:ataque');
+    expect(removeCustomDie(setLoose(EMPTY_TRAY, '1dF+1:x'), 'F').loose).toBe('+1:x');
+  });
+
+  it('the counts and the modifier read only the formula', () => {
+    const tray = setLoose(EMPTY_TRAY, '2d20+1dF+5:ataque');
+    expect(trayDieCountsOf(tray).get(20)).toBe(2);
+    expect(trayCustomCountsOf(tray).get('f')).toBe(1);
+    expect(trayModifierOf(tray)).toBe(5);
+  });
+
+  it('the formula rolls unlabeled; the comment is the roll’s label', () => {
+    const tray = addDie(ataque, 20);
+    expect(toRollParts(tray, 'normal')).toEqual([{ label: null, expression: '2d20' }]);
+    expect(trayLabelOf(tray)).toBe('ataque');
+  });
+
+  it('without a comment (or an empty one) the label is null', () => {
+    expect(trayLabelOf(setLoose(EMPTY_TRAY, '1d20'))).toBeNull();
+    expect(trayLabelOf(setLoose(EMPTY_TRAY, '1d20:  '))).toBeNull();
+  });
+
+  it('advantage reads the formula: a d20 with a comment takes it', () => {
+    expect(toRollParts(ataque, 'advantage')).toEqual([{ label: null, expression: '2d20kh1' }]);
+    expect(trayAdvantageBlockOf(ataque)).toBeNull();
+  });
+
+  it('chooseMode on a comment alone puts the d20 before it', () => {
+    const choice = { ...EMPTY_TRAY_CHOICE, tray: setLoose(EMPTY_TRAY, ':ataque') };
+    expect(chooseMode(choice, 'advantage').tray.loose).toBe('1d20:ataque');
+  });
+
+  it('a comment alone has nothing to roll', () => {
+    expect(isTrayEmpty(setLoose(EMPTY_TRAY, '# ataque'))).toBe(true);
+  });
+
+  it('an unreadable formula is the problem, not the comment', () => {
+    expect(trayProblemOf(setLoose(EMPTY_TRAY, '1d:ataque'))?.message).toBe(
+      trayProblemOf(setLoose(EMPTY_TRAY, '1d'))?.message,
+    );
+  });
+
+  it('a comment of 40 characters rolls; one of 41 stops the roll', () => {
+    const fits = setLoose(EMPTY_TRAY, `1d20:${'a'.repeat(40)}`);
+    const long = setLoose(EMPTY_TRAY, `1d20:${'a'.repeat(41)}`);
+    expect([isTrayCommentTooLong(fits), isTrayRollable(fits)]).toEqual([false, true]);
+    expect([isTrayCommentTooLong(long), isTrayRollable(long)]).toEqual([true, false]);
+    expect(trayProblemOf(long)).toBeNull();
   });
 });

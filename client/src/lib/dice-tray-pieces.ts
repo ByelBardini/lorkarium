@@ -1,15 +1,17 @@
 import type { SavedRollDto } from '@lorkarium/contracts';
 import { DICE_PARTS_MAX, DiceNotationError, parseDiceExpression } from '@lorkarium/game-core';
 import { savedRollPartsOf, type DiceTray, type TrayPiece } from './dice-tray';
+import { splitRollComment } from './roll-comment';
 
 /** A piece as it is asked for, before it gets its id. */
 export type TrayPieceAsk = Readonly<{ label: string; expression: string }>;
 
-/** How many parts the tray rolls now: the pieces, plus the loose formula when it is not blank.
+/** How many parts the tray rolls now: the pieces, plus the loose formula when it is not blank
+ *  (its comment aside).
  *
  *  Example: `trayPartCountOf(setLoose(EMPTY_TRAY, '1d20')) // 1` */
 export function trayPartCountOf(tray: DiceTray): number {
-  return tray.pieces.length + (tray.loose.trim() === '' ? 0 : 1);
+  return tray.pieces.length + (splitRollComment(tray.loose).expression === '' ? 0 : 1);
 }
 
 /** Whether `count` more parts still fit in one roll (the `dice:roll` takes up to 10).

@@ -96,6 +96,22 @@ describe('DicePanel — the tray', () => {
     expect(lastSent(deps)?.request.parts).toEqual([{ label: null, expression: '2d6+3' }]);
   });
 
+  it('a comment after the formula goes as the roll’s label, the formula unlabeled', async () => {
+    renderDicePanel(deps);
+    await user.type(screen.getByRole('textbox', { name: 'Fórmula' }), '1d20+5:ataque{Enter}');
+    expect(lastSent(deps)?.request).toMatchObject({
+      label: 'ataque',
+      parts: [{ label: null, expression: '1d20+5' }],
+    });
+  });
+
+  it('a comment past 40 characters is refused under the field and "Rolar" stays off', async () => {
+    renderDicePanel(deps);
+    await user.type(screen.getByRole('textbox', { name: 'Fórmula' }), `1d20:${'a'.repeat(41)}`);
+    expect(screen.getByText('Comentário da rolagem: até 40 caracteres.')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Rolar' })).toBeDisabled();
+  });
+
   it('Enter on an unreadable formula sends nothing', async () => {
     renderDicePanel(deps);
     await user.type(screen.getByRole('textbox', { name: 'Fórmula' }), '1d{Enter}');
