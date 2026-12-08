@@ -1,4 +1,5 @@
 import type { CustomDieFaceDto, CustomDieSymbolDto } from '@lorkarium/contracts';
+import { countMarkOf } from '@lorkarium/dice-renderer';
 import { cn } from '@/lib/utils';
 import { faceBackgroundOf, faceTitleOf } from './face-look';
 
@@ -18,12 +19,12 @@ const BOX: Readonly<Record<FaceChipSize, string>> = {
 };
 
 /** One face as the die wears it: the colors of the symbols it gives (the user's colors, by
- *  `style`) in hard 135° bands by weight, as the 3D die paints it; its label and the count (×2)
- *  at half size in the corner, outlined dark to read over any band. Its title reads what it gives.
+ *  `style`) in hard 135° bands by weight, as the 3D die paints it; its label and the count (×2,
+ *  unless the face hides it) at half size in the corner, outlined dark to read over any band. Its title reads what it gives.
  *
  *  Example: `<FaceChip face={die.faces[0]} symbols={catalog.symbols} size="sm" />` */
 export function FaceChip({ face, symbols, size = 'md' }: FaceChipProps): React.JSX.Element {
-  const count = highestCountOf(face);
+  const count = countMarkOf(face);
   return (
     <span
       title={faceTitleOf(face, symbols)}
@@ -41,9 +42,4 @@ export function FaceChip({ face, symbols, size = 'md' }: FaceChipProps): React.J
       )}
     </span>
   );
-}
-
-function highestCountOf(face: CustomDieFaceDto): number {
-  const counts = face.options.flatMap((option) => option.symbols.map((entry) => entry.count));
-  return Math.max(1, ...counts);
 }

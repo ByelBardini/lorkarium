@@ -66,13 +66,15 @@ export const customDieOptionDto = z.strictObject({
 export type CustomDieOptionDto = z.infer<typeof customDieOptionDto>;
 
 /** A face: label, optional image (asset `die_face`) and 0 to 2 options; 2 = a mixed face, the
- *  roller picks one after the result.
+ *  roller picks one after the result. `hidesCount`: no ×2 mark on the face (its label says it);
+ *  absent = shown, as on the faces saved before it.
  *
  *  Example: `customDieFaceDto.parse({ label: '+', imageAssetId: null, options: [{ symbols: [], value: 1 }] })` */
 export const customDieFaceDto = z.strictObject({
   label: z.string().trim().max(CUSTOM_DIE_LABEL_MAX_LENGTH),
   imageAssetId: z.uuid().nullable(),
   options: z.array(customDieOptionDto).max(CUSTOM_DIE_OPTIONS_MAX),
+  hidesCount: z.boolean().optional(),
 });
 export type CustomDieFaceDto = z.infer<typeof customDieFaceDto>;
 

@@ -50,7 +50,8 @@ export interface CustomSymbolInput {
 }
 
 /** A face of a custom die as the catalog sends it: label, optional image asset and 0 to 2
- *  options of symbols with their count and a value (the value plays no part in the drawing).
+ *  options of symbols with their count and a value (the value plays no part in the drawing);
+ *  `hidesCount` drops the count mark.
  *
  *  Example: `{ label: '+', imageAssetId: null, options: [{ symbols: [], value: 1 }] }` */
 export interface CustomFaceInput {
@@ -60,6 +61,7 @@ export interface CustomFaceInput {
     readonly symbols: readonly { readonly symbolId: string; readonly count: number }[];
     readonly value: number | null;
   }[];
+  readonly hidesCount?: boolean;
 }
 
 /** How one face of a custom die is painted: its color bands (`faceColorBandsOf`: each color
