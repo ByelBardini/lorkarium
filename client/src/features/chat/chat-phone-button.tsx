@@ -53,7 +53,9 @@ function TableChatButton({ panel, roomLayout, table }: TableChatButtonProps): Re
           {unread.mark}
         </Button>
       </SheetTrigger>
-      <SheetContent side="bottom" className="h-[70svh] bg-panel px-4 pt-11 pb-4">
+      {/* A plain `h-*` loses to the sheet's own `data-[side=bottom]:h-auto`: the chat grew past
+          the top of a phone and took "Fechar" with it. */}
+      <SheetContent side="bottom" className="bg-panel px-4 pt-11 pb-4 data-[side=bottom]:h-[70svh]">
         <SheetTitle className="sr-only">{CHAT_SHEET_TITLE}</SheetTitle>
         <ChatPanel {...panel} window={phoneWindowOf(panel.window)} />
       </SheetContent>

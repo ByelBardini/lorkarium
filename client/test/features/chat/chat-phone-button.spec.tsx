@@ -130,6 +130,14 @@ describe('ChatPhoneButton', () => {
     expect(chatButton()).toHaveAccessibleDescription('1 mensagem não lida');
   });
 
+  it('the sheet keeps a fixed height, so a long chat never pushes its "Fechar" off the screen', async () => {
+    renderButton();
+    await user.click(chatButton());
+    // jsdom computes no Tailwind: the base sheet's `data-[side=bottom]:h-auto` beats a plain
+    // `h-*` by specificity, so only the same variant holds the height.
+    expect(chatSheet()).toHaveClass('data-[side=bottom]:h-[70svh]');
+  });
+
   it('the sheet has no "Abrir em outra janela": a phone has no other window', async () => {
     renderButton(slot.docked());
     await user.click(chatButton());
