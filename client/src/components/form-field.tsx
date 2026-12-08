@@ -8,7 +8,8 @@ export type FormFieldProps = Readonly<{
   children: React.ReactNode;
 }>;
 
-/** Label, control and the line under it: the error (`<id>-error`, for `aria-describedby`) or a hint.
+/** Label, control and the line under it: the error (`<id>-error`, for `aria-describedby`) or a
+ *  hint (`<id>-hint`).
  *
  *  Example: `<FormField id={id} label="E-mail" error={errors.email}><Input id={id} /></FormField>` */
 export function FormField({ id, label, error, hint, children }: FormFieldProps): React.JSX.Element {
@@ -23,7 +24,11 @@ export function FormField({ id, label, error, hint, children }: FormFieldProps):
           {error}
         </p>
       ) : (
-        hint && <p className="text-[13px] text-placeholder">{hint}</p>
+        hint && (
+          <p id={`${id}-hint`} className="text-[13px] text-placeholder">
+            {hint}
+          </p>
+        )
       )}
     </div>
   );

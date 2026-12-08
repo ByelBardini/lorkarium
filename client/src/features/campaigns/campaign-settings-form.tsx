@@ -1,5 +1,5 @@
 import type { CampaignDetailDto, DrawnCampaignCoverDto } from '@lorkarium/contracts';
-import type { FormEvent } from 'react';
+import { useState, type FormEvent } from 'react';
 import { fallbackCoverOf } from '@/lib/campaign-cover';
 import { useSavedNotice } from '@/lib/unsaved-changes';
 import type { AssetsApi } from '@/services/assets-api';
@@ -108,7 +108,7 @@ function CampaignSettingsForm({
       />
       <ContentSection draft={draft} />
       <AccessSection draft={draft} campaign={campaign} clipboard={clipboard} />
-      <PlayersSection draft={draft} />
+      <PlayersSection draft={draft} formulaRefused={save.formulaRefused} />
       {canDelete && <DangerSection campaignId={campaign.id} campaignName={campaign.name} />}
     </form>
   );
@@ -123,6 +123,8 @@ type SettingsSave = Readonly<{
   saving: boolean;
   justSaved: boolean;
   failureMessage: string | null;
+  /** The server refused the last save and the initiative formula it carried is still the one typed. */
+  formulaRefused: boolean;
   submit: (event: FormEvent<HTMLFormElement>) => void;
 }>;
 
@@ -130,6 +132,7 @@ function useSettingsSave(campaignId: string, draft: SettingsDraft): SettingsSave
   const fetcher = useSettingsFetcher(campaignId);
   const notice = useSavedNotice();
   const failure = settingsFailureOf(fetcher.settled);
+  const [sentFormula, setSentFormula] = useState<string | null>(null);
   useOnSettingsSettled(fetcher.settled, (result) => {
     if (!('done' in result)) return;
     draft.discard();
@@ -137,12 +140,17 @@ function useSettingsSave(campaignId: string, draft: SettingsDraft): SettingsSave
   });
   const submit = (event: FormEvent<HTMLFormElement>): void => {
     event.preventDefault();
-    if (draft.update && !fetcher.busy) fetcher.send({ intent: 'update', input: draft.update });
+    if (!draft.update || fetcher.busy) return;
+    setSentFormula(draft.update.initiativeFormula ?? null);
+    fetcher.send({ intent: 'update', input: draft.update });
   };
+  const formulaRefused =
+    failure?.kind === 'invalid' && sentFormula === draft.values.initiativeFormula;
   return {
     saving: fetcher.busy,
     justSaved: notice.justSaved,
     failureMessage: failure && draft.dirty ? commandFailureMessage(failure) : null,
+    formulaRefused,
     submit,
   };
 }

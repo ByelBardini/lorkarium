@@ -36,6 +36,11 @@ function countOf(count: number, noun: string, none: string): string {
 }
 
 function playersSummary(values: SettingsValues): string {
+  const tokens = tokenKeysSummary(values);
+  return values.playersRollInitiative ? `${tokens} · Iniciativa rolada pelos jogadores` : tokens;
+}
+
+function tokenKeysSummary(values: SettingsValues): string {
   if (!values.playersCreateTokens) return 'Só o mestre cria tokens';
   return values.playersDeleteTokens ? 'Jogadores criam e excluem tokens' : 'Jogadores criam tokens';
 }

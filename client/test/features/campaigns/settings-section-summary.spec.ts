@@ -19,6 +19,8 @@ const VALUES: SettingsValues = {
   password: '',
   playersCreateTokens: false,
   playersDeleteTokens: false,
+  playersRollInitiative: false,
+  initiativeFormula: '1d20',
 };
 
 describe('sectionSummaryOf · general', () => {
@@ -95,6 +97,19 @@ describe('sectionSummaryOf · players', () => {
   it('create and delete on: players create and delete', () => {
     const values = { ...VALUES, playersCreateTokens: true, playersDeleteTokens: true };
     expect(sectionSummaryOf('players', values)).toBe('Jogadores criam e excluem tokens');
+  });
+});
+
+describe('sectionSummaryOf · players · initiative', () => {
+  it('rolled by the players: said after the token keys', () => {
+    expect(sectionSummaryOf('players', { ...VALUES, playersRollInitiative: true })).toBe(
+      'Só o mestre cria tokens · Iniciativa rolada pelos jogadores',
+    );
+  });
+
+  it('with the rule off nothing is said of the initiative', () => {
+    const values = { ...VALUES, playersCreateTokens: true, playersRollInitiative: false };
+    expect(sectionSummaryOf('players', values)).toBe('Jogadores criam tokens');
   });
 });
 
