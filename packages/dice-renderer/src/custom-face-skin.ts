@@ -70,7 +70,11 @@ export interface BandStops {
   readonly edges: readonly number[];
 }
 
-function timesOf(face: CustomFaceInput): number {
+/** The count mark of a face: its largest count (1 = no mark), or none when the face hides it.
+ *
+ *  Example: `countMarkOf({ label: 'S', imageAssetId: null, options: [{ symbols: [{ symbolId, count: 2 }], value: null }] }) // 2` */
+export function countMarkOf(face: CustomFaceInput): number {
+  if (face.hidesCount === true) return 1;
   const counts = face.options.flatMap((option) => option.symbols.map((given) => given.count));
   return Math.max(1, ...counts);
 }
@@ -86,7 +90,7 @@ export function customFaceSkinOf(
   return {
     bands: faceColorBandsOf(face, symbols),
     label: face.label,
-    times: timesOf(face),
+    times: countMarkOf(face),
     imageId: face.imageAssetId,
   };
 }

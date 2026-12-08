@@ -83,6 +83,15 @@ describe('customFaceSkinOf', () => {
     expect(customFaceSkinOf(face, SYMBOLS).times).toBe(2);
   });
 
+  it('a face that hides its count has no mark, whatever it gives', () => {
+    const face = faceOf({
+      hidesCount: true,
+      options: [{ symbols: [{ symbolId: SUCESSO, count: 2 }], value: null }],
+    });
+
+    expect(customFaceSkinOf(face, SYMBOLS).times).toBe(1);
+  });
+
   it('the image of the face passes through as its asset id', () => {
     const face = faceOf({ imageAssetId: VANTAGEM });
 

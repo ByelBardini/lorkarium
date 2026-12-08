@@ -10,6 +10,7 @@ export type {
 } from './dice-roll-input';
 export {
   bandStopsOf,
+  countMarkOf,
   customFaceSkinOf,
   type BandStops,
   type CanvasPoint,
