@@ -9,7 +9,7 @@ const WHOSE = 'É sempre a bandeja de quem está olhando a ficha, na aba Dados d
 export const TRAY_SDK_CALLS: readonly SdkCallDoc[] = [
   {
     signature: 'lorkarium.dice.tray.add({ expression, label? })',
-    summary: `Soma uma parte em "Montar rolagem" sem rolar: buffs, bênçãos, bônus de situação. ${WHOSE} A parte aparece com o nome "<nome do modelo> · <label>" e pode ser tirada pelo ×. Até ${DICE_ROLL_PARTS_MAX} partes por rolagem. Funciona mesmo numa ficha só de leitura. ${PACE}`,
+    summary: `Soma uma parte em "Montar rolagem" sem rolar: buffs, bênçãos, bônus de situação. ${WHOSE} A parte aparece com o nome do label (sem label, o nome do modelo) e pode ser tirada pelo ×. Até ${DICE_ROLL_PARTS_MAX} partes por rolagem. Funciona mesmo numa ficha só de leitura. ${PACE}`,
     params: [
       ['expression', 'a notação da parte, como "1d4" ou "+2"'],
       ['label', 'opcional: o nome da parte, como "Bênção"'],

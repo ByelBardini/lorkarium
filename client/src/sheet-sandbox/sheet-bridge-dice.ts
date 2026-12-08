@@ -94,9 +94,9 @@ export type SheetRollTarget = Readonly<{
   diceAspect: () => number;
 }>;
 
-/** Rolls the sheet's one part under its full label and answers once the dice settle.
+/** Rolls the sheet's one part under its label and answers once the dice settle.
  *
- *  Example: `await rollForSheet(target, request, 'Ficha Tormenta · Ataque')` */
+ *  Example: `await rollForSheet(target, request, 'Ataque')` */
 export async function rollForSheet(
   target: SheetRollTarget,
   request: Extract<SheetFrameRequestDto, { type: 'dice.roll' }>,
@@ -111,11 +111,14 @@ export async function rollForSheet(
   return { ok: true, value: sheetRollOf(result) };
 }
 
-/** The label of a roll from the sheet, cut to what `dice:roll` takes.
+/** The label of a roll (or tray piece) from the sheet, cut to what `dice:roll` takes: the
+ *  sheet's own label alone, the template name only when the sheet gave none. The history
+ *  already says who rolled; "<template> · " in front only buried the label.
  *
- *  Example: `sheetRollLabelOf('Ficha Tormenta', 'Ataque') // 'Ficha Tormenta · Ataque'` */
+ *  Example: `sheetRollLabelOf('Ficha Tormenta', 'Ataque') // 'Ataque'` */
 export function sheetRollLabelOf(templateName: string, label: string | null | undefined): string {
-  const full = label ? `${templateName} · ${label}` : templateName;
+  const own = label?.trim();
+  const full = own ? own : templateName;
   if (full.length <= DICE_ROLL_LABEL_MAX_LENGTH) return full;
   return `${full.slice(0, DICE_ROLL_LABEL_MAX_LENGTH - 1).trimEnd()}…`;
 }

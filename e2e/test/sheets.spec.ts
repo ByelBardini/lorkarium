@@ -26,7 +26,8 @@ function historyOf(page: Page): Locator {
 async function expectSheetRollOn(page: Page): Promise<void> {
   await showRoomTab(page, 'Dados');
   const newest = historyOf(page).first();
-  await expect(newest).toContainText('Ficha Tormenta · Ataque');
+  await expect(newest).toContainText('· Ataque');
+  await expect(newest).not.toContainText('Ficha Tormenta');
   // The starter rolls 1d20+5: "…" while the dice fly, then a total.
   await expect(newest.getByTestId('roll-total')).toHaveText(/^\d+$/, { timeout: 30_000 });
   const total = Number(await newest.getByTestId('roll-total').textContent());
@@ -63,7 +64,7 @@ test('Ana makes a sheet on Lyra; Bia takes 5 PV, rolls the attack and keeps For�
   await openCard(admin, 'Lyra');
   await expect(cardOf(admin, 'Lyra')).toContainText('5 / 10');
 
-  // "Rolar ataque" is the `dice:roll` of Bia, labelled "<template> · Ataque", for both.
+  // "Rolar ataque" is the `dice:roll` of Bia, labelled "Ataque", for both.
   await sheet.getByRole('button', { name: 'Rolar ataque' }).click();
   await expectSheetRollOn(admin);
   // An open sheet takes the board and the side panel: Bia goes back to the grid to see the tray.
@@ -130,14 +131,14 @@ test('a sheet sums two buffs to Bia’s tray, the "Dados" rail counts them and t
   await showRoomTab(bia, 'Dados');
   await expect(
     bia.getByRole('list', { name: 'Partes na rolagem' }).getByRole('listitem'),
-  ).toHaveText(['Ficha buffs · Bênção · 1d4', 'Ficha buffs · Flanco · +2']);
+  ).toHaveText(['Bênção · 1d4', 'Flanco · +2']);
 
   await bia.getByRole('button', { name: 'Abrir a ficha de Lyra' }).click();
   await sheetFrameOf(bia, sheetName).getByRole('button', { name: 'Rolar a bandeja' }).click();
   await showRoomTab(admin, 'Dados');
   const newest = historyOf(admin).first();
-  await expect(newest).toContainText('Ficha buffs · Bênção');
-  await expect(newest).toContainText('Ficha buffs · Flanco');
+  await expect(newest).toContainText('Bênção');
+  await expect(newest).toContainText('Flanco');
   await expect(newest.getByTestId('roll-total')).toHaveText(/^\d+$/, { timeout: 30_000 });
   const total = Number(await newest.getByTestId('roll-total').textContent());
   expect(total).toBeGreaterThanOrEqual(3);

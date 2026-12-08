@@ -267,7 +267,7 @@ if (created) console.info('O personagem ganhou a barra Fôlego');`,
   },
   {
     signature: 'lorkarium.dice.roll({ expression, label?, visibility? })',
-    summary: `Rola os dados 3D para a mesa. O rótulo sai como "<nome do modelo> · <label>" (até ${DICE_ROLL_LABEL_MAX_LENGTH} caracteres). visibility: 'public' (padrão, todos veem) ou 'masters' (só os mestres). O resultado aparece no histórico de dados e volta para a ficha quando os dados param na mesa.`,
+    summary: `Rola os dados 3D para a mesa. O rótulo sai como o label, ou o nome do modelo sem label (até ${DICE_ROLL_LABEL_MAX_LENGTH} caracteres). visibility: 'public' (padrão, todos veem) ou 'masters' (só os mestres). O resultado aparece no histórico de dados e volta para a ficha quando os dados param na mesa.`,
     params: [
       ['expression', `a notação, como "1d20+5" (até ${DICE_EXPRESSION_MAX_LENGTH} caracteres)`],
       ['label', 'opcional: o nome da rolagem, como "Ataque"'],
