@@ -49,6 +49,21 @@ describe('RealtimeCombatCommands', () => {
     ],
     ['combat:end', () => commands.endCombat(VHARN_GRID), {}],
     [
+      'combat:rollInitiative',
+      () =>
+        commands.rollInitiative(VHARN_GRID, [
+          { combatantId: KAEL, modifier: '5+1d6' },
+          { combatantId: LOBO, modifier: '' },
+        ]),
+      {
+        rolls: [
+          { combatantId: KAEL, modifier: '5+1d6' },
+          { combatantId: LOBO, modifier: '' },
+        ],
+      },
+    ],
+    ['combat:beginRounds', () => commands.beginRounds(VHARN_GRID), {}],
+    [
       'combat:addCombatants',
       () => commands.addCombatants(VHARN_GRID, [{ name: 'Covil', tokenIds: [], initiative: null }]),
       { entries: [{ name: 'Covil', tokenIds: [], initiative: null }] },
@@ -181,6 +196,28 @@ describe('RealtimeCombatCommands', () => {
     const result = commands.setConditionRounds(VHARN_GRID, KAEL, LOBO, 2);
     await transport.timeOutAck('condition:setRounds');
     expect(await result).toEqual({ ok: false, failure: 'offline' });
+  });
+
+  it.each([
+    ['INITIATIVE_ALREADY_SET', 'initiative_already_set'],
+    ['INVALID_INITIATIVE', 'invalid_initiative'],
+    ['ROLLING_INITIATIVE', 'rolling_initiative'],
+    ['INITIATIVE_PHASE_OVER', 'initiative_phase_over'],
+    ['INVALID_DICE_EXPRESSION', 'invalid_dice_expression'],
+  ])('combat:rollInitiative refused with %s is %s', async (code, failure) => {
+    const result = commands.rollInitiative(VHARN_GRID, [{ combatantId: KAEL, modifier: '' }]);
+    await transport.answerAck(
+      { ok: false, error: { code, message: 'x' } },
+      'combat:rollInitiative',
+    );
+    expect(await result).toEqual({ ok: false, failure });
+  });
+
+  it('a RATE_LIMITED refusal keeps how many seconds to wait', async () => {
+    const result = commands.rollInitiative(VHARN_GRID, [{ combatantId: KAEL, modifier: '' }]);
+    const error = { code: 'RATE_LIMITED', message: 'x', retryAfterSeconds: 2 };
+    await transport.answerAck({ ok: false, error }, 'combat:rollInitiative');
+    expect(await result).toEqual({ ok: false, failure: 'rate_limited', retryAfterSeconds: 2 });
   });
 
   it('condition:setStacks refused with INVALID_STACKS is invalid_stacks', async () => {

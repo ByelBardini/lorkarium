@@ -3,8 +3,10 @@ import { ArrowDownIcon, ArrowUpIcon, SparklesIcon } from 'lucide-react';
 import { memo, useState } from 'react';
 import type { StoreApi } from 'zustand/vanilla';
 import { Button } from '@/components/ui/button';
+import { useTableInitiativeRules } from '@/features/board/table-initiative-rules';
 import { TokenLine } from '@/features/tokens/token-line';
 import type { TrackerRow } from '@/lib/combat-rows';
+import { canRollInitiative, canTypeInitiative } from '@/lib/initiative-rolls';
 import { cn } from '@/lib/utils';
 import { useBoardInteraction, type BoardInteractionStore } from '@/stores/board-interaction-store';
 import { CombatantActionsMenu } from './combatant-actions-menu';
@@ -12,6 +14,8 @@ import { CombatantGroupRow } from './combatant-group-row';
 import { CombatantNameField } from './combatant-name-field';
 import { initiativeText } from './combat-view';
 import { InitiativeField } from './initiative-field';
+import { InitiativeRollButton } from './initiative-roll-button';
+import { rollOneInitiative } from './initiative-roll-command';
 
 export type CombatantRowProps = TrackerRow &
   Readonly<{
@@ -29,7 +33,8 @@ export type CombatantRowProps = TrackerRow &
 
 /** One initiative entry of the tracker: the initiative box (gold on the turn), then the token
  *  (face, name, who plays it, first bar, conditions), a foldable group, or the label of an entry
- *  without token; ↑/↓ within a tie and the master's menu at the end.
+ *  without token; the dice of whoever may roll it, ↑/↓ within a tie and the master's menu at the
+ *  end.
  *
  *  A `memo` over `sameRowProps`: a change of one entry, or of the selection, renders only its row.
  *
@@ -63,6 +68,7 @@ export const CombatantRow = memo(function CombatantRow(
           <EntryBody {...props} />
         )}
       </div>
+      {!readOnly && <EntryRoll {...props} />}
       {isMaster && (
         <MasterActions {...props} disabled={readOnly} onRename={() => setRenaming(true)} />
       )}
@@ -125,9 +131,11 @@ function soloTokenOf(
   return name === null && tokenIds.length === 1 ? seen[0] : undefined;
 }
 
+// With the table rolling, a player reads the box: the value only comes from the roll.
 function EntryInitiative(props: CombatantRowProps & Readonly<{ disabled: boolean }>) {
-  const { combatant, label, current, canRun, disabled, interaction } = props;
-  if (!canRun) {
+  const { combatant, label, current, canRun, disabled, interaction, isMaster } = props;
+  const { playersRoll } = useTableInitiativeRules();
+  if (!canRun || !canTypeInitiative(combatant, props.tokens, { isMaster, playersRoll })) {
     return (
       <span
         className={cn(
@@ -148,6 +156,20 @@ function EntryInitiative(props: CombatantRowProps & Readonly<{ disabled: boolean
       current={current}
       disabled={disabled}
       onCommit={(value) => send((c, id) => c.setInitiative(id, combatant.id, value))}
+    />
+  );
+}
+
+function EntryRoll(props: CombatantRowProps): React.JSX.Element | null {
+  const { combatant, label, tokens, isMaster, interaction } = props;
+  const { playersRoll, formula } = useTableInitiativeRules();
+  if (!canRollInitiative(combatant, tokens, { isMaster, playersRoll })) return null;
+  return (
+    <InitiativeRollButton
+      name={label}
+      formula={formula}
+      disabled={false}
+      onRoll={(modifier) => rollOneInitiative(interaction, { combatantId: combatant.id, modifier })}
     />
   );
 }

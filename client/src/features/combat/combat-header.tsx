@@ -1,4 +1,4 @@
-import type { TokenDto } from '@lorkarium/contracts';
+import type { SessionMemberDto, TokenDto } from '@lorkarium/contracts';
 import { SwordsIcon } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import type { StoreApi } from 'zustand/vanilla';
@@ -17,12 +17,17 @@ import { useBoard, type BoardStore } from '@/stores/board-store';
 import { CombatMenu } from './combat-menu';
 import { combatSummaryOf, type CombatSummary } from './combat-view';
 import { EndCombatConfirm } from './end-combat-confirm';
+import { InitiativePhaseControls, InitiativePhaseTitle } from './initiative-phase-controls';
 import { TurnControls } from './turn-controls';
+
+const NO_MEMBERS: readonly SessionMemberDto[] = [];
 
 export type CombatHeaderProps = Readonly<{
   board: StoreApi<BoardStore>;
   interaction: StoreApi<BoardInteractionStore>;
   isMaster: boolean;
+  /** The table's members: who is a player, for "Rolar NPCs" (none: every token is an NPC). */
+  members?: readonly SessionMemberDto[];
   /** "Iniciar combate": the panel opens the preparation. */
   onPrepare: () => void;
   /** "Adicionar ao combate": the preparation of who is out. */
@@ -35,7 +40,8 @@ export type CombatHeaderProps = Readonly<{
 
 /** The top of the combat tab: out of combat, how many tokens the scene has and the master's
  *  "Iniciar combate"; in combat, the round, whose turn it is, the "⋯" of the master, the turn
- *  buttons and who comes next.
+ *  buttons and who comes next; while the table rolls initiative, "Rolando iniciativa", how many
+ *  are missing and the master's "Começar rodada 1" and "Rolar NPCs" in place of the turn.
  *
  *  Example: `<CombatHeader board={board} interaction={interaction} isMaster onPrepare={prepare} onAdd={add} onTokenless={form} />` */
 export function CombatHeader(props: CombatHeaderProps): React.JSX.Element {
@@ -101,8 +107,14 @@ function InCombat(props: InCombatProps) {
   return (
     <section aria-label="Combate em andamento" className="flex flex-col gap-3">
       <div className="flex items-center gap-3">
-        <RoundBox round={combat.round} />
-        <TurnName label={summary.currentLabel} />
+        {combat.rollingInitiative ? (
+          <InitiativePhaseTitle combat={combat} />
+        ) : (
+          <>
+            <RoundBox round={combat.round} />
+            <TurnName label={summary.currentLabel} />
+          </>
+        )}
         {isMaster && (
           <CombatMenu
             disabled={readOnly}
@@ -120,15 +132,27 @@ function InCombat(props: InCombatProps) {
           onCancel={() => setConfirming(false)}
         />
       )}
-      <TurnControls
-        combat={combat}
-        seenTokens={props.seen}
-        isMaster={isMaster}
-        canPass={canPass}
-        readOnly={readOnly}
-        onNext={() => void (from && send((c, id) => c.nextTurn(id, from)))}
-        onPrevious={() => void (from && send((c, id) => c.previousTurn(id, from)))}
-      />
+      {combat.rollingInitiative ? (
+        isMaster && (
+          <InitiativePhaseControls
+            combat={combat}
+            tokens={props.tokens}
+            members={props.members ?? NO_MEMBERS}
+            interaction={interaction}
+            readOnly={readOnly}
+          />
+        )
+      ) : (
+        <TurnControls
+          combat={combat}
+          seenTokens={props.seen}
+          isMaster={isMaster}
+          canPass={canPass}
+          readOnly={readOnly}
+          onNext={() => void (from && send((c, id) => c.nextTurn(id, from)))}
+          onPrevious={() => void (from && send((c, id) => c.previousTurn(id, from)))}
+        />
+      )}
       {props.recap}
     </section>
   );

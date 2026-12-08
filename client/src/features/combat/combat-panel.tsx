@@ -49,6 +49,7 @@ export function CombatPanel(props: CombatPanelProps): React.JSX.Element {
   const [mode, setMode] = useState<PanelMode>('idle');
   const inCombat = useBoard(table.board, (state) => state.board?.combat != null);
   const recap = useCombatRecap(table.board, interaction);
+  const members = useTablePresence(table.presence, (current) => current.members);
   const shown = shownModeOf(mode, inCombat);
   if (shown === 'start' || shown === 'add') {
     return <PanelPrep {...props} mode={shown} onDone={() => setMode('idle')} />;
@@ -63,6 +64,7 @@ export function CombatPanel(props: CombatPanelProps): React.JSX.Element {
         board={table.board}
         interaction={interaction}
         isMaster={isMaster}
+        members={members}
         onPrepare={() => setMode('start')}
         onAdd={() => setMode('add')}
         onTokenless={() => setMode('tokenless')}

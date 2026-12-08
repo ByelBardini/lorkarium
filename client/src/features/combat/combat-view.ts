@@ -61,6 +61,21 @@ export function initiativeText(value: number | null): string {
   return value === null ? '—' : signedText(value);
 }
 
+/** How many entries still have to roll: "Faltam 2", "Falta 1" or "Todos rolaram".
+ *
+ *  Example: `missingInitiativeText(missingInitiativeCount(combat)) // 'Faltam 2'` */
+export function missingInitiativeText(count: number): string {
+  if (count === 0) return 'Todos rolaram';
+  return count === 1 ? 'Falta 1' : `Faltam ${count}`;
+}
+
+/** What the status says once "Rolar NPCs" was confirmed (the totals show in the rows).
+ *
+ *  Example: `npcRollDoneText(2) // '2 NPCs rolados.'` */
+export function npcRollDoneText(count: number): string {
+  return count === 1 ? '1 NPC rolado.' : `${count} NPCs rolados.`;
+}
+
 export const END_COMBAT_QUESTION = 'Encerrar o combate?';
 export const END_COMBAT_DETAIL =
   'PV, barras e condições ficam como estão. A ordem de iniciativa e a contagem de rodadas somem.';

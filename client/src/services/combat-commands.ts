@@ -3,6 +3,7 @@ import {
   type CombatEntryInput,
   type ConditionColorDto,
   type DefineConditionCommandDto,
+  type InitiativeRollDto,
   type RegroupTargetDto,
 } from '@lorkarium/contracts';
 import type {
@@ -78,6 +79,14 @@ export interface CombatCommands extends ConditionCatalogCommands {
   ): Promise<BoardCommandResult>;
   startCombat(scope: BoardScope, entries: readonly CombatEntryInput[]): Promise<BoardCommandResult>;
   endCombat(scope: BoardScope): Promise<BoardCommandResult>;
+  /** The server rolls the table formula plus each modifier and stores the totals (one dice
+   *  bucket token for the whole batch: "Rolar NPCs" goes in one command). */
+  rollInitiative(
+    scope: BoardScope,
+    rolls: readonly InitiativeRollDto[],
+  ): Promise<BoardCommandResult>;
+  /** Ends the "Rolando iniciativa" phase: the turn goes to the highest (master). */
+  beginRounds(scope: BoardScope): Promise<BoardCommandResult>;
   addCombatants(
     scope: BoardScope,
     entries: readonly CombatEntryInput[],
@@ -219,6 +228,18 @@ export class RealtimeCombatCommands implements CombatCommands {
     entries: readonly CombatEntryInput[],
   ): Promise<BoardCommandResult> {
     return this.send(BOARD_EVENTS.addCombatants, scope, { entries: [...entries] });
+  }
+
+  rollInitiative(
+    scope: BoardScope,
+    rolls: readonly InitiativeRollDto[],
+  ): Promise<BoardCommandResult> {
+    const copies = rolls.map(({ combatantId, modifier }) => ({ combatantId, modifier }));
+    return this.send(BOARD_EVENTS.rollInitiative, scope, { rolls: copies });
+  }
+
+  beginRounds(scope: BoardScope): Promise<BoardCommandResult> {
+    return this.send(BOARD_EVENTS.beginRounds, scope, {});
   }
 
   removeCombatant(scope: BoardScope, combatantId: string): Promise<BoardCommandResult> {

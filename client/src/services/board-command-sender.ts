@@ -44,6 +44,11 @@ export type BoardFailureCode =
   | 'turn_changed'
   | 'combat_active'
   | 'combat_inactive'
+  | 'initiative_already_set'
+  | 'invalid_initiative'
+  | 'rolling_initiative'
+  | 'initiative_phase_over'
+  | 'invalid_dice_expression'
   | 'name_taken'
   | 'invalid_stacks'
   | 'cycle_not_found'
@@ -63,10 +68,11 @@ export type BoardFailureCode =
 export type BoardCommandFailure = BoardFailureCode | PlanLimitFailure;
 
 /** `createdIds` only on a creating command (`createTokens`, `createDrawings`, `createEffectAreas`, `eraseWallSegment`,
- *  `createWalls`, `createLights`): the ids the server gave, in the order sent. */
+ *  `createWalls`, `createLights`): the ids the server gave, in the order sent. `retryAfterSeconds`
+ *  only when the server said how long to wait (a bucket refusal). */
 export type BoardCommandResult =
   | Readonly<{ ok: true; version: number; createdIds?: readonly string[] }>
-  | Readonly<{ ok: false; failure: BoardCommandFailure }>;
+  | Readonly<{ ok: false; failure: BoardCommandFailure; retryAfterSeconds?: number }>;
 
 /** The raw ack of a command, or that none came in time (a command with an ack of its own). */
 export type CommandAnswer =
@@ -135,6 +141,11 @@ const FAILURE_BY_CODE: Readonly<Record<string, BoardFailureCode>> = {
   INVALID_BODY: 'invalid',
   INVALID_CONTROLLER: 'invalid',
   RATE_LIMITED: 'rate_limited',
+  INITIATIVE_ALREADY_SET: 'initiative_already_set',
+  INVALID_INITIATIVE: 'invalid_initiative',
+  ROLLING_INITIATIVE: 'rolling_initiative',
+  INITIATIVE_PHASE_OVER: 'initiative_phase_over',
+  INVALID_DICE_EXPRESSION: 'invalid_dice_expression',
   UNAUTHENTICATED: 'unauthenticated',
 };
 
@@ -204,7 +215,10 @@ function resultOf(answer: unknown): BoardCommandResult {
     const { version, createdIds } = parsed.data;
     return createdIds ? { ok: true, version, createdIds } : { ok: true, version };
   }
-  return { ok: false, failure: ackFailureOf(parsed.data.error) };
+  const { error } = parsed.data;
+  const failure = ackFailureOf(error);
+  if (!error.retryAfterSeconds) return { ok: false, failure };
+  return { ok: false, failure, retryAfterSeconds: error.retryAfterSeconds };
 }
 
 /** The failure of a refused ack: the plan's own (with its `planLimit`), or the code's.

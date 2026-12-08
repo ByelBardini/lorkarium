@@ -1,11 +1,15 @@
+import { initiativeExpressionOf } from '@lorkarium/game-core';
 import { describe, expect, it } from 'vitest';
 import {
   addPlayersNotice,
   boardCommandFailureMessage,
   connectionStatusLine,
   deleteSelectionQuestion,
+  initiativeModifierMessage,
+  initiativeRollFailureMessage,
   keptTokensNotice,
   movedAnnouncement,
+  npcRollFailureMessage,
   pingAnnouncement,
   resizedAnnouncement,
   roleChangedNotice,
@@ -161,5 +165,68 @@ describe('keptTokensNotice', () => {
     [2, '2 tokens que não são seus ficam.'],
   ])('%i kept reads "%s"', (count, text) => {
     expect(keptTokensNotice(count)).toBe(text);
+  });
+});
+
+describe('initiative refusals', () => {
+  it.each([
+    ['initiative_already_set', 'Essa iniciativa já foi rolada.'],
+    ['rolling_initiative', 'A mesa ainda está rolando iniciativa.'],
+    ['initiative_phase_over', 'A rodada 1 já começou.'],
+    ['invalid_initiative', 'O total da iniciativa passou de ±999.'],
+    ['invalid_dice_expression', 'Modificador ilegível: confira a notação, por exemplo 5+1d6.'],
+  ] as const)('%s reads "%s"', (failure, text) => {
+    expect(tokenCommandFailureMessage(failure)).toBe(text);
+  });
+
+  it('a roll refused by the bucket says how long to wait', () => {
+    expect(initiativeRollFailureMessage('rate_limited', 2)).toBe(
+      'Muitas rolagens seguidas. Tente de novo em 2 s.',
+    );
+  });
+
+  it('a bucket refusal without the wait reads the general sentence', () => {
+    expect(initiativeRollFailureMessage('rate_limited')).toBe(
+      'Muitas ações seguidas. Espere um instante.',
+    );
+  });
+
+  it('"Rolar NPCs" refused names what did not pass', () => {
+    expect(npcRollFailureMessage('rate_limited', 2)).toBe(
+      'Não deu para rolar os NPCs: muitas rolagens seguidas. Tente de novo em 2 s.',
+    );
+  });
+});
+
+describe('initiativeModifierMessage', () => {
+  const refusalOf = (modifier: string): unknown => {
+    try {
+      initiativeExpressionOf('1d20', modifier);
+    } catch (error) {
+      return error;
+    }
+    throw new Error(`modifier '${modifier}' was accepted: expected a refusal`);
+  };
+
+  it('an unreadable modifier reads "Modificador ilegível:" and the reason', () => {
+    expect(initiativeModifierMessage(refusalOf('5+d'))).toMatch(/^Modificador ilegível: .+/);
+  });
+
+  it('a table die says only numbered dice go in', () => {
+    expect(initiativeModifierMessage(refusalOf('1dF'))).toBe(
+      'O modificador só leva dados numerados e números: nada de dado da mesa.',
+    );
+  });
+
+  it('a modifier past 100 characters names the ceiling', () => {
+    expect(initiativeModifierMessage(refusalOf('1'.repeat(101)))).toBe(
+      'O modificador pode ter no máximo 100 caracteres.',
+    );
+  });
+
+  it('anything but a notation error goes on up', () => {
+    const boom = new TypeError('boom');
+
+    expect(() => initiativeModifierMessage(boom)).toThrow(boom);
   });
 });
