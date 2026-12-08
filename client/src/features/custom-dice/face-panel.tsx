@@ -82,8 +82,9 @@ export type FacePanelProps = Readonly<{
 }>;
 
 /** The chosen face: label, value and image on top, then what it gives ("Dá": the table's symbols
- *  as toggles, each pressed one with its count 1–9), the "Face mista" switch and, mixed, what the
- *  other option gives ("Ou dá") with its own value.
+ *  as toggles, each pressed one with its count 1–9), the switch of its ×2 mark (only when some
+ *  count passes 1), the "Face mista" switch and, mixed, what the other option gives ("Ou dá")
+ *  with its own value.
  *
  *  Example: `<FacePanel key={selected} face={draft.faces[selected]} index={selected} symbols={symbols} images={images} onChange={setFace} />` */
 export function FacePanel({
@@ -109,6 +110,7 @@ export function FacePanel({
         symbols={symbols}
         onChange={setOption(0)}
       />
+      <CountMarkSwitch face={face} onChange={onChange} />
       <div className="flex items-center gap-3">
         <Switch
           id={mixedId}
@@ -135,6 +137,30 @@ export function FacePanel({
         </>
       )}
     </section>
+  );
+}
+
+type CountMarkSwitchProps = Readonly<{
+  face: CustomDieFaceDto;
+  onChange: (face: CustomDieFaceDto) => void;
+}>;
+
+// Off, the label alone says what the face is worth ("x2"); the count still counts.
+function CountMarkSwitch({ face, onChange }: CountMarkSwitchProps): React.JSX.Element | null {
+  const id = useId();
+  const counts = face.options.flatMap((option) => option.symbols.map((entry) => entry.count));
+  if (!counts.some((count) => count > 1)) return null;
+  return (
+    <div className="flex items-center gap-3">
+      <Switch
+        id={id}
+        checked={face.hidesCount !== true}
+        onCheckedChange={(on) => onChange({ ...face, hidesCount: !on })}
+      />
+      <Label htmlFor={id} className="text-sm">
+        Mostrar a quantidade (×2) na face
+      </Label>
+    </div>
   );
 }
 

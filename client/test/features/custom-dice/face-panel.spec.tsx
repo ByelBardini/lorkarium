@@ -59,6 +59,22 @@ describe('FacePanel', () => {
     expect(screen.getByRole('button', { name: 'Menos um Sucesso' })).toBeEnabled();
   });
 
+  it('a face giving 2 can hide its ×2, and show it again', async () => {
+    const { seen } = renderPanel(LORK.faces[1]!);
+    const shown = screen.getByRole('switch', { name: /Mostrar a quantidade/ });
+    expect(shown).toBeChecked();
+    await userEvent.click(shown);
+    expect(seen.face.hidesCount).toBe(true);
+    expect(screen.getByRole('switch', { name: /Mostrar a quantidade/ })).not.toBeChecked();
+    await userEvent.click(screen.getByRole('switch', { name: /Mostrar a quantidade/ }));
+    expect(seen.face.hidesCount).toBe(false);
+  });
+
+  it('a face that gives no more than 1 of each symbol has no ×2 to hide', () => {
+    renderPanel(LORK.faces[2]!);
+    expect(screen.queryByRole('switch', { name: /Mostrar a quantidade/ })).toBeNull();
+  });
+
   it('a mixed face has its second option, with its own value', async () => {
     const { seen } = renderPanel(LORK.faces[3]!);
     const other = screen.getByRole('group', { name: 'Ou dá' });

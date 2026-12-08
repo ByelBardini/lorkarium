@@ -36,6 +36,13 @@ describe('FaceChip', () => {
     expect(screen.getByTitle('2 Sucesso')).toHaveTextContent('B×2');
   });
 
+  it('a face that hides its count shows only its label, even giving 2', () => {
+    render(
+      <FaceChip face={{ ...LORK.faces[1]!, label: 'x2', hidesCount: true }} symbols={SYMBOLS} />,
+    );
+    expect(screen.getByTitle('2 Sucesso')).toHaveTextContent(/^x2$/);
+  });
+
   it('a face with no symbol shows no count', () => {
     render(<FaceChip face={FATE.faces[0]!} symbols={SYMBOLS} />);
     expect(screen.getByTitle('Vale 1')).toHaveTextContent(/^\+$/);
