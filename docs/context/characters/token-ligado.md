@@ -25,16 +25,16 @@ Detalhe do hub [`../characters.md`](../characters.md). O token ligado é compost
 
 ## Escritas compartilhadas vão ao personagem
 
-| Comando                                                               | Vai ao personagem (`character:changed`, versão dos personagens)                    | Fica no token (evento do grid)                     |
-| --------------------------------------------------------------------- | ---------------------------------------------------------------------------------- | -------------------------------------------------- |
-| `token:adjustBar`                                                     | a barra (as barras compostas são as do personagem)                                 | — (o grid não soma)                                |
-| `token:update`                                                        | nome, iniciais, lado, imagem, borda, enquadramento, aura, barras, controle, formas | tamanho, inverter, visão, cone, luz e forma vista  |
-| `token:restyleMany`                                                   | imagem, borda, enquadramento, abatido, aura                                        | inverter e `lightLit` (o solto leva o estilo todo) |
-| `token:setForm`                                                       | a imagem, a borda e o enquadramento da forma                                       | a forma vista e a caixa (`token:formChanged`)      |
-| `token:move`/`moveMany`/`dragMany`/`faceMany`/`resizeMany`/`setLayer` | —                                                                                  | tudo (o controle vem composto do personagem)       |
-| `sheet:adjustBar` de ficha num token solto                            | —                                                                                  | a barra, pelo `token:adjustBar` do grid            |
-| `sheet:adjustBar` de ficha do personagem (Fase 9)                     | a barra, pelo `character:adjustBar` ([`fichas.md`](fichas.md))                     | —                                                  |
-| `condition:*`, `combat:nextTurn`                                      | as condições (Fase 7, [`condicoes.md`](condicoes.md))                              | a do solto                                         |
+| Comando                                                                         | Vai ao personagem (`character:changed`, versão dos personagens)                    | Fica no token (evento do grid)                     |
+| ------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------- | -------------------------------------------------- |
+| `token:adjustBar`                                                               | a barra (as barras compostas são as do personagem)                                 | — (o grid não soma)                                |
+| `token:update`                                                                  | nome, iniciais, lado, imagem, borda, enquadramento, aura, barras, controle, formas | tamanho, inverter, visão, cone, luz e forma vista  |
+| `token:restyleMany`                                                             | imagem, borda, enquadramento, abatido, aura                                        | inverter e `lightLit` (o solto leva o estilo todo) |
+| `token:setForm`                                                                 | a imagem, a borda e o enquadramento da forma                                       | a forma vista e a caixa (`token:formChanged`)      |
+| `token:move`/`moveMany`/`dragMany`/`faceMany`/`resizeMany`/`setLayer`/`restack` | —                                                                                  | tudo (o controle vem composto do personagem)       |
+| `sheet:adjustBar` de ficha num token solto                                      | —                                                                                  | a barra, pelo `token:adjustBar` do grid            |
+| `sheet:adjustBar` de ficha do personagem (Fase 9)                               | a barra, pelo `character:adjustBar` ([`fichas.md`](fichas.md))                     | —                                                  |
+| `condition:*`, `combat:nextTurn`                                                | as condições (Fase 7, [`condicoes.md`](condicoes.md))                              | a do solto                                         |
 
 - `token:update` ligado: `withShownForm` decide a forma vista sobre o token composto (imagem nova, tamanho novo ou forma tirada da lista → sem forma) → `splitUpdate(update)` (as três colunas do enquadramento vão no `look`) → `{ shared: { look, bars, controllerIds, forms? }, own: { fields } }` → `characters.update` + `replaceBars` + `replaceControllers` + `replaceForms` (com `forms`) → `tokens.updateFields(token, fields)`. Publica `character:changed` (personagem relido) e `token:updated` do grid (token composto). Ack = versão do grid.
 - `token:adjustBar` ligado: `requireControl` pelo controle composto → `characters.setBarValues` → relê → só `character:changed`; ack = versão dos personagens.

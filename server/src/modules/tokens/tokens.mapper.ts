@@ -60,7 +60,7 @@ export function toTokenDto(
   conditions: readonly ActiveConditionDto[] = [],
 ): TokenDto {
   const { id, name, initials, side, width, height, col, row: tokenRow, layer } = row.token;
-  const { imageAssetId, frame, flipX, flipY, facing, defeated, sightAngle } = row.token;
+  const { stackOrder, imageAssetId, frame, flipX, flipY, facing, defeated, sightAngle } = row.token;
   const bars = row.bars.filter((bar) => audience === 'privileged' || bar.visibility === 'everyone');
   return {
     id,
@@ -72,6 +72,7 @@ export function toTokenDto(
     col,
     row: tokenRow,
     layer,
+    stackOrder,
     controllerIds: [...row.controllerIds],
     imageAssetId,
     frame,

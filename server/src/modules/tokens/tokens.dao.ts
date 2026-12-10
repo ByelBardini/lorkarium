@@ -64,6 +64,9 @@ export type NewTokenRow = Readonly<{
 /** Where one token of a group lands. */
 export type TokenMovePo = Readonly<{ tokenId: string; col: number; row: number }>;
 
+/** Where one token of a group lands in the pile. */
+export type TokenStackPo = Readonly<{ tokenId: string; stackOrder: number }>;
+
 /** Where one token of a group looks. */
 export type TokenFacingPo = Readonly<{ tokenId: string; facing: number }>;
 export type TokenBoxPo = Readonly<{
@@ -98,6 +101,14 @@ export type TokenControlPo = Readonly<{
   controllerIds: string[];
   characterId: string | null;
   hidden: boolean;
+}>;
+
+/** A token as the stacking command reads it: its box and layer, who controls it (a linked one,
+ *  its character's controllers) and the patrol it walks. */
+export type StackTokenPo = Readonly<{
+  token: TokenPo;
+  controllerIds: readonly string[];
+  patrol: TokenPatrolPo | null;
 }>;
 
 /** A hidden token of a scene as the veil needs it: who sees it, where its light shines from and
@@ -302,6 +313,21 @@ export class TokensDao {
     return written.map(({ id }) => id);
   }
 
+  /** Every token of the scene as the stacking command reads it, in one query. */
+  async stackOfScene(sceneId: string): Promise<StackTokenPo[]> {
+    const found = await this.db
+      .select({ token: tokens, controllerIds: HOLDER_CONTROLLER_IDS, patrol: PATROL_OF_TOKEN })
+      .from(tokens)
+      .where(eq(tokens.sceneId, sceneId));
+    return found.map((row) => ({ ...row, patrol: patrolPoOf(row.patrol) }));
+  }
+
+  /** One `UPDATE` for the group; a token of another scene in it keeps its place (§2.6). */
+  async restack(sceneId: string, stacks: readonly TokenStackPo[]): Promise<void> {
+    const rows = stacks.map(({ tokenId, stackOrder }) => [tokenId, stackOrder]);
+    await this.updateInScene(sceneId, [{ column: tokens.stackOrder, cast: 'integer' }], rows);
+  }
+
   async setLayer(tokenIds: readonly string[], layer: TokenLayerPo): Promise<void> {
     await this.db
       .update(tokens)
@@ -414,7 +440,8 @@ export class TokensDao {
       sceneId: sql`${toSceneId}::uuid`,
       activeFormId: sql`NULL::uuid`,
     };
-    const source = sql`FROM ${tokens} JOIN ${map} ON ${tokens.id} = ${COPY_MAP}.old_id`;
+    // The copies get new `stack_order` numbers in this order, which keeps who is on top.
+    const source = sql`FROM ${tokens} JOIN ${map} ON ${tokens.id} = ${COPY_MAP}.old_id ORDER BY ${tokens.stackOrder}`;
     await this.db.execute(copyRowsSql(tokens, replaced, source));
   }
 

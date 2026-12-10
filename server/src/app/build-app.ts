@@ -464,7 +464,7 @@ function wireRealtime(
   const tokensModule = createTokensModule({ ...shared, sceneWalls, characterPublisher });
   const { service: tokens, batch: tokenBatch, appearance: tokenAppearance } = tokensModule;
   const { link: tokenLink, visibility: tokenVisibility } = tokensModule;
-  const { form: tokenForm, patrol: tokenPatrol } = tokensModule;
+  const { form: tokenForm, patrol: tokenPatrol, stack: tokenStack } = tokensModule;
   const conditionsModule = createConditionsModule({ ...shared, characterPublisher });
   const { service: conditions, catalog: conditionCatalog } = conditionsModule;
   const roundCyclePublisher = new SocketIoRoundCyclePublisher(realtime.io);
@@ -513,6 +513,7 @@ function wireRealtime(
     tokenVisibility,
     tokenLink,
     tokenPatrol,
+    tokenStack,
     characters: characters.service,
     pings,
     explorations,

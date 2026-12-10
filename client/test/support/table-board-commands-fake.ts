@@ -10,6 +10,7 @@ import type {
   SceneVisionDto,
   TokenLayerDto,
 } from '@lorkarium/contracts';
+import type { StackMove } from '@lorkarium/game-core';
 import type {
   BoardCommandResult,
   BoardScope,
@@ -374,6 +375,14 @@ export class TableBoardCommandsFake implements TableBoardCommands {
     layer: TokenLayerDto,
   ): Promise<BoardCommandResult> {
     return this.record('setTokenLayer', scope, { tokenIds: [...tokenIds], layer });
+  }
+
+  restackTokens(
+    scope: BoardScope,
+    tokenIds: readonly string[],
+    move: StackMove,
+  ): Promise<BoardCommandResult> {
+    return this.record('restackTokens', scope, { tokenIds: [...tokenIds], move });
   }
 
   faceTokens(scope: BoardScope, faces: readonly TokenFacingTarget[]): Promise<BoardCommandResult> {

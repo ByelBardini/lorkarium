@@ -110,7 +110,7 @@ export type TokenViewInput = Readonly<{
   currentTokenIds: readonly string[];
 }>;
 
-/** The tokens as drawn, bottom layer first, through the sight filter: hidden tokens are not
+/** The tokens as drawn, bottom first (layer, then the stack order of the server), through the sight filter: hidden tokens are not
  *  drawn, those in the penumbra become silhouettes.
  *
  *  Example: `tokenViewsOf({ tokens, selectedTokenIds, activeLayer: 'tokens', … })[0]?.pickable` */
@@ -202,7 +202,7 @@ function artOf(token: TokenDto): TokenArtView | null {
   return { url: assetUrlOf(image), frame, framing: shownFramingOf(token), flipX, flipY };
 }
 
-// Bottom first: what is drawn later covers it. `toSorted` keeps the list order inside a layer.
+// Bottom first: what is drawn later covers it, and takes the press.
 const DRAWING_RANK: Readonly<Record<TokenLayerDto, number>> = {
   background: 0,
   objects: 1,
@@ -210,5 +210,7 @@ const DRAWING_RANK: Readonly<Record<TokenLayerDto, number>> = {
 };
 
 function inDrawingOrder(tokens: readonly TokenDto[]): TokenDto[] {
-  return tokens.toSorted((a, b) => DRAWING_RANK[a.layer] - DRAWING_RANK[b.layer]);
+  return tokens.toSorted(
+    (a, b) => DRAWING_RANK[a.layer] - DRAWING_RANK[b.layer] || a.stackOrder - b.stackOrder,
+  );
 }

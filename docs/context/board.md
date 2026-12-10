@@ -47,6 +47,7 @@ O tabuleiro da mesa: as cenas (grids) e o que vive nelas — tokens, paredes, lu
 | `effectArea:*Many` | membro                               | `{ ok: true, version }` (+ `createdIds` no `createMany`)         | `effectArea:createdMany/reshapedMany/deletedMany` ao grid ([`effect-areas.md`](effect-areas.md))       |
 | `wall:*`           | mestre (o jogador só `wall:setDoor`) | `{ ok: true, version }` (+ `createdIds` no `createMany`)         | `wall:createdMany/movedMany/deletedMany/kindsChanged/doorChanged` ao grid ([`walls.md`](walls.md))     |
 | `light:*`          | mestre                               | `{ ok: true, version }` (+ `createdIds` no `createMany`)         | `light:createdMany/movedMany/rangesChanged/litChanged/deletedMany` ao grid ([`lights.md`](lights.md))  |
+| `token:restack`    | quem pode mover                      | `{ ok: true, version }`                                          | `token:restacked` por público ([`tokens/ordem.md`](tokens/ordem.md))                                   |
 | `fog:*`            | jogador explora; mestre apaga        | `{ ok: true }` · `EXPLORATION_OFF` · `FORBIDDEN`                 | `fog:explored`/`fog:explorationReset` a todo o grid, sem versão ([`explorations.md`](explorations.md)) |
 
 ## Limite de frequência (§8.4)

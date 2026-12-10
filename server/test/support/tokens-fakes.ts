@@ -1,3 +1,4 @@
+import type { StackChange } from '@lorkarium/game-core';
 import type { UserPlanPo } from '../../src/modules/auth/users.po';
 import { WallsDaoFake } from './walls-fakes';
 import { TokenPatrolsDaoFake } from './token-patrols-fakes';
@@ -10,6 +11,7 @@ import type {
   DragGroupPo,
   HiddenTokenPo,
   NewTokenRow,
+  StackTokenPo,
   TokenBoxPo,
   TokenControlPo,
   TokenFacingPo,
@@ -54,6 +56,8 @@ export class TokensDaoFake implements Pick<
   | 'restyle'
   | 'resizeMany'
   | 'setLayer'
+  | 'stackOfScene'
+  | 'restack'
   | 'setBarValues'
   | 'update'
   | 'updateFields'
@@ -162,6 +166,19 @@ export class TokensDaoFake implements Pick<
       const newFrame = style.frame !== undefined && style.frame !== frame;
       const kept = newImage || newFrame ? null : activeFormId;
       this.changeToken(tokenId, { activeFormId: kept, ...style });
+    }
+  }
+
+  async stackOfScene(sceneId: string): Promise<StackTokenPo[]> {
+    return this.listOfScene(sceneId);
+  }
+
+  // One write for the group, scoped to the scene like the real UPDATE; nothing to write, none.
+  async restack(sceneId: string, stacks: readonly StackChange[]): Promise<void> {
+    if (stacks.length === 0) return;
+    this.journal.push('save');
+    for (const { tokenId, stackOrder } of this.inScene(sceneId, stacks)) {
+      this.changeToken(tokenId, { stackOrder });
     }
   }
 

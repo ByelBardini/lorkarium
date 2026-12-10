@@ -81,6 +81,7 @@ export function stressToken(index: number): TokenDto {
     col: origin.x + slot.col,
     row: origin.y + slot.row,
     layer: layerOf(index),
+    stackOrder: index + 1,
     ...artOf(index),
     facing: (index * 30) % 360,
     bars: barsOf(index),

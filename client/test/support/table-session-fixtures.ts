@@ -302,6 +302,7 @@ export function lyra(overrides: Partial<TokenDto> = {}): TokenDto {
     col: 3,
     row: 4,
     layer: 'tokens',
+    stackOrder: 1,
     controllerIds: [BIA_AT_TABLE.userId],
     imageAssetId: null,
     frame: 'square',
@@ -400,6 +401,7 @@ export function kael(overrides: Partial<TokenDto> = {}): TokenDto {
     initials: 'KA',
     col: 5,
     row: 4,
+    stackOrder: 2,
     bars: [],
     ...overrides,
   });

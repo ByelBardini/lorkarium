@@ -74,6 +74,11 @@ describe('parseBoardEvent', () => {
       { tokenIds: ['5d4c3b2a-1f0e-4d9c-8b7a-6f5e4d3c2b1a'], layer: 'objects' },
     ],
     [
+      'token:restacked',
+      'tokensRestacked',
+      { stacks: [{ tokenId: '5d4c3b2a-1f0e-4d9c-8b7a-6f5e4d3c2b1a', stackOrder: 3 }] },
+    ],
+    [
       'token:facedMany',
       'tokensFaced',
       { faces: [{ tokenId: '5d4c3b2a-1f0e-4d9c-8b7a-6f5e4d3c2b1a', facing: 45 }] },

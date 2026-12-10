@@ -2,6 +2,7 @@ import { cell } from '@lorkarium/game-core';
 import type { TokenDto } from '@lorkarium/contracts';
 import { describe, expect, it } from 'vitest';
 import { boardSightOf } from '@/lib/board-sight';
+import { topTokenAt } from '@/renderer/press-route';
 import { tokenViewsOf, type TokenViewInput } from '@/renderer/token-view';
 import {
   BIA_AT_TABLE,
@@ -299,5 +300,28 @@ describe('tokenViewsOf with patrols', () => {
     const still = new Map([[LYRA_ID, { col: 7, row: 2, facing: null, glideMs: 1000 }]]);
 
     expect(viewsOf({ patrols: still, tokens: [lyra({ facing: 90 })] })[0]?.facing).toBe(90);
+  });
+});
+
+describe('tokenViewsOf draws by the stack order of the server', () => {
+  const ids = (views: readonly { id: string }[]) => views.map(({ id }) => id);
+
+  it('in one layer the higher stackOrder comes last, though it is first in the list', () => {
+    const raised = lyra({ stackOrder: 9 });
+
+    expect(ids(viewsOf({ tokens: [raised, kael()] }))).toEqual([KAEL_ID, LYRA_ID]);
+  });
+
+  it('a token of Objetos with a higher stackOrder stays under the one of Tokens', () => {
+    const chest = lyra({ layer: 'objects', stackOrder: 9 });
+
+    expect(ids(viewsOf({ tokens: [kael(), chest] }))).toEqual([LYRA_ID, KAEL_ID]);
+  });
+
+  it('a press over two stacked tokens takes the one with the higher stackOrder', () => {
+    const under = kael({ col: 3, row: 4 });
+    const views = viewsOf({ tokens: [lyra({ stackOrder: 9 }), under] });
+
+    expect(topTokenAt(views, { x: 3.5 * 64, y: 4.5 * 64 })?.id).toBe(LYRA_ID);
   });
 });

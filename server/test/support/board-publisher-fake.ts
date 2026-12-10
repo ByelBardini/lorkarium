@@ -33,6 +33,7 @@ import type {
   SceneUpdatedDto,
   TokenDeletedDto,
   TokenLayerChangedDto,
+  TokensRestackedDto,
   TokensDeletedDto,
   TokensDraggedDto,
   TokensFacedDto,
@@ -71,6 +72,7 @@ export class BoardPublisherFake implements BoardPublisherPort {
   readonly tokenMoves: TokenMovedDto[] = [];
   readonly tokenDeletes: TokenDeletedDto[] = [];
   readonly tokenLayerChanges: TokenLayerChangedDto[] = [];
+  readonly tokenRestacks: TokensRestackedDto[] = [];
   readonly tokensFacings: TokensFacedDto[] = [];
   readonly tokensRestylings: TokensRestyledDto[] = [];
   readonly tokensResizes: TokensResizedDto[] = [];
@@ -203,6 +205,12 @@ export class BoardPublisherFake implements BoardPublisherPort {
     this.journal.push('publish');
     this.remember('tokenLayerChanged', veil);
     this.tokenLayerChanges.push(event);
+  }
+
+  tokensRestacked(event: TokensRestackedDto, veil: VeilCuts<unknown>): void {
+    this.journal.push('publish');
+    this.remember('tokensRestacked', veil);
+    this.tokenRestacks.push(event);
   }
 
   tokensFaced(event: TokensFacedDto, veil: VeilCuts<unknown>): void {

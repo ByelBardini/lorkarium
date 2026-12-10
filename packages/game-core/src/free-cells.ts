@@ -83,7 +83,10 @@ function isFree(
   return !taken.some((other) => boxesOverlap(footprint, other));
 }
 
-function boxesOverlap(left: TokenBox, right: TokenBox): boolean {
+/** Whether two boxes share some area; touching an edge does not count.
+ *
+ *  Example: `boxesOverlap({ col: 0, row: 0, width: 1, height: 1 }, { col: 1, row: 0, width: 1, height: 1 })` → `false` */
+export function boxesOverlap(left: TokenBox, right: TokenBox): boolean {
   return (
     left.col < right.col + right.width &&
     right.col < left.col + left.width &&

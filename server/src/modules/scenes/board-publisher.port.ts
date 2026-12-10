@@ -35,6 +35,7 @@ import type {
   TokenCreatedDto,
   TokenDeletedDto,
   TokenLayerChangedDto,
+  TokensRestackedDto,
   TokenMovedDto,
   TokenDto,
   TokenFormChangedDto,
@@ -177,6 +178,10 @@ export interface BoardPublisherPort {
   tokenLayerChanged(
     event: GridEvent<TokenLayerChangedDto>,
     veil: VeilCuts<GridEvent<TokenLayerChangedDto>>,
+  ): void;
+  tokensRestacked(
+    event: GridEvent<TokensRestackedDto>,
+    veil: VeilCuts<GridEvent<TokensRestackedDto>>,
   ): void;
   /** The facing and the look are not secrets: the whole table gets the same events. */
   tokensFaced(event: GridEvent<TokensFacedDto>, veil: VeilCuts<GridEvent<TokensFacedDto>>): void;

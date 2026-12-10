@@ -418,6 +418,7 @@ describe('TokenContextMenu, the top level and its groups', () => {
       'Personagem',
       'Aparência',
       'Patrulha',
+      'Ordem',
       'Camada',
       'Salvar na minha lista…',
     ]);
@@ -440,6 +441,7 @@ describe('TokenContextMenu, the top level and its groups', () => {
       'Aplicar condição…',
       'Morto',
       'Aparência',
+      'Ordem',
       'Salvar na minha lista…',
     ]);
   });
@@ -456,6 +458,7 @@ describe('TokenContextMenu, the top level and its groups', () => {
       'Tornar invisível',
       'Aparência',
       'Patrulha',
+      'Ordem',
       'Camada',
     ]);
     expect(separators()).toBe(1);

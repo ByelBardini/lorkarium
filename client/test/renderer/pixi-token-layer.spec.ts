@@ -1,6 +1,6 @@
 import { BitmapText, Container, Graphics, Sprite, Text, Texture } from 'pixi.js';
 import { conditionIconUrlOf } from '@/lib/condition-icons';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { INITIALS_FONT_NAME } from '@/renderer/pixi-initials-font';
 import { PixiTokenLayer, type TokenTextures } from '@/renderer/pixi-token-layer';
 import type { TokenView } from '@/renderer/token-view';
@@ -502,5 +502,58 @@ describe('PixiTokenLayer draws the initials from one atlas', () => {
     const renamed = nodesOf(layer.container, BitmapText).filter(({ text }) => text === 'ÉÇ');
     expect(renamed).toHaveLength(1);
     expect(probe.counts['token.redraw']).toBe(1);
+  });
+});
+
+describe('PixiTokenLayer keeps the canvas in the order of the list', () => {
+  // The container of the layer: aura floors, tokens and strips of Fundo, Objetos, then Tokens.
+  const TOKEN_ROOTS = 7;
+  const TOKEN_STRIPS = 8;
+
+  function columnsAt(layer: PixiTokenLayer, index: number): number[] {
+    const container = layer.container.children[index] as Container;
+    return container.children.map((child) => child.x / 64);
+  }
+
+  function pile(...cols: number[]): TokenView[] {
+    return cols.map((col) => goblinView({ id: `goblin-${col}`, col }));
+  }
+
+  function layerOver(beneath: Container): PixiTokenLayer {
+    return new PixiTokenLayer(() => true, beneath, new LoadingTextures());
+  }
+
+  it('a new order puts its last token on top, strips included, and beneath stays at the floor', () => {
+    const beneath = new Container();
+    const layer = layerOver(beneath);
+    layer.sync(pile(1, 2, 3), [], 0);
+
+    layer.sync(pile(2, 3, 1), [], 16);
+
+    const tokens = layer.container.children[TOKEN_ROOTS] as Container;
+    expect(tokens.children[0]).toBe(beneath);
+    expect(columnsAt(layer, TOKEN_ROOTS)).toEqual([0, 2, 3, 1]);
+    expect(columnsAt(layer, TOKEN_STRIPS)).toEqual([2, 3, 1]);
+  });
+
+  it('a token that appears under the others is drawn under them', () => {
+    const layer = layerOver(new Container());
+    layer.sync(pile(2, 3), [], 0);
+
+    layer.sync(pile(1, 2, 3), [], 16);
+
+    expect(columnsAt(layer, TOKEN_ROOTS)).toEqual([0, 1, 2, 3]);
+    expect(columnsAt(layer, TOKEN_STRIPS)).toEqual([1, 2, 3]);
+  });
+
+  it('the same order synced again moves no child', () => {
+    const layer = layerOver(new Container());
+    layer.sync(pile(1, 2, 3), [], 0);
+    const reorder = vi.spyOn(Container.prototype, 'setChildIndex');
+
+    layer.sync(pile(1, 2, 3), [], 16);
+
+    expect(reorder).not.toHaveBeenCalled();
+    reorder.mockRestore();
   });
 });

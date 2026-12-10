@@ -1,4 +1,4 @@
-import { act, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createMemoryRouter, RouterProvider } from 'react-router';
 import { beforeEach, describe, expect, it } from 'vitest';
@@ -153,6 +153,87 @@ describe('board keyboard', () => {
   it('Tab leaves the board: there is no focus trap', async () => {
     await userEvent.tab();
     expect(board()).not.toHaveFocus();
+  });
+
+  describe('restacking', () => {
+    // Lyra under Kael on one cell, and the goblin (not the viewer's) apart.
+    beforeEach(async () => {
+      const cell = { col: 3, row: 4 };
+      const goblin = lyra({ id: GOBLIN_ID, name: 'Goblin', col: 2, row: 9, canControl: false });
+      const kael = lyra({ ...cell, id: KAEL_ID, name: 'Kael', stackOrder: 2 });
+      deps.tableSessionApi.emit({
+        kind: 'board',
+        state: vharnBoard({ tokens: [lyra(cell), kael, goblin] }),
+      });
+      await act(() => Promise.resolve());
+    });
+
+    function restacked(): unknown[] {
+      return deps.boardCommands.sentAs('restackTokens').map(({ fields }) => fields);
+    }
+
+    async function press(keys: string, ...tokenIds: string[]): Promise<void> {
+      marquee(...tokenIds);
+      await userEvent.keyboard(keys);
+      await act(() => Promise.resolve());
+    }
+
+    it.each([
+      ['{PageUp}', 'up', LYRA_ID, 'Lyra subiu um nível.'],
+      ['{PageDown}', 'down', KAEL_ID, 'Kael desceu um nível.'],
+      ['{Home}', 'front', LYRA_ID, 'Lyra trazido para a frente.'],
+      ['{End}', 'back', KAEL_ID, 'Kael enviado para trás.'],
+    ])('%s sends the move "%s" and says it once confirmed', async (keys, move, id, notice) => {
+      await press(keys, id);
+
+      expect(restacked()).toEqual([{ tokenIds: [id], move }]);
+      expect(status()).toHaveTextContent(notice);
+    });
+
+    it('Home on two selected sends both and says how many', async () => {
+      await press('{Home}', LYRA_ID, KAEL_ID);
+
+      expect(restacked()).toEqual([{ tokenIds: [LYRA_ID, KAEL_ID], move: 'front' }]);
+      expect(status()).toHaveTextContent('2 tokens trazidos para a frente.');
+    });
+
+    it('PgUp on the top of the pile says "Nada para passar." and sends nothing', async () => {
+      await press('{PageUp}', KAEL_ID);
+
+      expect(status()).toHaveTextContent('Nada para passar.');
+      expect(restacked()).toEqual([]);
+    });
+
+    it('PgUp on a token the viewer cannot control says so and sends nothing', async () => {
+      await press('{PageUp}', GOBLIN_ID);
+
+      expect(status()).toHaveTextContent('Esse token não é seu.');
+      expect(restacked()).toEqual([]);
+    });
+
+    it('a refused restack says why and does not announce it', async () => {
+      deps.boardCommands.answerWith({ ok: false, failure: 'forbidden' });
+      await press('{PageUp}', LYRA_ID);
+
+      expect(status()).toHaveTextContent('Esse token não é seu.');
+      expect(status()).not.toHaveTextContent('subiu');
+    });
+
+    it('a spectator pressing PgUp sends nothing', async () => {
+      const viewer = { userId: BIA_AT_TABLE.userId, role: 'spectator' as const };
+      const tokens = [lyra({ canControl: false }), lyra({ id: KAEL_ID, canControl: false })];
+      deps.tableSessionApi.emit({ kind: 'board', state: vharnBoard({ viewer, tokens }) });
+      await act(() => Promise.resolve());
+      await press('{PageUp}', LYRA_ID);
+
+      expect(restacked()).toEqual([]);
+    });
+
+    it('PgDn does not scroll the page', () => {
+      marquee(KAEL_ID);
+
+      expect(fireEvent.keyDown(board(), { key: 'PageDown' })).toBe(false);
+    });
   });
 
   describe('turning', () => {

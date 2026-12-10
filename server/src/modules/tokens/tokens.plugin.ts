@@ -26,6 +26,7 @@ import { TokenFormService } from './token-form.service';
 import { TokenBatchService } from './token-batch.service';
 import { TokenLinkService } from './token-link.service';
 import { TokenPatrolService } from './token-patrol.service';
+import { TokenStackService } from './token-stack.service';
 import { TokenVisibilityService } from './token-visibility.service';
 import type { TokenTransactionRunner } from './token-transaction';
 import { TokensService } from './tokens.service';
@@ -50,6 +51,7 @@ export type TokensModule = Readonly<{
   link: TokenLinkService;
   visibility: TokenVisibilityService;
   patrol: TokenPatrolService;
+  stack: TokenStackService;
 }>;
 
 /** Wires the tokens module (one token, and the batches of a paste); its edge is the board
@@ -89,5 +91,6 @@ export function createTokensModule(options: TokensModuleOptions): TokensModule {
     link: new TokenLinkService(deps),
     visibility: new TokenVisibilityService(deps),
     patrol: new TokenPatrolService({ ...deps, runningLimit: TOKEN_PATROLS_RUNNING_MAX }),
+    stack: new TokenStackService(deps),
   };
 }

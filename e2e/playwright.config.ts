@@ -84,6 +84,7 @@ const SPEC_GROUPS: Readonly<Record<string, readonly string[]>> = {
     'effect-areas',
     'pings',
     'custom-colors',
+    'token-stack',
   ],
   combat: ['combat', 'round-cycles'],
   vision: ['vision', 'vision-cone', 'sight-blockers', 'explored-fog'],

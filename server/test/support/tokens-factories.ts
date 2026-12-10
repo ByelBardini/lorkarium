@@ -38,6 +38,7 @@ export function lyraPo(overrides: Partial<TokenPo> = {}): TokenPo {
     col: 3,
     row: 4,
     layer: 'tokens',
+    stackOrder: 1,
     imageAssetId: null,
     frame: 'square',
     framingX: null,

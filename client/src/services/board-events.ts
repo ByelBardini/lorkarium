@@ -37,6 +37,7 @@ import {
   tokenCreatedDto,
   tokenDeletedDto,
   tokenLayerChangedDto,
+  tokensRestackedDto,
   tokenMovedDto,
   tokenUpdatedDto,
   tokensCreatedDto,
@@ -89,6 +90,7 @@ import {
   type TokenCreatedDto,
   type TokenDeletedDto,
   type TokenLayerChangedDto,
+  type TokensRestackedDto,
   type TokenMovedDto,
   type TokenUpdatedDto,
   type TokensCreatedDto,
@@ -107,6 +109,8 @@ export type BoardEvent =
   | Readonly<{ type: 'tokenDeleted'; payload: TokenDeletedDto }>
   | Readonly<{ type: 'tokensMoved'; payload: TokensMovedDto }>
   | Readonly<{ type: 'tokenLayerChanged'; payload: TokenLayerChangedDto }>
+  /** Only the order of the pile: who is drawn over whom inside a layer. */
+  | Readonly<{ type: 'tokensRestacked'; payload: TokensRestackedDto }>
   | Readonly<{ type: 'tokensFaced'; payload: TokensFacedDto }>
   | Readonly<{ type: 'tokensResized'; payload: TokensResizedDto }>
   | Readonly<{ type: 'tokensRestyled'; payload: TokensRestyledDto }>
@@ -174,6 +178,7 @@ export const BOARD_EVENT_SPECS: Readonly<Record<string, BoardEventSpec>> = {
   [BOARD_EVENTS.tokenDeleted]: specOf('tokenDeleted', tokenDeletedDto),
   [BOARD_EVENTS.tokensMoved]: specOf('tokensMoved', tokensMovedDto),
   [BOARD_EVENTS.tokenLayerChanged]: specOf('tokenLayerChanged', tokenLayerChangedDto),
+  [BOARD_EVENTS.tokensRestacked]: specOf('tokensRestacked', tokensRestackedDto),
   [BOARD_EVENTS.tokensFaced]: specOf('tokensFaced', tokensFacedDto),
   [BOARD_EVENTS.tokensResized]: specOf('tokensResized', tokensResizedDto),
   [BOARD_EVENTS.tokensRestyled]: specOf('tokensRestyled', tokensRestyledDto),

@@ -62,6 +62,9 @@ export const tokens = pgTable(
     col: doublePrecision('col').notNull(),
     row: doublePrecision('row').notNull(),
     layer: tokenLayer('layer').notNull().default('tokens'),
+    // Who draws over whom inside a layer: greater is on top. By default (not always), so a
+    // restack may rewrite the values.
+    stackOrder: integer('stack_order').notNull().generatedByDefaultAsIdentity(),
     // The look: not a secret, every audience gets it. Losing the asset brings the initials back.
     imageAssetId: uuid('image_asset_id').references(() => assets.id, { onDelete: 'set null' }),
     frame: tokenFrame('frame').notNull().default('square'),

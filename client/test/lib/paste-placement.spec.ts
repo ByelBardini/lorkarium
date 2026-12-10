@@ -30,6 +30,13 @@ describe('copiedOf', () => {
     expect(noCombat.tokens[0]).not.toHaveProperty('combatantId');
   });
 
+  it('overlapping tokens are listed bottom first, so the paste keeps the pile', () => {
+    const top = lyra({ name: 'Rider', stackOrder: 9 });
+    const mount = kael({ name: 'Mount', stackOrder: 2, col: 3, row: 4 });
+
+    expect(copiedOf([top, mount], []).tokens.map(({ name }) => name)).toEqual(['Mount', 'Rider']);
+  });
+
   it('the drawings and areas copied with a fighting token stay as they are', () => {
     const copied = copiedOf([lyra({ id: LYRA_ID })], [square()], [biaCone()], vharnCombat());
 

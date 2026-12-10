@@ -16,11 +16,24 @@ describe('boardKeyOf', () => {
     ['Backspace', 'delete'],
     ['q', 'turnBack'],
     ['E', 'turnOn'],
+    ['Home', 'toFront'],
+    ['PageUp', 'raise'],
+    ['PageDown', 'lower'],
+    ['End', 'toBack'],
     ['Tab', null],
     ['x', null],
   ])('%s → %s', (key, action) => {
     expect(boardKeyOf({ key, ...PLAIN })).toBe(action);
   });
+
+  it.each(['Home', 'PageUp', 'PageDown', 'End'])(
+    '%s with Ctrl, ⌘ or Alt belongs to the browser',
+    (key) => {
+      expect(boardKeyOf({ key, ...PLAIN, ctrlKey: true })).toBeNull();
+      expect(boardKeyOf({ key, ...PLAIN, metaKey: true })).toBeNull();
+      expect(boardKeyOf({ key, ...PLAIN, altKey: true })).toBeNull();
+    },
+  );
 
   it('an arrow with Ctrl or Alt belongs to the browser', () => {
     expect(boardKeyOf({ key: 'ArrowUp', ...PLAIN, ctrlKey: true })).toBeNull();

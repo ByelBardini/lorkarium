@@ -101,6 +101,11 @@ describe('RealtimeTableBoardCommands', () => {
         { tokenIds: [LYRA], layer: 'objects' },
       ],
       [
+        'token:restack',
+        () => commands.restackTokens(VHARN_GRID, [LYRA], 'back'),
+        { tokenIds: [LYRA], move: 'back' },
+      ],
+      [
         'token:faceMany',
         () => commands.faceTokens(VHARN_GRID, [{ tokenId: LYRA, facing: 45 }]),
         { faces: [{ tokenId: LYRA, facing: 45 }] },
