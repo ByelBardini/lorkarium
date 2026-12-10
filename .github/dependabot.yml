@@ -34,3 +34,8 @@ updates:
     groups:
       cargo:
         update-types: [minor, patch]
+    ignore:
+      # tauri, wry and webview2-com are built on `windows` 0.62, and their COM types cross
+      # webview2.rs: a newer one does not compile. Raise this when webview2-com moves.
+      - dependency-name: windows
+        versions: ['>=0.63']
