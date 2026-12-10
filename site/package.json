@@ -11,13 +11,13 @@
     "og:images": "node scripts/og-images.ts"
   },
   "dependencies": {
-    "@astrojs/sitemap": "^3.7.6",
+    "@astrojs/sitemap": "^3.7.7",
     "@fontsource-variable/cinzel": "^5.3.0",
     "@lorkarium/brand": "workspace:*",
     "@lorkarium/contracts": "workspace:*",
     "@lorkarium/dice-renderer": "workspace:*",
     "@tailwindcss/vite": "^4.3.5",
-    "astro": "^7.4.13",
+    "astro": "^7.4.14",
     "tailwindcss": "^4.3.5",
     "zod": "^4.6.7"
   },
@@ -28,7 +28,7 @@
     "@types/node": "^26.6.11",
     "jsdom": "^31.0.1",
     "playwright": "^1.65.1",
-    "sharp": "^0.35.5",
+    "sharp": "^0.35.6",
     "typescript": "^6.0.3"
   }
 }
