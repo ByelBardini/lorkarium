@@ -10,7 +10,15 @@ import { viewerTokenRightsOf } from '@/lib/token-rights-of-viewer';
 import { useTableTokenKeys } from './table-token-rights';
 import type { TableTokenRights } from '@lorkarium/game-core';
 import type { BoardStateDto, TokenDto } from '@lorkarium/contracts';
-import { blockedPassage, cell, tokenCenter, turnFacing, type Cell } from '@lorkarium/game-core';
+import {
+  blockedPassage,
+  cell,
+  restackedTokens,
+  tokenCenter,
+  turnFacing,
+  type Cell,
+  type StackMove,
+} from '@lorkarium/game-core';
 import { gameWallsOf } from '@/lib/wall-geometry';
 import { useCallback } from 'react';
 import type { StoreApi } from 'zustand/vanilla';
@@ -19,6 +27,7 @@ import { groupMemberOf, shiftGroup } from '@/lib/token-group';
 import { singleSelectedOf, type BoardInteractionStore } from '@/stores/board-interaction-store';
 import type { BoardStore } from '@/stores/board-store';
 import {
+  NOTHING_TO_PASS,
   NOT_YOUR_TOKEN,
   OUT_OF_SCENE,
   boardCommandFailureMessage,
@@ -26,6 +35,7 @@ import {
   groupMovedAnnouncement,
   groupTurnedAnnouncement,
   movedAnnouncement,
+  restackedAnnouncement,
   selectedAnnouncement,
 } from './board-messages';
 
@@ -46,7 +56,7 @@ const STEP: Readonly<Record<'up' | 'down' | 'left' | 'right', readonly [number, 
 };
 
 /** Playing without a mouse: ] and [ select one, the arrows move the selection a cell (one
- *  command, for a group too), Enter opens its card, Delete deletes the selected drawings, areas
+ *  command, for a group too), Home, PgUp, PgDn and End restack it, Enter opens its card, Delete deletes the selected drawings, areas
  *  and walls (and the selected tokens this viewer may delete, after `onDeleteSelection` asks); every
  *  step is said on the status line. A spectator only selects and opens.
  *
@@ -78,6 +88,16 @@ const LOOKING_KEYS: readonly BoardKey[] = ['next', 'previous', 'open'];
 // E turns clockwise on screen (+45), Q back (−45): the facing grows clockwise.
 const TURN: Readonly<Record<'turnBack' | 'turnOn', number>> = { turnBack: -45, turnOn: 45 };
 
+type StepKey = keyof typeof STEP;
+type RestackKey = 'toFront' | 'raise' | 'lower' | 'toBack';
+
+const RESTACK: Readonly<Record<RestackKey, StackMove>> = {
+  toFront: 'front',
+  raise: 'up',
+  lower: 'down',
+  toBack: 'back',
+};
+
 function runBoardKey(key: BoardKey, deps: KeyRunDeps): void {
   const state = deps.board.getState().board;
   if (state && watchesOnly(state.viewer.role) && !LOOKING_KEYS.includes(key)) return;
@@ -99,8 +119,31 @@ function runBoardKey(key: BoardKey, deps: KeyRunDeps): void {
   if (!only) return;
   if (key === 'open') return deps.onOpen(only.id);
   if (key === 'turnBack' || key === 'turnOn') return turnByKey(deps, selected, TURN[key]);
-  if (selected.length === 1) return moveByKey(only, STEP[key], deps);
-  moveGroupByKey(deps, inSelectionOrder(selected, selectedTokenIds), STEP[key]);
+  const ordered = inSelectionOrder(selected, selectedTokenIds);
+  if (isRestackKey(key)) return restackByKey(deps, tokens, ordered, RESTACK[key]);
+  const step = STEP[key as StepKey];
+  if (selected.length === 1) return moveByKey(only, step, deps);
+  moveGroupByKey(deps, ordered, step);
+}
+
+function isRestackKey(key: BoardKey): key is RestackKey {
+  return key in RESTACK;
+}
+
+// "Front" and "back" go even when nothing would change; one level with nothing to pass says so.
+function restackByKey(
+  deps: BoardKeyboardDeps,
+  seen: readonly TokenDto[],
+  selected: readonly TokenDto[],
+  move: StackMove,
+): void {
+  const local = deps.interaction.getState();
+  if (selected.some(({ canControl }) => !canControl)) return local.say(NOT_YOUR_TOKEN);
+  const ids = selected.map(({ id }) => id);
+  const oneLevel = move === 'up' || move === 'down';
+  if (oneLevel && restackedTokens(seen, ids, move).length === 0) return local.say(NOTHING_TO_PASS);
+  const names = selected.map(({ name }) => name);
+  void local.restackTokens(ids, move, restackedAnnouncement(names, move));
 }
 
 // 1–8 with one token selected that the viewer controls and that has that form: the switch takes

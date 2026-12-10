@@ -27,7 +27,8 @@ type Span = Readonly<{ min: number; max: number }>;
  *  layer and whether it blocks sight (the server zeroes that for a player; a clean copy: no
  *  conditions), and, in the middle of a combat, the entry of its
  *  original (`combatantId`), which the paste joins; a drawing its shape and style; an area of
- *  effect its shape and color (no id, no author).
+ *  effect its shape and color (no id, no author). The tokens go bottom first, so the paste keeps
+ *  the pile.
  *
  *  Example: `edits.getState().copy(copiedOf(selectedTokens, selectedDrawings, selectedAreas, board.combat))` */
 export function copiedOf(
@@ -37,7 +38,9 @@ export function copiedOf(
   combat: CombatDto | null = null,
 ): CopiedSelection {
   return {
-    tokens: tokens.map((token) => newTokenOf(token, entryOfToken(combat, token.id)?.id)),
+    tokens: tokens
+      .toSorted((a, b) => a.stackOrder - b.stackOrder)
+      .map((token) => newTokenOf(token, entryOfToken(combat, token.id)?.id)),
     drawings: drawings.map(shapeOfDrawing),
     effectAreas: effectAreas.map(shapeOfEffectArea),
   };

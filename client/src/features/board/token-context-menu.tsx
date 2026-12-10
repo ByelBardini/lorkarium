@@ -25,6 +25,7 @@ import { LAYER_GROUP_TITLE, LAYER_LABEL } from './board-messages';
 import { useViewerTokenRights } from './table-token-rights';
 import { TokenHiddenItems } from './token-hidden-items';
 import { TokenLookItems } from './token-look-items';
+import { TokenOrderItems } from './token-order-items';
 import { TokenPatrolItems } from './token-patrol-items';
 
 /** Where a token was right clicked: its id and the viewport point to open the menu at. */
@@ -69,7 +70,7 @@ export const EDIT_TOKEN_LABEL = 'Editar token…';
  *  "Tornar invisível" / "Tornar visível". Then the submenus, in this order: "Ficha ▸" (under a
  *  `SheetRoomProvider`, that token alone), the master's "Personagem ▸" (that token alone, with
  *  `characters`), "Aparência ▸" (`TokenLookItems`), the master's "Patrulha ▸" (with
- *  `onEditPatrol`) and "Camada ▸". Last, "Salvar na minha lista…" (that token alone). Every item
+ *  `onEditPatrol`), "Ordem ▸" (`TokenOrderItems`) and "Camada ▸". Last, "Salvar na minha lista…" (that token alone). Every item
  *  acts on the whole selection when the token is in it, or on that token alone; a submenu with
  *  nothing for the viewer does not show. Closing (a choice, Esc, a click away) tells `onClose`.
  *
@@ -202,6 +203,7 @@ function GroupItems(props: GroupProps): React.JSX.Element {
           onEditPatrol={props.onEditPatrol}
         />
       )}
+      <TokenOrderItems board={board} interaction={interaction} targetIds={props.targets()} />
       {layerMenu && (
         <LayerGroup
           token={token}

@@ -57,6 +57,7 @@ import {
   type TokenLinkCommands,
 } from './token-link-commands';
 import type { RealtimeTransport } from './realtime-transport';
+import { RealtimeTokenStackCommands, type TokenStackCommands } from './token-stack-commands';
 import { RealtimeTokenPatrolCommands, type TokenPatrolCommands } from './token-patrol-commands';
 import {
   RealtimeTokenAppearanceCommands,
@@ -103,6 +104,7 @@ export interface TableBoardCommands
     LightCommands,
     TokenVisibilityCommands,
     TokenPatrolCommands,
+    TokenStackCommands,
     CharacterCommands,
     TokenLinkCommands,
     TokenAppearanceCommands {
@@ -172,6 +174,8 @@ export class RealtimeTableBoardCommands
   private readonly patrols = new RealtimeTokenPatrolCommands(this.sender);
   readonly setTokenPatrol = this.patrols.setTokenPatrol.bind(this.patrols);
   readonly setTokenPatrolsActive = this.patrols.setTokenPatrolsActive.bind(this.patrols);
+  private readonly stack = new RealtimeTokenStackCommands(this.sender);
+  readonly restackTokens = this.stack.restackTokens.bind(this.stack);
   private readonly cycles = new RealtimeRoundCycleCommands(this.sender);
   readonly defineRoundCycle = this.cycles.defineRoundCycle.bind(this.cycles);
   readonly updateRoundCycle = this.cycles.updateRoundCycle.bind(this.cycles);

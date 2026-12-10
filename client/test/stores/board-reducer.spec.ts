@@ -556,3 +556,48 @@ describe('applyBoardEvent, auras', () => {
     expect(next.tokens[0]?.aura).toEqual(runeAura());
   });
 });
+
+describe('applyBoardEvent, token order', () => {
+  function restacked(stacks: { tokenId: string; stackOrder: number }[]) {
+    return { type: 'tokensRestacked', payload: { ...vharnEventBase(5), stacks } } as const;
+  }
+
+  it('token:restacked swaps the stackOrder of the named tokens and moves the version', () => {
+    const board = vharnBoard({ tokens: [lyra(), kael()] });
+
+    const next = applyBoardEvent(
+      board,
+      restacked([
+        { tokenId: LYRA_ID, stackOrder: 2 },
+        { tokenId: KAEL_ID, stackOrder: 1 },
+      ]),
+    );
+
+    expect(next.tokens).toEqual([lyra({ stackOrder: 2 }), kael({ stackOrder: 1 })]);
+    expect(next.version).toBe(5);
+  });
+
+  it('a token this viewer does not have is ignored, and the others keep their very object', () => {
+    const board = vharnBoard({ tokens: [lyra(), kael()] });
+
+    const next = applyBoardEvent(
+      board,
+      restacked([
+        { tokenId: LYRA_ID, stackOrder: 7 },
+        { tokenId: BRAZIER_ID, stackOrder: 8 },
+      ]),
+    );
+
+    expect(next.tokens.map(({ id }) => id)).toEqual([LYRA_ID, KAEL_ID]);
+    expect(next.tokens[1]).toBe(board.tokens[1]);
+  });
+
+  it('a restack that changes nothing here only moves the version: the tokens stay the same array', () => {
+    const board = vharnBoard({ tokens: [lyra(), kael()] });
+
+    const next = applyBoardEvent(board, restacked([]));
+
+    expect(next.tokens).toBe(board.tokens);
+    expect(next.version).toBe(5);
+  });
+});

@@ -74,6 +74,7 @@ import {
   type DrawMode,
 } from './board-tool-state';
 import { TokenDragFlow } from './token-drag-flow';
+import { tokenPileActionsOf, type TokenPileActions } from './token-pile-flow';
 import { faceTokensOf, previewFacing } from './token-facing-flow';
 import { previewResize, resizeTokensOf } from './token-resize-flow';
 import { setTokenFormOf, type TokenFormSwitch } from './token-form-flow';
@@ -144,6 +145,7 @@ export type BoardInteractionState = Readonly<{
 }>;
 
 export type BoardInteractionStore = BoardInteractionState &
+  TokenPileActions &
   Readonly<{
     setTool: (tool: BoardTool) => void;
     toggleLocalGrid: () => void;
@@ -159,7 +161,6 @@ export type BoardInteractionStore = BoardInteractionState &
     allowLayerChoice: (allowed: boolean) => void;
     /** Changing the layer drops the selection and the ruler of the layer left behind. */
     setActiveLayer: (layer: TokenLayerDto) => void;
-    setTokensLayer: (tokenIds: readonly string[], layer: TokenLayerDto) => Promise<void>;
     setReadOnly: (readOnly: boolean) => void;
     /** `announce` goes to the status line once the move is confirmed. */
     moveToken: (tokenId: string, to: Cell, announce?: string) => Promise<void>;
@@ -338,11 +339,7 @@ export function createBoardInteractionStore(
         if (!get().canChooseLayer) return;
         set({ activeLayer, ...NO_SELECTION, ruler: null, measuring: false });
       },
-      setTokensLayer: async (tokenIds, layer) => {
-        if (get().readOnly) return;
-        const result = await deps.commands.setTokenLayer(deps.scopeOf(), tokenIds, layer);
-        sayIfRefused(deps, set, result);
-      },
+      ...tokenPileActionsOf(get),
       setReadOnly: (readOnly) => {
         if (readOnly) drags.forget();
         change(readOnly ? { readOnly, ...NO_PREVIEWS } : { readOnly });

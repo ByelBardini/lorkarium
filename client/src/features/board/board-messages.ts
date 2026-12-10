@@ -1,4 +1,8 @@
-import { DiceNotationError, INITIATIVE_MODIFIER_MAX_LENGTH } from '@lorkarium/game-core';
+import {
+  DiceNotationError,
+  INITIATIVE_MODIFIER_MAX_LENGTH,
+  type StackMove,
+} from '@lorkarium/game-core';
 import type { RoomTab } from '@/stores/room-layout-store';
 import {
   TOKEN_PATROLS_RUNNING_MAX,
@@ -282,6 +286,43 @@ export const LAYER_LABEL: Readonly<Record<TokenLayerDto, string>> = {
   objects: 'Objetos',
   background: 'Fundo',
 };
+
+/** The token menu's group that changes which token is over which. */
+export const ORDER_GROUP_TITLE = 'Ordem';
+
+/** The four moves as the token menu's "Ordem ▸" names them. */
+export const STACK_MOVE_LABEL: Readonly<Record<StackMove, string>> = {
+  front: 'Trazer para a frente',
+  up: 'Subir um nível',
+  down: 'Descer um nível',
+  back: 'Enviar para trás',
+};
+
+const RESTACKED_ONE: Readonly<Record<StackMove, string>> = {
+  front: 'trazido para a frente',
+  up: 'subiu um nível',
+  down: 'desceu um nível',
+  back: 'enviado para trás',
+};
+
+const RESTACKED_MANY: Readonly<Record<StackMove, string>> = {
+  front: 'trazidos para a frente',
+  up: 'subiram um nível',
+  down: 'desceram um nível',
+  back: 'enviados para trás',
+};
+
+/** A confirmed restack by key: the name for one token, the count for several.
+ *
+ *  Example: `restackedAnnouncement(['Kael'], 'back') // 'Kael enviado para trás.'` */
+export function restackedAnnouncement(names: readonly string[], move: StackMove): string {
+  const [only] = names;
+  if (names.length === 1) return `${only} ${RESTACKED_ONE[move]}.`;
+  return `${names.length} tokens ${RESTACKED_MANY[move]}.`;
+}
+
+/** PgUp or PgDn with no overlapping token to go over or under. */
+export const NOTHING_TO_PASS = 'Nada para passar.';
 
 /** What a deletion from the board cannot do: come back. */
 export const DELETE_CANNOT_UNDO = 'Isso não tem volta.';

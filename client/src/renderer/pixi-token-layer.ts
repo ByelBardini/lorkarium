@@ -46,6 +46,7 @@ export class PixiTokenLayer {
   private zoom = 1;
   private readonly sprites = new Map<string, TokenSprite>();
   private readonly ghost = new Graphics();
+  private readonly floorOfTokens: number;
   private readonly gliding = new Set<string>();
   private dragging: string | null = null;
   private hovered: string | null = null;
@@ -64,6 +65,7 @@ export class PixiTokenLayer {
     this.auras = new PixiAuraFloors(auraImages);
     const { background, objects, tokens } = this.layers;
     if (beneath) tokens.addChild(beneath);
+    this.floorOfTokens = tokens.children.length;
     const { strips } = this;
     const { floors } = this.auras;
     this.container.addChild(floors.background, background, strips.background);
@@ -82,6 +84,7 @@ export class PixiTokenLayer {
       this.gliding.delete(id);
     }
     for (const view of tokens) this.place(view, nowMs);
+    this.stackAsListed(tokens);
     this.drawGhosts(ghosts);
   }
 
@@ -171,6 +174,20 @@ export class PixiTokenLayer {
     this.sprites.clear();
   }
 
+  // The list comes bottom first. Only a child out of its place is moved, so a sync that keeps the
+  // order touches nothing; `beneath` keeps the floor of the Tokens layer.
+  private stackAsListed(tokens: readonly TokenView[]): void {
+    const drawn: Record<TokenLayerDto, number> = { background: 0, objects: 0, tokens: 0 };
+    for (const { id, layer } of tokens) {
+      const sprite = this.sprites.get(id);
+      if (!sprite) continue;
+      const at = drawn[layer]++;
+      const floor = layer === 'tokens' ? this.floorOfTokens : 0;
+      moveToIndex(this.layers[layer], sprite.root, floor + at);
+      moveToIndex(this.strips[layer], sprite.overlay, at);
+    }
+  }
+
   private place(view: TokenView, nowMs: number): void {
     const target = cornerOf(view);
     const known = this.sprites.get(view.id);
@@ -245,6 +262,10 @@ export class PixiTokenLayer {
         .stroke({ width: 2, color: GOLD_COLOR, alpha: 0.6 });
     }
   }
+}
+
+function moveToIndex(parent: Container, child: Container, index: number): void {
+  if (parent.children[index] !== child) parent.setChildIndex(child, index);
 }
 
 function showsConditionImage(view: TokenView, url: string): boolean {

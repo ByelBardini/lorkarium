@@ -17,6 +17,7 @@ import type {
   TokensResizedDto,
   TokensRestyledDto,
   TokensMovedDto,
+  TokensRestackedDto,
   WallDto,
   WallKindsChangedDto,
   WallsMovedDto,
@@ -56,6 +57,8 @@ function changesOf(board: BoardStateDto, event: BoardEvent): Partial<BoardStateD
       const { tokenIds, layer } = event.payload;
       return { tokens: mapTokens(board.tokens, tokenIds, (token) => ({ ...token, layer })) };
     }
+    case 'tokensRestacked':
+      return { tokens: withStackOrders(board.tokens, event.payload.stacks) };
     case 'tokensFaced':
       return { tokens: withFacings(board.tokens, event.payload.faces) };
     case 'tokensResized':
@@ -319,6 +322,16 @@ function withMoves(tokens: readonly TokenDto[], moves: TokensMovedDto['moves']):
   return tokens.map((token) => {
     const move = moves.find(({ tokenId }) => tokenId === token.id);
     return move ? { ...token, col: move.col, row: move.row } : token;
+  });
+}
+
+// With nothing to change here the very array stays: the sight and the fog are keyed by it.
+function withStackOrders(tokens: TokenDto[], stacks: TokensRestackedDto['stacks']): TokenDto[] {
+  const orderOf = new Map(stacks.map(({ tokenId, stackOrder }) => [tokenId, stackOrder]));
+  if (!tokens.some(({ id }) => orderOf.has(id))) return tokens;
+  return tokens.map((token) => {
+    const stackOrder = orderOf.get(token.id);
+    return stackOrder === undefined ? token : { ...token, stackOrder };
   });
 }
 

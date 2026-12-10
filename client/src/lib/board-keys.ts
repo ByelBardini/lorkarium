@@ -9,7 +9,11 @@ export type BoardKey =
   | 'open'
   | 'delete'
   | 'turnBack'
-  | 'turnOn';
+  | 'turnOn'
+  | 'toFront'
+  | 'raise'
+  | 'lower'
+  | 'toBack';
 
 export type BoardKeyPress = Readonly<{
   key: string;
@@ -33,12 +37,16 @@ const BOARD_KEY: Readonly<Record<string, BoardKey>> = {
   Q: 'turnBack',
   e: 'turnOn',
   E: 'turnOn',
+  Home: 'toFront',
+  PageUp: 'raise',
+  PageDown: 'lower',
+  End: 'toBack',
 };
 
 /** ] and [ walk the tokens, the arrows move the selected one a cell, Enter opens its card,
- *  Q and E turn the selection 45° (E clockwise, beside W A S D), Delete and Backspace delete
- *  the selected drawings. Tab
- *  is never taken, so the focus always leaves the board.
+ *  Q and E turn the selection 45° (E clockwise, beside W A S D), Home, PgUp, PgDn and End
+ *  restack it (front, one up, one down, back), Delete and Backspace delete the selected
+ *  drawings. Tab is never taken, so the focus always leaves the board.
  *
  *  Example: `boardKeyOf(event) // 'next' for ]` */
 export function boardKeyOf(press: BoardKeyPress): BoardKey | null {

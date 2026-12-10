@@ -244,6 +244,32 @@ describe('board interaction store', () => {
     });
   });
 
+  describe('token order', () => {
+    it('restackTokens sends the move of the tokens to the grid', async () => {
+      await store.getState().restackTokens([LYRA_ID, KAEL_ID], 'front');
+
+      expect(commands.sentAs('restackTokens')).toEqual([
+        {
+          name: 'restackTokens',
+          ...VHARN_GRID,
+          fields: { tokenIds: [LYRA_ID, KAEL_ID], move: 'front' },
+        },
+      ]);
+    });
+
+    it('a refused restack says why', async () => {
+      commands.answerWith({ ok: false, failure: 'forbidden' });
+      await store.getState().restackTokens([LYRA_ID], 'up');
+      expect(store.getState().notice).toBe('recusado: forbidden');
+    });
+
+    it('read only sends no restack', async () => {
+      store.getState().setReadOnly(true);
+      await store.getState().restackTokens([LYRA_ID], 'down');
+      expect(commands.sent).toEqual([]);
+    });
+  });
+
   describe('command', () => {
     it('sends the command with the table and answers whether it was confirmed', async () => {
       expect(await store.getState().command((c, id) => c.endCombat(id))).toBe(true);
