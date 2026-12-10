@@ -148,6 +148,7 @@ import type {
   TokensDraggedDto,
   TokensMovedDto,
 } from './token-group.dto';
+import type { RestackTokensCommandDto, TokensRestackedDto } from './token-stack.dto';
 import type {
   SetTokensHiddenCommandDto,
   TokensHiddenChangedDto,
@@ -172,6 +173,7 @@ export const BOARD_EVENTS = {
   moveTokens: 'token:moveMany',
   dragTokens: 'token:dragMany',
   setTokenLayer: 'token:setLayer',
+  restackTokens: 'token:restack',
   faceTokens: 'token:faceMany',
   restyleTokens: 'token:restyleMany',
   resizeTokens: 'token:resizeMany',
@@ -195,6 +197,7 @@ export const BOARD_EVENTS = {
   tokensMoved: 'token:movedMany',
   tokensDragged: 'token:draggedMany',
   tokenLayerChanged: 'token:layerChanged',
+  tokensRestacked: 'token:restacked',
   tokensFaced: 'token:facedMany',
   tokensRestyled: 'token:restyledMany',
   tokensResized: 'token:resizedMany',
@@ -392,6 +395,7 @@ export type BoardClientEvents = {
   'token:moveMany': Command<MoveTokensCommandDto>;
   'token:dragMany': Command<DragTokensCommandDto>;
   'token:setLayer': Command<SetTokenLayerCommandDto>;
+  'token:restack': Command<RestackTokensCommandDto>;
   'token:faceMany': Command<FaceTokensCommandDto>;
   'token:restyleMany': Command<RestyleTokensCommandDto>;
   'token:resizeMany': Command<ResizeTokensCommandDto>;
@@ -461,6 +465,7 @@ export type BoardServerEvents = {
   'token:movedMany': (event: TokensMovedDto) => void;
   'token:draggedMany': (event: TokensDraggedDto) => void;
   'token:layerChanged': (event: TokenLayerChangedDto) => void;
+  'token:restacked': (event: TokensRestackedDto) => void;
   'token:facedMany': (event: TokensFacedDto) => void;
   'token:restyledMany': (event: TokensRestyledDto) => void;
   'token:resizedMany': (event: TokensResizedDto) => void;

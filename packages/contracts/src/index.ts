@@ -54,6 +54,7 @@ export * from './board/direction.dto';
 export * from './board/light.dto';
 export * from './board/token.dto';
 export * from './board/token-group.dto';
+export * from './board/token-stack.dto';
 export * from './board/token-appearance.dto';
 export * from './board/token-aura.dto';
 export * from './board/token-resize.dto';

@@ -48,6 +48,7 @@ import {
   setInitiativeCommandDto,
   setDoorCommandDto,
   setTokenLayerCommandDto,
+  restackTokensCommandDto,
   setTokensHiddenCommandDto,
   setWallKindsCommandDto,
   faceTokensCommandDto,
@@ -83,6 +84,7 @@ import type { TokenVisibilityService } from '../tokens/token-visibility.service'
 import type { TokenBatchService } from '../tokens/token-batch.service';
 import type { TokenLinkService } from '../tokens/token-link.service';
 import type { TokenPatrolService } from '../tokens/token-patrol.service';
+import type { TokenStackService } from '../tokens/token-stack.service';
 import type { TokensService } from '../tokens/tokens.service';
 import type { LightsService } from '../lights/lights.service';
 import type { WallsService } from '../walls/walls.service';
@@ -114,6 +116,7 @@ export type BoardGatewayDeps = Readonly<{
     'create' | 'update' | 'move' | 'moveMany' | 'dragMany' | 'setLayer' | 'adjustBar' | 'delete'
   >;
   tokenBatch: Pick<TokenBatchService, 'createMany' | 'deleteMany' | 'addPlayers'>;
+  tokenStack: Pick<TokenStackService, 'restack'>;
   tokenAppearance: Pick<TokenAppearanceService, 'faceMany' | 'restyleMany' | 'resizeMany'>;
   tokenForm: Pick<TokenFormService, 'setForm'>;
   tokenVisibility: Pick<TokenVisibilityService, 'setHiddenMany'>;
@@ -192,7 +195,7 @@ type Creation<Command> = (
 export function createBoardGateway(deps: BoardGatewayDeps): (socket: RealtimeSocket) => void {
   const { tokens, tokenBatch, tokenAppearance: appearance, conditions, combat, drawings } = deps;
   const { effectAreas, walls, lights, tokenVisibility } = deps;
-  const { rate, tokenForm, tokenPatrol: patrol } = deps;
+  const { rate, tokenForm, tokenPatrol: patrol, tokenStack } = deps;
   return (socket) => {
     const bind = <C extends CampaignCommand, A>(schema: z.ZodType<C>, handler: Handler<C, A>) =>
       onCommand({ deps, rate, socket }, schema, handler);
@@ -266,6 +269,10 @@ export function createBoardGateway(deps: BoardGatewayDeps): (socket: RealtimeSoc
     );
     bindFogCommands(socket, bind, deps);
     socket.on('token:setLayer', mutate(setTokenLayerCommandDto, tokens.setLayer.bind(tokens)));
+    socket.on(
+      'token:restack',
+      mutate(restackTokensCommandDto, tokenStack.restack.bind(tokenStack)),
+    );
     socket.on('token:faceMany', mutate(faceTokensCommandDto, appearance.faceMany.bind(appearance)));
     socket.on(
       'token:restyleMany',

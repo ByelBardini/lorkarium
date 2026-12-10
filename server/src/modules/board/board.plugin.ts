@@ -31,6 +31,7 @@ export type BoardModuleOptions = Readonly<{
   tokenVisibility: BoardGatewayDeps['tokenVisibility'];
   tokenLink: BoardGatewayDeps['tokenLink'];
   tokenPatrol: BoardGatewayDeps['tokenPatrol'];
+  tokenStack: BoardGatewayDeps['tokenStack'];
   characters: BoardGatewayDeps['characters'];
   pings: BoardGatewayDeps['pings'];
   /** The `fog:*` commands and the memory the snapshot carries. */
@@ -64,7 +65,7 @@ export function createBoardModule(options: BoardModuleOptions): BoardModule {
   const { realtime, rate, queue, log } = options;
   const { members, sceneWatch, sceneActivation, tokenLink, pings, conditionCatalog } = options;
   const { tokenVisibility, tokenForm, tokenPatrol, sheetBars, characters, roundCycles } = options;
-  const { explorations, initiativeRoll, diceRate } = options;
+  const { explorations, initiativeRoll, diceRate, tokenStack } = options;
   const snapshot: BoardSnapshotRunner = (work) =>
     runInSnapshot(db, (tx) =>
       work({
@@ -91,6 +92,7 @@ export function createBoardModule(options: BoardModuleOptions): BoardModule {
     tokenVisibility,
     tokenLink,
     tokenPatrol,
+    tokenStack,
     characters,
     pings,
     explorations,

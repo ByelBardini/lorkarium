@@ -37,6 +37,7 @@ import type {
   SceneUpdatedDto,
   TokenDeletedDto,
   TokenLayerChangedDto,
+  TokensRestackedDto,
   TokenMovedDto,
   TokensDeletedDto,
   TokensDraggedDto,
@@ -179,6 +180,13 @@ export class SocketIoBoardPublisher implements BoardPublisherPort {
     veil: VeilCuts<GridEvent<TokenLayerChangedDto>>,
   ): void {
     this.emitCuts('token:layerChanged', event, veil);
+  }
+
+  tokensRestacked(
+    event: GridEvent<TokensRestackedDto>,
+    veil: VeilCuts<GridEvent<TokensRestackedDto>>,
+  ): void {
+    this.emitCuts('token:restacked', event, veil);
   }
 
   tokensFaced(event: GridEvent<TokensFacedDto>, veil: VeilCuts<GridEvent<TokensFacedDto>>): void {
@@ -415,6 +423,7 @@ type VeiledEventName =
   | 'token:createdMany'
   | 'token:deletedMany'
   | 'token:layerChanged'
+  | 'token:restacked'
   | 'token:facedMany'
   | 'token:restyledMany'
   | 'token:resizedMany'

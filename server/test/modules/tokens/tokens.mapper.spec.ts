@@ -56,6 +56,14 @@ describe('tokens mapper', () => {
   });
 
   it.each(['privileged', 'others'] as const)(
+    'a token saved with stackOrder 7 reaches the %s audience with stackOrder 7',
+    (audience) => {
+      const row = lyraRow({ token: lyraPo({ stackOrder: 7 }) });
+      expect(toTokenDto(row, audience).stackOrder).toBe(7);
+    },
+  );
+
+  it.each(['privileged', 'others'] as const)(
     'a token on the objects layer reaches the %s audience on the objects layer',
     (audience) => {
       const row = lyraRow({ token: lyraPo({ layer: 'objects' }) });

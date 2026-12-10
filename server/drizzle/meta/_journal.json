@@ -967,6 +967,13 @@
       "when": 1796698767324,
       "tag": "0137_combat_rolling_initiative",
       "breakpoints": true
+    },
+    {
+      "idx": 138,
+      "version": "7",
+      "when": 1796859986868,
+      "tag": "0138_token_stack_order",
+      "breakpoints": true
     }
   ]
 }

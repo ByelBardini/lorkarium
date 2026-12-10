@@ -61,6 +61,8 @@ export type TokenWriteDaos = Readonly<{
     | 'restyle'
     | 'resizeMany'
     | 'setLayer'
+    | 'stackOfScene'
+    | 'restack'
     | 'setBarValues'
     | 'update'
     | 'updateFields'

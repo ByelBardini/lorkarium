@@ -165,6 +165,8 @@ export const tokenDto = z.strictObject({
   col: cellIndexDto,
   row: cellIndexDto,
   layer: tokenLayerDto,
+  /** Who draws over whom inside the layer: greater is on top. Not a secret. */
+  stackOrder: z.number().int().positive(),
   ...tokenAppearanceShape,
   facing: facingDto,
   sightAngle: coneAngleDto('sight'),

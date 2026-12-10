@@ -16,15 +16,21 @@ type PatrolDaos = Readonly<{ tokens: Readonly<{ patrols: Pick<TokenPatrolWrites,
 
 /** The rows of a command at the pose of now, and the cycle step each running patrol resumes from
  *  (by token id; a token without a running patrol is not in it). */
-export type PosedRows = Readonly<{ rows: TokenRow[]; steps: ReadonlyMap<string, number> }>;
+export type PosedRows<Row extends PatrolledTokenPo = TokenRow> = Readonly<{
+  rows: Row[];
+  steps: ReadonlyMap<string, number>;
+}>;
 
 /** Each running patrol's token where it is now (cell and, when it turns, facing): what a move,
  *  a turn, a resize or the door seen reads as its origin.
  *
  *  Example: `const posed = posedNowOf(await tokensIn(daos, scene, campaignId, ids), now)` */
-export function posedNowOf(rows: readonly TokenRow[], now: Date): PosedRows {
+export function posedNowOf<Row extends PatrolledTokenPo>(
+  rows: readonly Row[],
+  now: Date,
+): PosedRows<Row> {
   const steps = new Map<string, number>();
-  const posed = rows.map((row) => {
+  const posed = rows.map((row): Row => {
     if (!row.patrol?.startedAt) return row;
     const { pose, step } = patrolPoseNowOf(toPatrolledToken(row), now);
     steps.set(row.token.id, step);

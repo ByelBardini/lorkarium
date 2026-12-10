@@ -50,6 +50,7 @@ const WOLF = {
   conditions: [],
   characterId: null,
   createdBy: null,
+  stackOrder: 1,
   forms: [],
   activeFormId: null,
   barPhases: [],
