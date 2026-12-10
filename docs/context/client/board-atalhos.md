@@ -21,13 +21,15 @@
 | + = / − / 0       | tabuleiro focado    | aproxima / afasta / enquadra                                                                     |
 | W A S D           | tabuleiro focado    | move a câmera                                                                                    |
 | Q / E             | tabuleiro focado    | gira a seleção −45° / +45°                                                                       |
+| PgUp / PgDn       | tabuleiro focado    | a seleção passa o próximo token que se sobrepõe, acima ou abaixo (sem ele: "Nada para passar.")  |
+| Home / End        | tabuleiro focado    | a seleção vai para a frente / para trás de todos da camada                                       |
 | Arrastar a alça   | token selecionado   | gira o token (Shift encaixa em 45°)                                                              |
 | Arrastar quadrado | token selecionado   | lateral estica um eixo; canto escala mantendo a proporção; Esc solta                             |
 | Arrastar alça     | área selecionada    | Quadrado estica; as outras mudam o raio; cone/semicírculo/linha giram                            |
 | Arrastar alça     | luz em cone pega    | mira o holofote (ferramenta Luzes; Shift 45°; [`cones.md`](cones.md))                            |
 | Roda / Ctrl+roda  | sobre o tabuleiro   | move / aproxima no cursor                                                                        |
 | Botão direito     | arrastado no canvas | move a câmera                                                                                    |
-| Botão direito     | clique sobre token  | condição, morto, imagem, borda, inverter (quem controla); camada (mestre)                        |
+| Botão direito     | clique sobre token  | condição, morto, imagem, borda, inverter, ordem (quem controla); camada (mestre)                 |
 | Clique / direito  | ícone de porta      | abre/fecha (quem vê); menu Abrir/Fechar/Trancar (mestre)                                         |
 | Arrastar no vazio | Selecionar, mouse   | retângulo de seleção (Shift soma); no toque, move a câmera                                       |
 | Shift+clique      | token ou desenho    | soma/tira da seleção                                                                             |

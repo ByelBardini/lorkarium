@@ -12,6 +12,7 @@ Regra de jogo pura, calculada igual no server e no client. Vive em `packages/gam
 - `src/token-patrol.vo.ts` — a patrulha do token (rota, circuito ou ida e volta, velocidade, virar) e os limites (VO); `src/token-patrol.ts` — o ciclo casa a casa, a pose no instante e a rota na cena. Detalhe em [`game-core/patrulha.md`](game-core/patrulha.md)
 - `src/token-form.ts` — `formBoxIn(cena, caixa, tamanho)`: a caixa do token ao trocar de forma; o canto de cima à esquerda fica e recua para dentro da cena só o que o tamanho novo pede (sem paredes nem colisão, §12); tamanho fora dos passos → `RangeError` do `tokenSize`; maior que a cena → `RangeError` citando "3×3" e "scene 2×2"
 - `src/token-initials.ts` — `initialsOf(nome)`: as iniciais do token (primeira letra das duas primeiras palavras que não são conectivo, ou as duas primeiras letras de uma palavra só; "Ogro das Cinzas" → "OC"). O server a usa no personagem criado ao virar jogador; o client (avatar, chat, formulário do token) importa a mesma daqui (não há cópia no client)
+- `src/token-stack.ts` — a ordem dos tokens na pilha (quem fica por cima): `restackedTokens`
 - `src/folder-tree.ts` — `folderPlacementOf(pastas, { folderId, parentId }, máximo)` (`fits`/`unknown`/`cycle`/`tooDeep`; a subárvore inteira conta) e `folderLevelOf`: a regra das pastas aninhadas (salvas no server e `canDrop` do client)
 - `src/drawing-box.vo.ts` — a caixa do desenho em casas fracionárias (VO)
 - `src/map-region.vo.ts` — a geometria de uma região de mapa da biblioteca (VO), os limites do mapa, a área, o ponto de foco e a ordem de pintura
@@ -64,6 +65,13 @@ Regra de jogo pura, calculada igual no server e no client. Vive em `packages/gam
 
 - `freeCellsAround(centro, pegadas, ocupadas, cena)` → `Cell[] | null`: a casa (canto superior esquerdo) de cada `TokenSize` de `pegadas`, na mesma ordem, sem cobrir nenhuma caixa de `ocupadas` (`TokenBox[]`, os tokens já na cena; meia casa conta, encostar na borda não), nenhuma pegada já colocada (o que é posto ocupa para o próximo) nem sair da cena (`footprintFits`). Busca **anel a anel** pelo `cellDistance` em volta do centro; dentro do anel, a mais perto primeiro (ortogonais antes das diagonais) e, no empate, em sentido horário a partir da direita (como o `Facing`): três 1×1 em volta de (5, 5) livre → (5, 5), (6, 5), (5, 6). Os candidatos são o centro + passos inteiros, só dentro da cena (até 10 000 numa cena 100 × 100).
 - Alguma pegada sem lugar → `null` (nunca lista parcial). Centro fora da cena → `RangeError` "Center cell (20, 5) is outside the 20 × 12 scene: expected col < 20 and row < 12."
+
+## Ordem dos tokens
+
+- `restackedTokens(tokens, ids, movimento)` → `{ tokenId, stackOrder }[]` só dos que mudam (vazia quando nada muda). `StackedToken` = `TokenBox` + `{ id, layer, stackOrder }`; `StackMove` = `'front' | 'back' | 'up' | 'down'`. Quem chama passa **os tokens que o viewer vê**, na posição atual; um id escolhido fora deles é `RangeError` citando o id.
+- Cada camada é uma pilha à parte (maior `stackOrder` em cima). Os valores da camada só são **permutados** entre os mesmos tokens: nenhum valor novo nasce, e quem ficou de fora (token invisível) não muda nem conta.
+- `front`/`back`: os escolhidos vão para o topo/fundo, na ordem que tinham entre si. `up`: o alvo é o não escolhido mais baixo que está acima de um escolhido **e** se sobrepõe a ele; todos os escolhidos abaixo do alvo vão para logo acima dele (os que já estavam acima ficam). `down` é o espelho.
+- Sobreposição (`boxesOverlap`, de `free-cells.ts`): área em comum maior que zero; borda ou canto encostado não conta.
 
 ## Redimensionar
 
