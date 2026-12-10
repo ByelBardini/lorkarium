@@ -58,12 +58,12 @@ describe('NSIS installer template', () => {
       '${GetOptions} $CMDLINE "/P" $PassiveMode',
       '${GetOptions} $CMDLINE "/UPDATE" $UpdateMode',
       '"$(silentDowngrades)"',
-      'Section WebView2',
+      '!include "webview2.nsh"',
       'Section Install',
       'Section Uninstall',
       'Function .onInstSuccess',
       'Function RunMainBinary',
-      'Function CreateOrUpdateDesktopShortcut',
+      '!include "shortcuts.nsh"',
       '!insertmacro NSIS_HOOK_POSTINSTALL',
       '!insertmacro NSIS_HOOK_POSTUNINSTALL',
       '${If} $DeleteAppDataCheckboxState = 1',
@@ -102,6 +102,14 @@ describe('NSIS installer template', () => {
       /\$\{If\} \$UpdateMode = 1\s+!insertmacro LK_FREE_MAIN_BINARY\s+\$\{Else\}\s+!insertmacro CheckIfAppIsRunning/,
     );
     expect(defined).toContain('LK_FREE_MAIN_BINARY');
+  });
+
+  it('shows the delete-data box already checked when uninstalling with /DELETEAPPDATA', () => {
+    const page = readText(`${NSIS_DIR}page-uninstall.nsh`);
+
+    expect(page).toMatch(
+      /Call un\.LkCheckRow[\s\S]*\$\{If\} \$DeleteAppDataCheckboxState = 1\s+\$\{NSD_Check\} \$lkCheckBox/,
+    );
   });
 
   it('removes the binaries an update renamed aside when uninstalling', () => {

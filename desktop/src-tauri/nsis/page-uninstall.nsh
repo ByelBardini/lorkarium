@@ -20,6 +20,10 @@
     StrCpy $3 "Apagar também os dados deste computador"
     StrCpy $4 300
     Call un.LkCheckRow
+    ; Pre-checked by `/DELETEAPPDATA`; the leave function reads the box back into the same variable.
+    ${If} $DeleteAppDataCheckboxState = 1
+      ${NSD_Check} $lkCheckBox
+    ${EndIf}
     Call un.LkBottomButtonTop
     !insertmacro LK_BUTTON $1 "Desinstalar" ${LK_INK} ${LK_EMBER} un.LkConfirmClick
     Call un.LkCancelLink
