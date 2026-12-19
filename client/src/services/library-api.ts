@@ -7,6 +7,7 @@ import {
   type UpdateLibraryImageRequestDto,
   librarySceneDto,
   sceneFolderDto,
+  type ImportSceneRequestDto,
   type CreateLibrarySceneRequestDto,
   type CreateSceneFolderRequestDto,
   type LibrarySceneDto,
@@ -73,6 +74,11 @@ export interface LibraryApi {
     changes: UpdateLibrarySceneRequestDto,
   ): Promise<LibraryResult<LibrarySceneDto>>;
   duplicateScene(campaignId: string, sceneId: string): Promise<LibraryResult<LibrarySceneDto>>;
+  /** A whole grid from a `.lkmap`, its background already sent as an asset. */
+  importScene(
+    campaignId: string,
+    input: ImportSceneRequestDto,
+  ): Promise<LibraryResult<LibrarySceneDto>>;
   removeScene(campaignId: string, sceneId: string): Promise<LibraryResult<null>>;
   createFolder(
     campaignId: string,
@@ -152,6 +158,13 @@ export class HttpLibraryApi implements LibraryApi {
     changes: UpdateLibrarySceneRequestDto,
   ): Promise<LibraryResult<LibrarySceneDto>> {
     return this.answer('PATCH', scenePath(campaignId, sceneId), librarySceneDto, changes);
+  }
+
+  importScene(
+    campaignId: string,
+    input: ImportSceneRequestDto,
+  ): Promise<LibraryResult<LibrarySceneDto>> {
+    return this.answer('POST', `${scenesPath(campaignId)}/imports`, librarySceneDto, input);
   }
 
   duplicateScene(campaignId: string, sceneId: string): Promise<LibraryResult<LibrarySceneDto>> {
