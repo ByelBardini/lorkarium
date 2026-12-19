@@ -58,6 +58,7 @@ Todas sob `/api`, exigem sessão (401 sem cookie), aninhadas na mesa (§2.6). DT
 | `PATCH /campaigns/:campaignId/scenes/:sceneId`          | mestre | `updateLibrarySceneRequestDto` | 200 `librarySceneDto`                                   | 400 · 403 (`PLAN_LIMIT` `readOnly`) · 404 `SCENE_NOT_FOUND` / `FOLDER_NOT_FOUND` |
 | `DELETE /campaigns/:campaignId/scenes/:sceneId`         | mestre | —                              | 204 (tudo do grid na cascata)                           | 403 · 404 · 409 `SCENE_IS_ACTIVE`                                                |
 | `POST /campaigns/:campaignId/scenes/:sceneId/copies`    | mestre | —                              | 201 `librarySceneDto`                                   | 403 (`PLAN_LIMIT` `sceneCopy`/`scenes`) · 404 `SCENE_NOT_FOUND`                  |
+| `POST /campaigns/:campaignId/scenes/imports`            | mestre | `importSceneRequestDto`        | 201 `librarySceneDto` (grid, paredes e luzes do mapa)   | 400 · 403 (`PLAN_LIMIT`) · 404 pasta/imagem · 422                                |
 | `POST /campaigns/:campaignId/scene-folders`             | mestre | `createSceneFolderRequestDto`  | 201 `sceneFolderDto`                                    | 400 · 403 · 404 `FOLDER_NOT_FOUND` · 422 `FOLDER_TOO_DEEP`                       |
 | `PATCH /campaigns/:campaignId/scene-folders/:folderId`  | mestre | `updateSceneFolderRequestDto`  | 200 `sceneFolderDto`                                    | 400 · 403 · 404 · 409 `FOLDER_CYCLE` · 422 `FOLDER_TOO_DEEP`                     |
 | `DELETE /campaigns/:campaignId/scene-folders/:folderId` | mestre | —                              | 204 (filhos e grids sobem para o pai)                   | 403 · 404                                                                        |
@@ -76,6 +77,10 @@ Todas sob `/api`, exigem sessão (401 sem cookie), aninhadas na mesa (§2.6). DT
 - Excluir pasta: `removal` → `moveChildren` → `moveScenes` → `images.moveFromFolder` → `maps.moveFromFolder` → `delete`, na mesma transação (o `SET NULL` do banco levaria à raiz; o service leva ao pai).
 - **Renomear um grid** (`updateScene` com `name`): na mesma transação `ScenesDao.bumpVersion` (diário `lock → save → bump → commit`) e, depois do `library:changed`, `scene:updated { campaignId, sceneId, version, at, scene }` às salas do grid pela dependência `grids: Pick<BoardPublisherPort, 'sceneUpdated'>` (o `SocketIoBoardPublisher`, que o `wireRealtime` devolve como `boardPublisher` em `RealtimeOutlets`). Sem isso a aba e o rótulo do tabuleiro de quem estava no grid ficavam com o nome velho até o F5 (achado pelo e2e `character.spec.ts`). Mover e publicar/privar não somam versão.
 - `LibraryPublisherPort` (`library-publisher.port.ts`) com o adaptador `SocketIoLibraryPublisher` (`server/src/infrastructure/library-publisher/`). Publica `library:changed` e `library:imagePresentationChanged` em `TableServerEvents` (contracts `LibraryServerEvents`).
+
+## Importar mapa do Daidalos
+
+`SceneImportService.importScene` (`scene-import.service.ts`, mapper em `scene-import.mapper.ts`; corpo até 1 MiB). Só mestre. Numa transação: `lockWithOwner` → `requireFeature('mapImport')` → pasta → `requireRoom('scenes')` → o asset tem de ser da mesa e de finalidade `background` (enviado antes, por `/assets`) → `WallRulesBo`/`LightRulesBo` conferem contra o grid importado → cena (privada, versão 0) → paredes (porta mantém o estado; `freehand` vai como está) → luzes (`facing` 0, `angle` 360). Parede ou luz fora do grid → 422 `The walls or lights of the map do not fit the grid`, sem gravar nada. Publica `library:changed` depois do commit. Specs: `server/test/modules/library/scene-import.service.spec.ts`, `server/test/integration/scene-import.spec.ts`.
 
 ## Duplicar
 
