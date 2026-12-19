@@ -9,6 +9,7 @@ import {
   updateDocumentRequestDto,
   deleteDocumentRequestDto,
   createSheetTemplateRequestDto,
+  importSceneRequestDto,
   updateSheetTemplateRequestDto,
   createSheetRequestDto,
   updateSheetRequestDto,
@@ -42,6 +43,7 @@ export const libraryIntentDto = z.discriminatedUnion('intent', [
     changes: updateLibrarySceneRequestDto,
   }),
   z.strictObject({ intent: z.literal('duplicateScene'), sceneId: id }),
+  z.strictObject({ intent: z.literal('importScene'), input: importSceneRequestDto }),
   z.strictObject({ intent: z.literal('removeScene'), sceneId: id }),
   z.strictObject({
     intent: z.literal('updateImage'),

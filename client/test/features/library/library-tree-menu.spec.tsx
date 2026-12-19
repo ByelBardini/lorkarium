@@ -45,6 +45,7 @@ describe('the context menu of the library tree', () => {
       expect(menuItemNames(await openTreeMenu(treeItem('Ato 1')))).toEqual([
         'Criar novo item',
         'Importar modelo…',
+        'Importar mapa do Daidalos…',
         'Tornar privada',
         'Renomear',
         'Mover para…',
@@ -68,6 +69,7 @@ describe('the context menu of the library tree', () => {
       expect(menuItemNames(await openTreeMenu(treeArea()))).toEqual([
         'Criar novo item',
         'Importar modelo…',
+        'Importar mapa do Daidalos…',
       ]);
     });
 
@@ -413,7 +415,11 @@ describe('the context menu of the library tree', () => {
       const folderMenu = holdTouch(treeItem('Lugares fixos'));
       expect(menuItemNames(folderMenu)).toContain('Excluir pasta');
       await closeMenu(folderMenu);
-      expect(menuItemNames(holdTouch(treeArea()))).toEqual(['Criar novo item', 'Importar modelo…']);
+      expect(menuItemNames(holdTouch(treeArea()))).toEqual([
+        'Criar novo item',
+        'Importar modelo…',
+        'Importar mapa do Daidalos…',
+      ]);
     });
 
     it('a right click with the mouse on a grid still opens the menu of that grid', async () => {

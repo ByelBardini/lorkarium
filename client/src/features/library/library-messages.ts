@@ -4,6 +4,8 @@ import { PLAN_LIMIT_FALLBACK, planLimitMessage } from '@/lib/plan-limit-message'
 import type { LibraryFailure, LibraryFailureKind } from '@/services/library-api';
 import type { LibraryMapsFailure, LibraryMapsFailureKind } from '@/services/library-maps-api';
 
+import type { LorkariumMap, LorkariumMapProblem } from '@/lib/lorkarium-map-file';
+
 const FAILURE_MESSAGES: Readonly<Record<Exclude<LibraryFailureKind, 'plan_limit'>, string>> = {
   scene_is_active: 'O grupo está nesse grid. Leva o grupo pra outro antes.',
   folder_cycle: 'Uma pasta não entra nela mesma nem numa pasta de dentro dela.',
@@ -117,4 +119,53 @@ export function sceneDeletionText(tokenCount: number | null): string {
   if (tokenCount === null || tokenCount === 0)
     return 'Some com as paredes, as luzes e os desenhos.';
   return `Some com ${tokenCountLabel(tokenCount)}, as paredes e as luzes.`;
+}
+
+const MAP_PROBLEM_MESSAGES: Readonly<Record<LorkariumMapProblem, string>> = {
+  not_json: 'Este arquivo não é um mapa do Daidalos (.lkmap).',
+  not_lkmap: 'Este arquivo não é um mapa do Daidalos (.lkmap).',
+  newer_version:
+    'Este arquivo foi feito numa versão mais nova do Daidalos. Atualize o Lorkarium e tente de novo.',
+  invalid: 'O arquivo está incompleto ou foi alterado. Exporte de novo pelo Daidalos.',
+  over_budget: 'O arquivo passa de 30\u00a0MB. Diminua o mapa no Daidalos e exporte de novo.',
+};
+
+/** Why a picked `.lkmap` was refused.
+ *
+ *  Example: `lorkariumMapProblemMessage('newer_version')` */
+export function lorkariumMapProblemMessage(problem: LorkariumMapProblem): string {
+  return MAP_PROBLEM_MESSAGES[problem];
+}
+
+function counted(count: number, one: string, many: string): string {
+  return `${count} ${count === 1 ? one : many}`;
+}
+
+// "1 parede, 1 porta e 1 janela"; a kind the map does not have is left out.
+function wallsLine(walls: LorkariumMap['walls']): string {
+  const kinds = [
+    ['wall', 'parede', 'paredes'],
+    ['door', 'porta', 'portas'],
+    ['grate', 'janela', 'janelas'],
+  ] as const;
+  const parts = kinds.flatMap(([kind, one, many]) => {
+    const count = walls.filter((value) => value.kind === kind).length;
+    return count === 0 ? [] : [counted(count, one, many)];
+  });
+  if (parts.length === 0) return 'Nenhuma parede';
+  if (parts.length === 1) return parts.join('');
+  return `${parts.slice(0, -1).join(', ')} e ${parts.at(-1)}`;
+}
+
+/** What the confirmation says comes in the file, one line each.
+ *
+ *  Example: `mapContentLines(map)[0] // '12 × 8 casas, com o fundo'` */
+export function mapContentLines(map: LorkariumMap): string[] {
+  const { grid, walls, lights, vision } = map;
+  return [
+    `${grid.widthCells} × ${grid.heightCells} casas, com o fundo`,
+    wallsLine(walls),
+    lights.length === 0 ? 'Nenhuma luz' : counted(lights.length, 'luz', 'luzes'),
+    `Visão: ${vision === 'dark' ? 'Escuro' : 'Luz do dia'}`,
+  ];
 }

@@ -53,6 +53,8 @@ export type TreeMaster = Readonly<{
   editDocument?: (documentId: string) => void;
   /** "Importar modelo…" in a folder (`null` = the root): picks a `.lksheet` first. */
   importSheetTemplate?: (folderId: string | null) => void;
+  /** "Importar mapa do Daidalos…" in a folder (`null` = the root): picks a `.lkmap` first. */
+  importMap?: (folderId: string | null) => void;
   /** "Exportar modelo": downloads the saved version as a `.lksheet`. */
   exportSheetTemplate?: (templateId: string) => void;
   openSheet?: LibraryOpener['openSheet'];
