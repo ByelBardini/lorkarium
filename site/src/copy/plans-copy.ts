@@ -75,6 +75,7 @@ const plans: PlanCopy[] = [
       'Grids, mapas, modelos e fichas de NPC sem limite no uso normal',
       '8 barras e 8 formas por token, 200 abas por documento',
       'Auras com efeito ou imagem',
+      'Importação de mapas do Daidalos',
       'Foto, capa e banner da mesa em GIF animado',
       'Janelas de Chat e Imagens no app para Windows',
       'Banner no seu perfil',

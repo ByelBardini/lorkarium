@@ -93,6 +93,7 @@ describe('planLimitMessage', () => {
     ['auraKind', 'narrador', 'Aura com efeito ou imagem está no plano Lenda.'],
     ['animatedCampaignArt', 'narrador', 'Imagens animadas da mesa estão no plano Lenda.'],
     ['sceneCopy', 'free', 'Duplicar grid está no plano Narrador.'],
+    ['mapImport', 'narrador', 'Importar mapa do Daidalos está no plano Lenda.'],
   ] as const)(
     'a %s refusal on %s names the cheapest plan that has it',
     (resource, plan, sentence) => {

@@ -56,6 +56,7 @@ describe('plan grid texts', () => {
   });
 
   it.each([
+    ['Importar mapa do Daidalos', 'não', 'não', 'não', 'sim'],
     ['Scripts na ficha', 'não', 'não', 'sim', 'sim'],
     ['Arte animada da mesa', 'não', 'não', 'não', 'sim'],
     ['Banner de perfil', 'não', 'não', 'não', 'sim'],

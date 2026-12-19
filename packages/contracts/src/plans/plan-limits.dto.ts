@@ -53,6 +53,8 @@ export const planLimitsDto = z.strictObject({
   maxBackgroundSide: countCeiling,
   auraKinds: z.array(z.enum(AURA_KINDS)).readonly(),
   sceneCopy: z.boolean(),
+  /** A grid born from a `.lkmap` of the Daidalos, ready with walls, doors and lights. */
+  mapImport: z.boolean(),
   conditionImage: z.boolean(),
   desktopWindows: z.boolean(),
   customColor: z.boolean(),

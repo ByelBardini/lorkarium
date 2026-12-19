@@ -107,6 +107,7 @@ export const PLAN_COUNT_LABEL: Readonly<Record<PlanCountResource, PlanCountLabel
 /** The pt-BR name of every feature a plan may lack, as the subject of "está no plano Narrador". */
 export const PLAN_FEATURE_LABEL: Readonly<Record<PlanFeatureResource, string>> = {
   sceneCopy: 'Duplicar grid está',
+  mapImport: 'Importar mapa do Daidalos está',
   conditionImage: 'Condição com imagem própria está',
   auraKind: 'Aura com efeito ou imagem está',
   desktopWindows: 'As janelas de Chat e Imagens estão',
@@ -129,6 +130,7 @@ const FEATURE_IN_GRID: Readonly<
   Partial<Record<PlanFeatureResource, (limits: PlanLimits) => boolean>>
 > = {
   sceneCopy: (limits) => limits.sceneCopy,
+  mapImport: (limits) => limits.mapImport,
   conditionImage: (limits) => limits.conditionImage,
   auraKind: (limits) => limits.auraKinds.includes('effect'),
   desktopWindows: (limits) => limits.desktopWindows,

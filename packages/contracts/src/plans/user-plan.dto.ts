@@ -46,6 +46,7 @@ export const PLAN_COUNT_RESOURCES = [
  *  `animatedAvatar`, `customColor` and `profileBanner` on the account, the person's own customization. */
 export const PLAN_FEATURE_RESOURCES = [
   'sceneCopy',
+  'mapImport',
   'conditionImage',
   'auraKind',
   'desktopWindows',
