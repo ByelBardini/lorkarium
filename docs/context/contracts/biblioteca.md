@@ -13,3 +13,9 @@ Spec packages/contracts/test/library/library-image.dto.spec.ts cobre trim, limit
 ## Documentos no agregado
 
 campaignLibraryDto exige documents: DocumentSummaryDto[], com id, nome, pasta, visibilidade, versão, updatedAt e capacidades; ownerIds só para mestre. Não inclui conteúdo. libraryDto de GET /scenes segue sem documentos. Contratos completos em [../documents/contratos.md](../documents/contratos.md).
+
+## Importação do mapa do Daidalos
+
+`library/lorkarium-map.dto.ts`: o arquivo `.lkmap` (`format: 'lorkarium-map'`, `formatVersion` 1; nome ≤ 120; fundo em base64 até 20 MiB). `lorkariumMapFileHeaderDto` lê só formato e versão (para separar "não é um mapa" de "versão mais nova"); `lorkariumMapFileDto` valida o arquivo inteiro: grid, visão (`dark`/`daylight`), até 500 paredes e 4000 trechos (formas do `wallShapeDto`), até 100 luzes com cor `#rrggbb` minúscula. O arquivo nunca vai inteiro ao server.
+
+`library/scene-import.dto.ts`: `importSceneRequestDto` {name aparado 1–60, folderId uuid|null, backgroundAssetId uuid, grid, vision, walls, lights}, estrito; a resposta é o `librarySceneDto`.
