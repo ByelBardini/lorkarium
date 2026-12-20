@@ -1,6 +1,8 @@
 import { z } from 'zod';
+import { tokenSideLengthDto } from '../board/half-cell.dto';
 import { LIGHTS_PER_SCENE_MAX, lightPlacementDto } from '../board/light.dto';
 import { GRID_OPACITY_MAX, SCENE_CELLS_MAX, SCENE_CELLS_MIN } from '../board/scene.dto';
+import { TOKEN_NAME_MAX_LENGTH, TOKENS_PER_SCENE_MAX } from '../board/token.dto';
 import { WALL_SEGMENTS_PER_SCENE_MAX, wallShapeDto, WALLS_PER_SCENE_MAX } from '../board/wall.dto';
 
 // The `.lkmap` of the Daidalos: the same contract lives in that repository, change both together.
@@ -9,6 +11,8 @@ export const LORKARIUM_MAP_FORMAT_VERSION = 1;
 export const LORKARIUM_MAP_NAME_MAX_LENGTH = 120;
 export const LORKARIUM_MAP_BACKGROUND_MAX_BYTES = 20 * 1024 * 1024;
 const BACKGROUND_MAX_CHARACTERS = Math.ceil(LORKARIUM_MAP_BACKGROUND_MAX_BYTES / 3) * 4;
+export const LORKARIUM_MAP_TOKEN_IMAGE_MAX_BYTES = 2 * 1024 * 1024;
+export const LORKARIUM_MAP_TOKEN_IMAGES_MAX = 100;
 
 function integerDto(field: string, min: number, max: number) {
   return z.number().superRefine((value, context) => {
@@ -108,6 +112,74 @@ export type ImportedLightDto = z.infer<typeof importedLightDto>;
 
 export const importedLightsDto = atMost(importedLightDto, LIGHTS_PER_SCENE_MAX, 'lights');
 
+/** What a token of the map is, in the file and in the import alike; `col`/`row` are its top-left
+ *  cell. */
+export const importedTokenShape = {
+  name: z
+    .string()
+    .trim()
+    .min(1)
+    .max(TOKEN_NAME_MAX_LENGTH, {
+      error: (issue) =>
+        `token name has ${String(issue.input).length} characters; expected 1 to ${TOKEN_NAME_MAX_LENGTH}`,
+    }),
+  col: integerDto('col', 0, SCENE_CELLS_MAX - 1),
+  row: integerDto('row', 0, SCENE_CELLS_MAX - 1),
+  width: tokenSideLengthDto,
+  height: tokenSideLengthDto,
+};
+
+/** The tokens of a map, `[]` when a file or a request from before them has none.
+ *
+ *  Example: `importedTokenListDto(z.strictObject(importedTokenShape)).parse(undefined) // []` */
+export function importedTokenListDto<Item extends z.ZodType>(item: Item) {
+  return atMost(item, TOKENS_PER_SCENE_MAX, 'tokens').default([]);
+}
+
+const fileTokenDto = z.strictObject({
+  ...importedTokenShape,
+  image: integerDto('image', 0, LORKARIUM_MAP_TOKEN_IMAGES_MAX - 1),
+});
+
+function decodedBytesOf(base64: string): number {
+  const padding = base64.length - base64.replace(/=+$/, '').length;
+  return (base64.length / 4) * 3 - padding;
+}
+
+const tokenImageDto = z.strictObject({
+  type: z.literal('image/webp', {
+    error: (issue) => `token image type ${JSON.stringify(issue.input)}: expected image/webp`,
+  }),
+  data: z.base64().superRefine((data, context) => {
+    const bytes = decodedBytesOf(data);
+    if (bytes <= LORKARIUM_MAP_TOKEN_IMAGE_MAX_BYTES) return;
+    context.addIssue({
+      code: 'custom',
+      message: `token image has ${bytes} bytes; expected at most ${LORKARIUM_MAP_TOKEN_IMAGE_MAX_BYTES}`,
+    });
+  }),
+});
+
+type TokenPlacement = Readonly<{
+  grid: ImportedGridDto;
+  tokenImages: readonly unknown[];
+  tokens: readonly z.infer<typeof fileTokenDto>[];
+}>;
+
+function checkTokens(file: TokenPlacement, context: z.RefinementCtx): void {
+  const { widthCells, heightCells } = file.grid;
+  const images = file.tokenImages.length;
+  file.tokens.forEach(({ image, col, row, width, height }, index) => {
+    const refuse = (message: string) =>
+      context.addIssue({ code: 'custom', message, path: ['tokens', index] });
+    if (image >= images) refuse(`image ${image} is out of range; the file has ${images} images`);
+    if (col + width <= widthCells && row + height <= heightCells) return;
+    refuse(
+      `token ${width}×${height} at (${col}, ${row}) is outside the ${widthCells}×${heightCells} grid`,
+    );
+  });
+}
+
 const mapNameDto = z
   .string()
   .min(1)
@@ -137,17 +209,21 @@ export const lorkariumMapFileHeaderDto = z.object({
 /** A whole `.lkmap` file; an unknown field is refused.
  *
  *  Example: `lorkariumMapFileDto.parse(JSON.parse(text)).grid.widthCells` */
-export const lorkariumMapFileDto = z.strictObject({
-  format: z.literal(LORKARIUM_MAP_FORMAT),
-  formatVersion: z.literal(LORKARIUM_MAP_FORMAT_VERSION, {
-    error: (issue) =>
-      `formatVersion ${JSON.stringify(issue.input)}: expected ${LORKARIUM_MAP_FORMAT_VERSION}`,
-  }),
-  name: mapNameDto,
-  grid: importedGridDto,
-  vision: importedVisionDto,
-  background: mapBackgroundDto,
-  walls: importedWallsDto,
-  lights: importedLightsDto,
-});
+export const lorkariumMapFileDto = z
+  .strictObject({
+    format: z.literal(LORKARIUM_MAP_FORMAT),
+    formatVersion: z.literal(LORKARIUM_MAP_FORMAT_VERSION, {
+      error: (issue) =>
+        `formatVersion ${JSON.stringify(issue.input)}: expected ${LORKARIUM_MAP_FORMAT_VERSION}`,
+    }),
+    name: mapNameDto,
+    grid: importedGridDto,
+    vision: importedVisionDto,
+    background: mapBackgroundDto,
+    walls: importedWallsDto,
+    lights: importedLightsDto,
+    tokenImages: atMost(tokenImageDto, LORKARIUM_MAP_TOKEN_IMAGES_MAX, 'token images').default([]),
+    tokens: importedTokenListDto(fileTokenDto),
+  })
+  .superRefine(checkTokens);
 export type LorkariumMapFileDto = z.infer<typeof lorkariumMapFileDto>;

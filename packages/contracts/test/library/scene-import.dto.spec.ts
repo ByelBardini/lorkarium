@@ -13,6 +13,18 @@ describe('importSceneRequestDto', () => {
     expect(importSceneRequestDto.parse(requestOf()).walls).toHaveLength(3);
   });
 
+  it('takes no tokens when none are sent', () => {
+    expect(importSceneRequestDto.parse(requestOf()).tokens).toEqual([]);
+  });
+
+  it('refuses a token that carries the image index of the file', () => {
+    const token = { name: 'Mesa', col: 1, row: 2, width: 1, height: 1, image: 0 };
+
+    const result = importSceneRequestDto.safeParse(requestOf({ tokens: [token] }));
+
+    expect(result.error?.issues.map((issue) => issue.path[2])).toContain('imageAssetId');
+  });
+
   it('trims the name', () => {
     expect(importSceneRequestDto.parse(requestOf({ name: '  Cripta  ' })).name).toBe('Cripta');
   });
