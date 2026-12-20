@@ -177,6 +177,14 @@ describe('plansCopy', () => {
     expect(limitsOf('Lenda')).toContain('Auras com efeito ou imagem');
   });
 
+  it('promises the Daidalos map import on the Lenda only', () => {
+    const open = plansCopy.plans.filter((plan) =>
+      plan.limits.includes('Importação de mapas do Daidalos'),
+    );
+
+    expect(open.map((plan) => plan.name)).toEqual(['Lenda']);
+  });
+
   it('gives the Apoiador its own saved rolls and the banner of the profile to the Lenda only', () => {
     const limitsOf = (name: string) =>
       plansCopy.plans.find((plan) => plan.name === name)?.limits.join(' | ') ?? '';

@@ -18,6 +18,7 @@ const EXTRA_LINES: Readonly<Record<OfferedPlan, readonly string[]>> = {
   lenda: [
     'Janelas de Chat e Imagens, auras com efeito e arte animada',
     'Grids, mapas e fichas sem limite no uso normal',
+    'Importação de mapas do Daidalos',
     'Banner no seu perfil',
     'Tudo do Narrador',
   ],

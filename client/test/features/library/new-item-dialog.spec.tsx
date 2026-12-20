@@ -155,6 +155,7 @@ describe('the "Novo item" dialog of the library', () => {
     expect(menuItemNames(await openTreeMenu(treeItem('Ato 1')))).toEqual([
       'Criar novo item',
       'Importar modelo…',
+      'Importar mapa do Daidalos…',
       'Tornar privada',
       'Renomear',
       'Mover para…',

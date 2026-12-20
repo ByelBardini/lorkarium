@@ -36,6 +36,12 @@ describe('planHighlightsOf', () => {
     );
   });
 
+  it('only the Lenda offer promises the Daidalos map import', () => {
+    expect(planHighlightsOf('lenda')).toContain('Importação de mapas do Daidalos');
+    for (const plan of ['free', 'apoiador', 'narrador'] as const)
+      expect(planHighlightsOf(plan).join(' | ')).not.toMatch(/Daidalos/);
+  });
+
   it('the Narrador offer names what it opens over Grátis: maps, sheet scripts, private table', () => {
     expect(planHighlightsOf('narrador')).toContain(
       'Mapas interativos, scripts na ficha e mesa privada',

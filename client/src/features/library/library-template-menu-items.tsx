@@ -7,11 +7,12 @@ import { PlanGatedMenuItem } from './menu-plan-hint';
 
 type CreateItemsProps = Readonly<{ master: TreeMaster; folderId: string | null }>;
 
-/** What the root and a folder offer to create: "Novo item" there, or a `.lksheet` read into it.
+/** What the root and a folder offer to create: "Novo item" there, or a `.lksheet` or `.lkmap`
+ *  read into it.
  *
  *  Example: `<CreateItems master={master} folderId={folder.id} />` */
 export function CreateItems({ master, folderId }: CreateItemsProps) {
-  const templateGate = useLibraryPlanGates().sheetTemplate;
+  const { sheetTemplate: templateGate, mapImport: mapGate } = useLibraryPlanGates();
   return (
     <>
       <ContextMenuItem disabled={!master.live} onSelect={() => master.createItem(folderId)}>
@@ -28,6 +29,15 @@ export function CreateItems({ master, folderId }: CreateItemsProps) {
             Importar modelo…
           </PlanGatedMenuItem>
         </>
+      )}
+      {master.importMap && (
+        <PlanGatedMenuItem
+          gate={mapGate}
+          disabled={!master.live}
+          onSelect={() => master.importMap?.(folderId)}
+        >
+          Importar mapa do Daidalos…
+        </PlanGatedMenuItem>
       )}
     </>
   );

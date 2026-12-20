@@ -10,6 +10,8 @@ export type LibraryPlanGates = Readonly<{
   duplicate: PlanGate;
   map: PlanGate;
   sheetTemplate: PlanGate;
+  /** "Importar mapa do Daidalos…": the feature, then room for one more grid. */
+  mapImport: PlanGate;
 }>;
 
 const ALL_OPEN: LibraryPlanGates = {
@@ -17,6 +19,7 @@ const ALL_OPEN: LibraryPlanGates = {
   duplicate: OPEN_GATE,
   map: OPEN_GATE,
   sheetTemplate: OPEN_GATE,
+  mapImport: OPEN_GATE,
 };
 
 // Only the counts matter: the loaded library and its mixed view both fit.
@@ -36,8 +39,10 @@ export function libraryPlanGatesOf(
 ): LibraryPlanGates {
   const grid = countGate(limits, 'scenes', library.scenes.length);
   const copy = featureGate(limits, (offer) => offer.sceneCopy);
+  const imports = featureGate(limits, (offer) => offer.mapImport);
   return {
     grid,
+    mapImport: imports.open ? grid : imports,
     duplicate: copy.open ? grid : copy,
     map: countGate(limits, 'libraryMaps', library.maps?.length ?? 0),
     sheetTemplate: countGate(limits, 'sheetTemplates', library.sheetTemplates?.length ?? 0),

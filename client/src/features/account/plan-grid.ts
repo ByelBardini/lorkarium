@@ -91,6 +91,7 @@ export const PLAN_FEATURE_ROWS: readonly PlanGridRow[] = [
   { label: 'Condição com imagem própria', cellOf: (l) => yesNo(l.conditionImage) },
   { label: 'Fase de ciclo com imagem própria', cellOf: (l) => yesNo(l.roundCyclePhaseImage) },
   { label: 'Duplicar grid', cellOf: (l) => yesNo(l.sceneCopy) },
+  { label: 'Importar mapa do Daidalos', cellOf: (l) => yesNo(l.mapImport) },
   { label: 'Janelas Chat e Imagens', cellOf: (l) => yesNo(l.desktopWindows) },
   { label: 'Scripts na ficha', cellOf: (l) => yesNo(l.sheetScripts) },
   { label: 'Arte animada da mesa', cellOf: (l) => yesNo(l.animatedCampaignArt) },

@@ -90,6 +90,8 @@ export * from './library/image-presentation.dto';
 export * from './library/library-map.dto';
 export * from './library/library-map-events';
 export * from './library/campaign-library.dto';
+export * from './library/lorkarium-map.dto';
+export * from './library/scene-import.dto';
 export * from './documents/document-content.dto';
 export * from './documents/document-tab.dto';
 export * from './documents/document.dto';

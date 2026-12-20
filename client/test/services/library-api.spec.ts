@@ -11,6 +11,16 @@ const TORRE = `${SCENES}/${TORRE_SCENE.id}`;
 const FOLDERS = `/campaigns/${VHARN.id}/scene-folders`;
 const CATACUMBAS_PATH = `${FOLDERS}/${CATACUMBAS.id}`;
 
+const IMPORT = {
+  name: 'Cripta',
+  folderId: null,
+  backgroundAssetId: '6f1c1f0e-1d2a-4c57-9f36-2a3b4c5d6e7f',
+  grid: { widthCells: 12, heightCells: 8, visible: true, opacity: 25 },
+  vision: 'dark' as const,
+  walls: [],
+  lights: [],
+};
+
 function apiError(code: string) {
   return { code, message: 'x' };
 }
@@ -89,6 +99,22 @@ describe('HttpLibraryApi', () => {
     expect(transport.requests).toEqual([
       { method: 'POST', path: `${TORRE}/copies`, body: undefined },
     ]);
+  });
+
+  it('importScene posts the content of the map to the imports of the table', async () => {
+    const card = libraryScene({ ...TORRE_SCENE, id: ATO_1.id, name: 'Cripta' });
+    transport.respondWith(201, card);
+    expect(await api.importScene(VHARN.id, IMPORT)).toEqual({ ok: true, value: card });
+    expect(transport.requests).toEqual([
+      { method: 'POST', path: `${SCENES}/imports`, body: IMPORT },
+    ]);
+  });
+
+  it('importScene yields the plan refusal of the table', async () => {
+    const planLimit = { resource: 'mapImport', limit: 0, plan: 'narrador' };
+    transport.respondWith(403, { ...apiError('PLAN_LIMIT'), planLimit });
+    const result = await api.importScene(VHARN.id, IMPORT);
+    expect(result).toMatchObject({ ok: false, failure: { kind: 'plan_limit', planLimit } });
   });
 
   it('removeScene deletes the grid and a 204 yields ok', async () => {

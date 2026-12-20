@@ -47,6 +47,7 @@ Personalizações da conta (plano **da pessoa**, não do dono da mesa): o `Profi
 ## Grids e mapas
 
 - Grids por mesa (`scenes`) e duplicar (`sceneCopy`): o `LibraryService.editAndEvict` trava por `lockWithOwner` e passa os `limits` ao trabalho; `createScene` e `duplicate` contam `SceneLibraryBo.gridCount` (os grids da mesa já lidos na trava); o `duplicate` recusa `sceneCopy` antes de contar. Mapas por mesa (`libraryMaps`): `editAsMaster` (`library-maps.service.ts`) trava por `lockWithOwner` e entrega a linha ao trabalho; `create` conta `LibraryMapsDao.countOfCampaign`. Excedente só leitura pelo `rankOf` de cada DAO: grid (`updateScene` com nome ou pasta, `duplicate`, `scene:configure` do setup, paredes, luzes) e mapa (`update`, regiões). Detalhe em [`library.md`](library.md), [`board.md`](board.md) e [`library-maps.md`](library-maps.md).
+- Importar `.lkmap` (`mapImport`, só Lenda, admin e Dono): o `SceneImportService` faz, na trava, `requireFeature('mapImport')` e depois `requireRoom('scenes')`; luzes e paredes do arquivo não passam pela grade, só pelos tetos técnicos ([`library.md`](library.md)).
 - Provado em `server/test/integration/library-plan-limit.spec.ts`. Excedente em `grid-read-only.spec.ts` e `library-read-only.spec.ts`. Spec de integração que duplica, cria mais de 3 grids ou algum mapa na mesa põe o dono em `amigo_do_dono` (`setAccountPlan`).
 
 ## Fichas e documentos

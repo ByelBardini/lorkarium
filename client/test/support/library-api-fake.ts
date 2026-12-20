@@ -5,6 +5,7 @@ import type {
   CreateLibraryImageRequestDto,
   UpdateLibraryImageRequestDto,
   LibraryImageDto,
+  ImportSceneRequestDto,
   LibrarySceneDto,
   SceneFolderDto,
   UpdateLibrarySceneRequestDto,
@@ -21,6 +22,7 @@ type Answers = {
   createScene: LibraryResult<LibrarySceneDto>;
   updateScene: LibraryResult<LibrarySceneDto>;
   duplicateScene: LibraryResult<LibrarySceneDto>;
+  importScene: LibraryResult<LibrarySceneDto>;
   removeScene: LibraryResult<null>;
   createFolder: LibraryResult<SceneFolderDto>;
   updateFolder: LibraryResult<SceneFolderDto>;
@@ -57,6 +59,7 @@ export class LibraryApiFake implements LibraryApi {
     createScene: { ok: true, value: NEW_GRID },
     updateScene: { ok: true, value: OSSUARIO },
     duplicateScene: { ok: true, value: { ...OSSUARIO, id: NEW_GRID.id, name: 'Ossuário (cópia)' } },
+    importScene: { ok: true, value: NEW_GRID },
     removeScene: { ok: true, value: null },
     createFolder: { ok: true, value: NEW_FOLDER },
     updateFolder: { ok: true, value: NEW_FOLDER },
@@ -102,6 +105,10 @@ export class LibraryApiFake implements LibraryApi {
     changes: UpdateLibrarySceneRequestDto,
   ): Promise<Answers['updateScene']> {
     return this.reply('updateScene', [campaignId, sceneId, changes]);
+  }
+
+  importScene(campaignId: string, input: ImportSceneRequestDto): Promise<Answers['importScene']> {
+    return this.reply('importScene', [campaignId, input]);
   }
 
   duplicateScene(campaignId: string, sceneId: string): Promise<Answers['duplicateScene']> {

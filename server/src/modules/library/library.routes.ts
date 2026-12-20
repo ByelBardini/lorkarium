@@ -1,6 +1,7 @@
 import {
   createLibrarySceneRequestDto,
   createSceneFolderRequestDto,
+  importSceneRequestDto,
   librarySceneParamsDto,
   sceneFolderParamsDto,
   updateLibrarySceneRequestDto,
@@ -19,11 +20,17 @@ import { CampaignError, CampaignNotFoundError } from '../campaigns/campaigns.err
 import { SceneError, SceneNotFoundError } from '../scenes/scenes.error';
 import { FolderNotFoundError, LibraryError, type LibraryErrorCode } from './library.error';
 import type { LibraryRequester, LibraryService } from './library.service';
+import type { SceneImportService } from './scene-import.service';
+import { LightError } from '../lights/lights.error';
+import { WallError } from '../walls/walls.error';
 import { withPlanLimitReply } from '../plans/plan-limit-response';
 
 const LIBRARY_URL = '/campaigns/:campaignId/scenes';
 const LIBRARY_SCENE_URL = `${LIBRARY_URL}/:sceneId`;
 const SCENE_COPIES_URL = `${LIBRARY_SCENE_URL}/copies`;
+const SCENE_IMPORTS_URL = `${LIBRARY_URL}/imports`;
+// 500 walls and 100 lights fit well under it; the image goes by the assets route.
+const SCENE_IMPORT_BODY_LIMIT = 1024 * 1024;
 const FOLDERS_URL = '/campaigns/:campaignId/scene-folders';
 const FOLDER_URL = `${FOLDERS_URL}/:folderId`;
 
@@ -47,11 +54,15 @@ const PUBLIC_MESSAGE: Readonly<Record<LibraryErrorCode, string>> = {
 /** HTTP edge of the scene library, nested in the table (§2.6); every route needs a session and
  *  acts as the session's user.
  *
- *  Example: `app.register(libraryRoutes(service), { prefix: '/api' })` */
-export function libraryRoutes(service: LibraryService): (app: FastifyInstance) => Promise<void> {
+ *  Example: `app.register(libraryRoutes(service, imports), { prefix: '/api' })` */
+export function libraryRoutes(
+  service: LibraryService,
+  imports: SceneImportService,
+): (app: FastifyInstance) => Promise<void> {
   return async (app: FastifyInstance): Promise<void> => {
     app.setErrorHandler(withPlanLimitReply(replyWithApiError));
     registerSceneRoutes(app, service);
+    registerImportRoute(app, imports);
     registerFolderRoutes(app, service);
   };
 }
@@ -81,6 +92,15 @@ function registerSceneRoutes(app: FastifyInstance, service: LibraryService): voi
     const requester = requesterOf(app, request);
     const copy = await service.duplicate(requester, sceneIdOf(request, requester));
     return reply.code(201).send(copy satisfies LibrarySceneDto);
+  });
+}
+
+function registerImportRoute(app: FastifyInstance, imports: SceneImportService): void {
+  const options = { preHandler: app.authGuards.requireAuth, bodyLimit: SCENE_IMPORT_BODY_LIMIT };
+  app.post(SCENE_IMPORTS_URL, options, async (request, reply) => {
+    const input = importSceneRequestDto.parse(request.body);
+    const scene = await imports.importScene(requesterOf(app, request), input);
+    return reply.code(201).send(scene satisfies LibrarySceneDto);
   });
 }
 
@@ -130,6 +150,11 @@ function folderIdOf(request: FastifyRequest, requester: LibraryRequester): strin
 function domainReplyOf(error: unknown): LibraryReply | null {
   if (error instanceof LibraryImageNotFoundError || error instanceof AssetError)
     return { status: 404, body: { code: error.code, message: 'Image not found' } };
+  // Only the import reaches walls and lights from here.
+  if (error instanceof WallError || error instanceof LightError) {
+    const message = 'The walls or lights of the map do not fit the grid';
+    return { status: 422, body: { code: error.code, message } };
+  }
   if (error instanceof LibraryError) {
     const body = { code: error.code, message: PUBLIC_MESSAGE[error.code] };
     return { status: STATUS_BY_CODE[error.code], body };

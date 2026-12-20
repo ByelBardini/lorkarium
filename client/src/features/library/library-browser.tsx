@@ -47,6 +47,8 @@ import { useLibraryDrag, withPendingMove, type LibraryDrag } from './use-library
 import { useGuardedPick } from './use-guarded-pick';
 import { useLibraryOutcome, useLibrarySubmit } from './use-library-submit';
 import { SheetTemplateImport } from './import-sheet-template-dialog';
+import { SceneImport } from './import-map-dialog';
+import { useSceneImport, type SceneImporter } from './use-scene-import';
 import { useSheetTemplateCreate } from './use-sheet-template-create';
 import { useSheetTemplateFiles } from './use-sheet-template-files';
 import { useLibraryItemOpen, type LibraryItemOpen } from './use-library-item-open';
@@ -85,6 +87,7 @@ type BrowserModel = LibraryPanelModel &
     editDocument: (documentId: string) => void;
     newItem: NewItem;
     openItem: LibraryItemOpen;
+    sceneImport: SceneImporter;
   }>;
 
 /** The loaded library: header with "Novo" and the search with its filters, the tree of folders
@@ -134,6 +137,13 @@ export function LibraryBrowser(props: LibraryBrowserProps): React.JSX.Element {
       )}
       {model.openItem.viewing}
       {isMaster && <SheetTemplateImport importer={model.templateFiles.importer} live={live} />}
+      {isMaster && (
+        <SceneImport
+          importer={model.sceneImport}
+          live={live}
+          folderNameOf={(folderId) => folderNameOf(library, folderId)}
+        />
+      )}
       <LibraryStatusLine
         problem={model.refusal ?? model.templateFiles.exportProblem}
         notice={model.notice}
@@ -153,6 +163,7 @@ function useBrowserModel(props: LibraryBrowserProps): BrowserModel {
     if (intent === 'createFolder') return view.pick(createdId);
     if (intent === 'createSheet') return view.pick(sheetKey(createdId));
     if (intent === 'createSheetTemplate') return view.pick(sheetTemplateKey(createdId));
+    if (intent === 'importScene') return view.pick(sceneKey(createdId));
     if (intent === 'createDocument') {
       view.pick(documentKey(createdId));
       setFocusNameId(createdId);
@@ -199,6 +210,14 @@ function useBrowserModel(props: LibraryBrowserProps): BrowserModel {
     importTemplate: importSheetTemplate,
     refusal,
   });
+  const sceneImport = useSceneImport({
+    uploadBackground: (image) => props.assets.upload(props.campaign.id, image, 'background'),
+    importScene: (input) => {
+      resetFilter(view);
+      return submit({ intent: 'importScene', input });
+    },
+    refusal,
+  });
   const newItem = useNewItem({
     submit,
     beforeCreate: () => resetFilter(view),
@@ -229,6 +248,7 @@ function useBrowserModel(props: LibraryBrowserProps): BrowserModel {
     openTab,
     editDocument,
     templateFiles,
+    sceneImport,
     newItem,
     holders,
     opener,
@@ -312,6 +332,7 @@ function masterOf(model: BrowserModel): TreeMaster {
     editDocument: model.editDocument,
     importSheetTemplate: model.templateFiles.importer.choose,
     exportSheetTemplate: model.templateFiles.exportTemplate,
+    importMap: model.sceneImport.choose,
     openSheet: model.opener.openSheet,
     openMap: model.opener.openMap,
     players: model.holders.players,

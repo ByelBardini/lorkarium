@@ -31,6 +31,7 @@ import type { BoardPublisherPort } from '../scenes/board-publisher.port';
 import type { SceneAudiencePort } from '../scenes/scene-audience.port';
 import type { LibraryPublisherPort } from './library-publisher.port';
 import { libraryRoutes } from './library.routes';
+import { SceneImportService, type SceneImportTransactionRunner } from './scene-import.service';
 import { LibraryService, type LibraryTransactionRunner } from './library.service';
 import { SceneFoldersDao } from './scene-folders.dao';
 
@@ -86,6 +87,24 @@ export function createLibraryModule(options: LibraryModuleOptions): LibraryModul
     clock,
     maxFolderDepth,
   });
+  const importTransaction: SceneImportTransactionRunner = (work) =>
+    runInTransaction(db, (tx) =>
+      work({
+        campaigns: new CampaignsDao(tx),
+        folders: new SceneFoldersDao(tx),
+        scenes: new ScenesDao(tx),
+        assets: new AssetsDao(tx),
+        walls: new WallsDao(tx),
+        lights: new LightsDao(tx),
+      }),
+    );
+  const imports = new SceneImportService({
+    members,
+    transaction: importTransaction,
+    publisher,
+    clock,
+    maxFolderDepth,
+  });
   const imageDeps: LibraryImageServiceDeps = {
     read: libraryImageDaos(db),
     transaction: (work) => runInTransaction(db, (tx) => work(libraryImageDaos(tx))),
@@ -99,7 +118,7 @@ export function createLibraryModule(options: LibraryModuleOptions): LibraryModul
   const presentations = new ImagePresentationService(imageDeps);
   return {
     plugin: async (app) => {
-      await libraryRoutes(service)(app);
+      await libraryRoutes(service, imports)(app);
       await libraryImageRoutes(images, presentations)(app);
     },
   };

@@ -102,7 +102,7 @@ function fromDocumentFailure(result: Extract<DocumentsResult<never>, { ok: false
 async function runSceneIntent(
   { libraryApi }: AppDependencies,
   campaignId: string,
-  intent: Intent<'createScene' | 'updateScene' | 'duplicateScene' | 'removeScene'>,
+  intent: Intent<'createScene' | 'updateScene' | 'duplicateScene' | 'importScene' | 'removeScene'>,
 ): Promise<IntentAnswer> {
   if (intent.intent === 'createScene') {
     const input = { folderId: intent.folderId, ...(intent.name ? { name: intent.name } : {}) };
@@ -111,6 +111,9 @@ async function runSceneIntent(
   if (intent.intent === 'updateScene') {
     const { sceneId, changes } = intent;
     return fromLibrary(await libraryApi.updateScene(campaignId, sceneId, changes), false);
+  }
+  if (intent.intent === 'importScene') {
+    return fromLibrary(await libraryApi.importScene(campaignId, intent.input), true);
   }
   if (intent.intent === 'duplicateScene') {
     return fromLibrary(await libraryApi.duplicateScene(campaignId, intent.sceneId), true);
