@@ -1,5 +1,11 @@
-import type { ImportSceneRequestDto, LightPlacementDto } from '@lorkarium/contracts';
-import { wall, type Wall } from '@lorkarium/game-core';
+import {
+  newTokenDto,
+  type ImportedSceneTokenDto,
+  type ImportSceneRequestDto,
+  type LightPlacementDto,
+  type NewTokenDto,
+} from '@lorkarium/contracts';
+import { initialsOf, wall, type Wall } from '@lorkarium/game-core';
 import type { NewScenePo } from '../scenes/scenes.po';
 
 const EVERY_SIDE = 360;
@@ -36,4 +42,20 @@ export function importedWallsOf(walls: ImportSceneRequestDto['walls']): Wall[] {
  *  Example: `toNewLightPo(scene.id, importedPlacementsOf(input.lights)[0])` */
 export function importedPlacementsOf(lights: ImportSceneRequestDto['lights']): LightPlacementDto[] {
   return lights.map((light) => ({ ...light, facing: 0, angle: EVERY_SIDE }));
+}
+
+/** A token of the file as "New token" would send it, on the objects layer: the square frame shows
+ *  the image with no disc nor side ring, facing 0 leaves it as drawn.
+ *
+ *  Example: `newTokenRowOf(scene.id, rules, importedTokenOf(input.tokens[0]!), userId)` */
+export function importedTokenOf(token: ImportedSceneTokenDto): NewTokenDto {
+  const { name, col, row, width, height, imageAssetId } = token;
+  // A name of connectives only ("a") has no initials, and a token never has them empty.
+  const initials = initialsOf(name) || name.slice(0, 2).toLocaleUpperCase('pt-BR');
+  return newTokenDto.parse({
+    ...{ name, initials, col, row, width, height, imageAssetId },
+    ...{ side: 'neutral', layer: 'objects', frame: 'square', facing: 0 },
+    controllerIds: [],
+    bars: [],
+  });
 }

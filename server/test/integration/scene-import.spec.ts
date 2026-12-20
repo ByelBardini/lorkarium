@@ -74,6 +74,24 @@ describe('POST /campaigns/:campaignId/scenes/imports', () => {
     expect(ack.state.lights).toMatchObject([{ x: 6, y: 4, color: '#ffd9a0', lit: true }]);
   });
 
+  it('creates the tokens on the objects layer, the later one on top', async () => {
+    const assetId = await vharnImage();
+    const imageAssetId = (await live.sendImage(live.ana, live.vharn, 'token')).id;
+    const token = { name: 'Mesa', col: 1, row: 2, width: 2, height: 1, imageAssetId };
+    const tokens = [token, { ...token, name: 'Vela' }];
+
+    const response = await importInto(body(assetId, { tokens }));
+
+    expect(response.statusCode, response.body).toBe(201);
+    const card = librarySceneDto.parse(response.json());
+    const client = await live.atTable(live.ana, live.vharn);
+    const ack = await gridAck(client, 'board:sync', live.vharn, card.id);
+    if (!ack.ok) throw new Error(`sync refused with ${ack.error.code}`);
+    const bottomFirst = [...ack.state.tokens].sort((a, b) => a.stackOrder - b.stackOrder);
+    expect(bottomFirst.map(({ name }) => name)).toEqual(['Mesa', 'Vela']);
+    expect(bottomFirst[0]).toMatchObject({ layer: 'objects', frame: 'square', imageAssetId });
+  });
+
   it('a player is 403 FORBIDDEN and nothing is saved', async () => {
     const assetId = await vharnImage();
 

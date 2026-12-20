@@ -1,4 +1,4 @@
-import { tokenCreatedDto, type TokenDto } from '@lorkarium/contracts';
+import { tokenCreatedDto, type TokenDto, type AssetPurposeDto } from '@lorkarium/contracts';
 import type { FastifyInstance, InjectOptions, LightMyRequestResponse } from 'fastify';
 import { afterAll, afterEach, beforeAll, beforeEach } from 'vitest';
 import { buildApp } from '../../src/app/build-app';
@@ -102,8 +102,8 @@ export class TokenTableHarness {
   }
 
   /** A 400×400 PNG sent to `table` by `user` through the real HTTP edge. */
-  sendImage(user: SignedInUser, table: Table): Promise<AssetDto> {
-    return sendImage(this.app, user, table, 400, 400);
+  sendImage(user: SignedInUser, table: Table, purpose?: AssetPurposeDto): Promise<AssetDto> {
+    return sendImage(this.app, user, table, 400, 400, purpose);
   }
 }
 

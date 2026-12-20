@@ -7,6 +7,7 @@ import {
 import { beforeEach, describe, expect, it } from 'vitest';
 import { SceneImportService } from '../../../src/modules/library/scene-import.service';
 import type { NewLightPo } from '../../../src/modules/lights/lights.po';
+import type { NewTokenRow } from '../../../src/modules/tokens/tokens.dao';
 import type { NewWallPo } from '../../../src/modules/walls/walls.po';
 import { AssetsDaoFake } from '../../support/assets-fakes';
 import { lyraPortraitPo } from '../../support/assets-factories';
@@ -33,6 +34,7 @@ import { ClockFake } from '../../support/auth-fakes';
 import { VHARN_SCENE_ID } from '../../support/scenes-factories';
 
 const BACKGROUND_ID = '6f1c1f0e-1d2a-4c57-9f36-2a3b4c5d6e7f';
+const TABLE_IMAGE_ID = '7a2d2f1f-2e3b-4d68-8a47-3b4c5d6e7f80';
 const ANA = { userId: ANA_ID, campaignId: VHARN_ID };
 const BIA = { userId: BIA_ID, campaignId: VHARN_ID };
 
@@ -60,6 +62,21 @@ class JournaledLights extends LightsDaoFake {
   }
 }
 
+class JournaledTokens {
+  readonly inserted: NewTokenRow[] = [];
+  constructor(private readonly events: string[]) {}
+  async insertMany(rows: readonly NewTokenRow[]) {
+    if (rows.length > 0) this.events.push('tokens');
+    this.inserted.push(...rows);
+    return [];
+  }
+}
+
+function tableToken(changes: Partial<ImportSceneRequestDto['tokens'][number]> = {}) {
+  const box = { col: 1, row: 2, width: 2, height: 1 };
+  return { name: 'Mesa de Carvalho', ...box, imageAssetId: TABLE_IMAGE_ID, ...changes };
+}
+
 function request(changes: Partial<ImportSceneRequestDto> = {}): ImportSceneRequestDto {
   return {
     name: 'Cripta do Rei Afogado',
@@ -69,6 +86,7 @@ function request(changes: Partial<ImportSceneRequestDto> = {}): ImportSceneReque
     vision: 'dark',
     walls: [doorWall('open'), doorWall('closed')],
     lights: [{ x: 6, y: 4, bright: 2, dim: 2, color: '#ffd9a0' }],
+    tokens: [],
     ...changes,
   };
 }
@@ -87,6 +105,7 @@ describe('SceneImportService', () => {
   let scenes: LibraryScenesDaoFake;
   let walls: JournaledWalls;
   let lights: JournaledLights;
+  let tokens: JournaledTokens;
   let assets: AssetsDaoFake;
   let publisher: LibraryPublisherFake;
   let service: SceneImportService;
@@ -106,11 +125,15 @@ describe('SceneImportService', () => {
     lights = new JournaledLights(journal);
     assets = new AssetsDaoFake(
       [],
-      [lyraPortraitPo({ id: BACKGROUND_ID, campaignId: VHARN_ID, purpose: 'background' })],
+      [
+        lyraPortraitPo({ id: BACKGROUND_ID, campaignId: VHARN_ID, purpose: 'background' }),
+        lyraPortraitPo({ id: TABLE_IMAGE_ID, campaignId: VHARN_ID, purpose: 'token' }),
+      ],
     );
     publisher = new LibraryPublisherFake(journal);
     const folders = new SceneFoldersDaoFake(journal, [sceneFolderPo()]);
-    const daos = { campaigns, folders, scenes, assets, walls, lights };
+    tokens = new JournaledTokens(journal);
+    const daos = { campaigns, folders, scenes, assets, walls, lights, tokens };
     service = new SceneImportService({
       members,
       transaction: async (work) => {
@@ -156,6 +179,43 @@ describe('SceneImportService', () => {
     await service.importScene(ANA, request());
 
     expect(lights.inserted[0]).toMatchObject({ color: '#ffd9a0', facing: 0, angle: 360 });
+  });
+
+  it('saves each token as a neutral object showing its whole image, in the order of the file', async () => {
+    const sent = [tableToken(), tableToken({ name: 'a', col: 4 })];
+
+    await service.importScene(ANA, request({ tokens: sent }));
+
+    expect(journal).toEqual(['lock', 'save', 'walls', 'lights', 'tokens', 'commit', 'publish']);
+    expect(tokens.inserted.map(({ token }) => token.initials)).toEqual(['MC', 'A']);
+    expect(tokens.inserted[0]).toMatchObject({ controllerIds: [], bars: [] });
+    expect(tokens.inserted[0]?.token).toMatchObject({
+      ...{ name: 'Mesa de Carvalho', col: 1, row: 2, width: 2, height: 1, layer: 'objects' },
+      ...{ side: 'neutral', imageAssetId: TABLE_IMAGE_ID, frame: 'square', facing: 0 },
+      ...{ flipX: false, flipY: false, hidden: false, blocksSight: false, createdBy: ANA_ID },
+    });
+    for (const column of ['sightBright', 'lightBright', 'auraKind', 'magicSight'] as const) {
+      expect(tokens.inserted[0]?.token[column] ?? null).toBeNull();
+    }
+  });
+
+  it.each([
+    ['was sent as a background', BACKGROUND_ID],
+    ['is not of the table', '00000000-0000-4000-8000-000000000002'],
+  ])('refuses a token image that %s with ASSET_NOT_FOUND', async (_case, imageAssetId) => {
+    const sent = request({ tokens: [tableToken({ imageAssetId })] });
+
+    await expect(service.importScene(ANA, sent)).rejects.toMatchObject({
+      code: 'ASSET_NOT_FOUND',
+    });
+    expect(journal).toEqual(['lock']);
+  });
+
+  it('refuses a token outside the grid with OUT_OF_SCENE, saving nothing', async () => {
+    const sent = request({ tokens: [tableToken({ col: 11 })] });
+
+    await expect(service.importScene(ANA, sent)).rejects.toMatchObject({ code: 'OUT_OF_SCENE' });
+    expect(journal).toEqual(['lock']);
   });
 
   it('refuses a player with FORBIDDEN before locking anything', async () => {
