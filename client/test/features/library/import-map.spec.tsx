@@ -97,6 +97,7 @@ describe('importing a Daidalos map', () => {
       '12 × 8 casas, com o fundo',
       '1 parede, 1 porta e 1 janela',
       '1 luz',
+      'Nenhum token',
       'Visão: Escuro',
     ]);
   });
@@ -132,6 +133,25 @@ describe('importing a Daidalos map', () => {
     await waitFor(() =>
       expect(treeItem('Cripta do Rei Afogado')).toHaveAttribute('aria-selected', 'true'),
     );
+  });
+
+  it('counts the tokens, sends each used image once and imports them with the asset ids', async () => {
+    const image = { type: 'image/webp', data: 'UklGRh4AAABXRUJQ' };
+    const table = { name: 'Mesa', col: 1, row: 2, width: 1, height: 1, image: 1 };
+    await pick(
+      lkmapFile(lkmapText({ tokenImages: [image, image], tokens: [table, { ...table, col: 3 }] })),
+    );
+    expect(within(await dialog()).getByText('2 tokens')).toBeInTheDocument();
+
+    await userEvent.click(within(await dialog()).getByRole('button', { name: 'Importar' }));
+
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: DIALOG })).toBeNull());
+    expect(deps.assets.sent).toMatchObject([{ purpose: 'background' }, { purpose: 'token' }]);
+    const [call] = deps.libraryApi.calls.filter(({ method }) => method === 'importScene');
+    const { tokens } = call?.args[1] as { tokens: { imageAssetId: string; col: number }[] };
+    expect(tokens.map(({ col }) => col)).toEqual([1, 3]);
+    expect(tokens[0]?.imageAssetId).toBe(tokens[1]?.imageAssetId);
+    expect(tokens[0]).not.toHaveProperty('image');
   });
 
   it('keeps the button off under "Importando…"', async () => {

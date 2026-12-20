@@ -48,6 +48,7 @@ import { useGuardedPick } from './use-guarded-pick';
 import { useLibraryOutcome, useLibrarySubmit } from './use-library-submit';
 import { SheetTemplateImport } from './import-sheet-template-dialog';
 import { SceneImport } from './import-map-dialog';
+import { squareImage } from '@/lib/square-image';
 import { useSceneImport, type SceneImporter } from './use-scene-import';
 import { useSheetTemplateCreate } from './use-sheet-template-create';
 import { useSheetTemplateFiles } from './use-sheet-template-files';
@@ -211,7 +212,9 @@ function useBrowserModel(props: LibraryBrowserProps): BrowserModel {
     refusal,
   });
   const sceneImport = useSceneImport({
-    uploadBackground: (image) => props.assets.upload(props.campaign.id, image, 'background'),
+    uploadImage: (image, purpose) => props.assets.upload(props.campaign.id, image, purpose),
+    squareImage,
+    wait: (milliseconds) => new Promise((resolve) => setTimeout(resolve, milliseconds)),
     importScene: (input) => {
       resetFilter(view);
       return submit({ intent: 'importScene', input });

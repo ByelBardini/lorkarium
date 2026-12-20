@@ -7,18 +7,18 @@ import {
   type LorkariumMap,
   type LorkariumMapReading,
 } from '@/lib/lorkarium-map-file';
-import type { AssetsResult } from '@/services/assets-api';
 import { lorkariumMapProblemMessage } from './library-messages';
+import { uploadMapImages, type MapImagePorts } from './upload-map-images';
 
 export type PendingSceneImport = Readonly<{ folderId: string | null; map: LorkariumMap }>;
 
-export type SceneImportPorts = Readonly<{
-  uploadBackground: (image: Blob) => Promise<AssetsResult>;
-  /** Creates the grid; resolves when the library was read again. */
-  importScene: (input: ImportSceneRequestDto) => Promise<void>;
-  /** The library's last refusal, read after the create resolves. */
-  refusal: string | null;
-}>;
+export type SceneImportPorts = MapImagePorts &
+  Readonly<{
+    /** Creates the grid; resolves when the library was read again. */
+    importScene: (input: ImportSceneRequestDto) => Promise<void>;
+    /** The library's last refusal, read after the create resolves. */
+    refusal: string | null;
+  }>;
 
 export type SceneImporter = Readonly<{
   /** The `ref` of the hidden file input. */
@@ -54,16 +54,16 @@ async function readPicked(file: File): Promise<LorkariumMapReading> {
 function requestOf(
   { folderId, map }: PendingSceneImport,
   name: string,
-  backgroundAssetId: string,
+  images: Pick<ImportSceneRequestDto, 'backgroundAssetId' | 'tokens'>,
 ): ImportSceneRequestDto {
   const { grid, vision, walls, lights } = map;
-  return { name, folderId, backgroundAssetId, grid, vision, walls, lights };
+  return { name, folderId, grid, vision, walls, lights, ...images };
 }
 
 /** The import of a `.lkmap`: pick a file for a folder, read it in the client and, once the
- *  master confirms, send the image and then create the grid; a refused file creates nothing.
+ *  master confirms, send the images and then create the grid; a refused file creates nothing.
  *
- *  Example: `const importer = useSceneImport({ uploadBackground, importScene, refusal })` */
+ *  Example: `const importer = useSceneImport({ uploadImage, squareImage, wait, importScene, refusal })` */
 export function useSceneImport(ports: SceneImportPorts): SceneImporter {
   const [input, attachInput] = useState<HTMLInputElement | null>(null);
   const [folderId, setFolderId] = useState<string | null>(null);
@@ -85,12 +85,13 @@ export function useSceneImport(ports: SceneImportPorts): SceneImporter {
     if (!pending) return;
     setPhase('sending');
     setImageError(null);
-    const uploaded = await ports.uploadBackground(pending.map.background);
+    const uploaded = await uploadMapImages(ports, pending.map);
     if (!uploaded.ok) {
       setImageError(imageFailureMessage(uploaded.failure));
       return setPhase('idle');
     }
-    await ports.importScene(requestOf(pending, name, uploaded.asset.id));
+    const { backgroundAssetId, tokens } = uploaded;
+    await ports.importScene(requestOf(pending, name, { backgroundAssetId, tokens }));
     setPhase('sent');
   };
   const choose = (folder: string | null): void => {
