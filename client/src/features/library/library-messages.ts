@@ -127,7 +127,7 @@ const MAP_PROBLEM_MESSAGES: Readonly<Record<LorkariumMapProblem, string>> = {
   newer_version:
     'Este arquivo foi feito numa versão mais nova do Daidalos. Atualize o Lorkarium e tente de novo.',
   invalid: 'O arquivo está incompleto ou foi alterado. Exporte de novo pelo Daidalos.',
-  over_budget: 'O arquivo passa de 30\u00a0MB. Diminua o mapa no Daidalos e exporte de novo.',
+  over_budget: 'O arquivo passa de 64\u00a0MB. Diminua o mapa no Daidalos e exporte de novo.',
 };
 
 /** Why a picked `.lkmap` was refused.
@@ -161,11 +161,12 @@ function wallsLine(walls: LorkariumMap['walls']): string {
  *
  *  Example: `mapContentLines(map)[0] // '12 × 8 casas, com o fundo'` */
 export function mapContentLines(map: LorkariumMap): string[] {
-  const { grid, walls, lights, vision } = map;
+  const { grid, walls, lights, tokens, vision } = map;
   return [
     `${grid.widthCells} × ${grid.heightCells} casas, com o fundo`,
     wallsLine(walls),
     lights.length === 0 ? 'Nenhuma luz' : counted(lights.length, 'luz', 'luzes'),
+    tokens.length === 0 ? 'Nenhum token' : tokenCountLabel(tokens.length),
     `Visão: ${vision === 'dark' ? 'Escuro' : 'Luz do dia'}`,
   ];
 }

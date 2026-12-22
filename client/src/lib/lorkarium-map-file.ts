@@ -7,18 +7,19 @@ import {
 import { base64ToBytes } from './base64';
 
 export const LORKARIUM_MAP_FILE_EXTENSION = '.lkmap';
-/** Above the 20 MiB of the image in base64 plus walls and lights. */
-export const LORKARIUM_MAP_FILE_MAX_BYTES = 30 * 1024 * 1024;
+/** The 20 MiB of the background in base64 (27 MiB), walls, lights and some 27 MiB of token
+ *  images; the contract's ceiling of every image at once (near 300 MiB) is not read. */
+export const LORKARIUM_MAP_FILE_MAX_BYTES = 64 * 1024 * 1024;
 
 export type LorkariumMapProblem =
   'not_json' | 'not_lkmap' | 'newer_version' | 'invalid' | 'over_budget';
 
-/** What a `.lkmap` carries, the background already as the image to send. */
+/** What a `.lkmap` carries, the background and the token images already as images to send. */
 export type LorkariumMap = Pick<
   LorkariumMapFileDto,
-  'name' | 'grid' | 'vision' | 'walls' | 'lights'
+  'name' | 'grid' | 'vision' | 'walls' | 'lights' | 'tokens'
 > &
-  Readonly<{ background: Blob }>;
+  Readonly<{ background: Blob; tokenImages: readonly Blob[] }>;
 
 export type LorkariumMapReading =
   Readonly<{ ok: true; map: LorkariumMap }> | Readonly<{ ok: false; problem: LorkariumMapProblem }>;
@@ -46,9 +47,17 @@ function refused(problem: LorkariumMapProblem): LorkariumMapReading {
   return { ok: false, problem };
 }
 
-function mapOf({ name, grid, vision, walls, lights, background }: LorkariumMapFileDto) {
-  const image = new Blob([base64ToBytes(background.data)], { type: background.type });
-  return { name, grid, vision, walls, lights, background: image };
+function imageOf({ data, type }: LorkariumMapFileDto['background']): Blob {
+  return new Blob([base64ToBytes(data)], { type });
+}
+
+function mapOf(file: LorkariumMapFileDto): LorkariumMap {
+  const { name, grid, vision, walls, lights, tokens } = file;
+  const images = {
+    background: imageOf(file.background),
+    tokenImages: file.tokenImages.map(imageOf),
+  };
+  return { name, grid, vision, walls, lights, tokens, ...images };
 }
 
 /** Reads a `.lkmap` text in two steps (header, then strict body), so a newer file says so

@@ -19,6 +19,7 @@ const IMPORT = {
   vision: 'dark' as const,
   walls: [],
   lights: [],
+  tokens: [],
 };
 
 function apiError(code: string) {

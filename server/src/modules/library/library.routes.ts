@@ -23,13 +23,14 @@ import type { LibraryRequester, LibraryService } from './library.service';
 import type { SceneImportService } from './scene-import.service';
 import { LightError } from '../lights/lights.error';
 import { WallError } from '../walls/walls.error';
+import { OutOfSceneError } from '../tokens/tokens.error';
 import { withPlanLimitReply } from '../plans/plan-limit-response';
 
 const LIBRARY_URL = '/campaigns/:campaignId/scenes';
 const LIBRARY_SCENE_URL = `${LIBRARY_URL}/:sceneId`;
 const SCENE_COPIES_URL = `${LIBRARY_SCENE_URL}/copies`;
 const SCENE_IMPORTS_URL = `${LIBRARY_URL}/imports`;
-// 500 walls and 100 lights fit well under it; the image goes by the assets route.
+// 500 walls, 100 lights and 500 tokens fit well under it; the images go by the assets route.
 const SCENE_IMPORT_BODY_LIMIT = 1024 * 1024;
 const FOLDERS_URL = '/campaigns/:campaignId/scene-folders';
 const FOLDER_URL = `${FOLDERS_URL}/:folderId`;
@@ -150,7 +151,11 @@ function folderIdOf(request: FastifyRequest, requester: LibraryRequester): strin
 function domainReplyOf(error: unknown): LibraryReply | null {
   if (error instanceof LibraryImageNotFoundError || error instanceof AssetError)
     return { status: 404, body: { code: error.code, message: 'Image not found' } };
-  // Only the import reaches walls and lights from here.
+  // Only the import reaches walls, lights and tokens from here.
+  if (error instanceof OutOfSceneError) {
+    const message = 'The tokens of the map do not fit the grid';
+    return { status: 422, body: { code: error.code, message } };
+  }
   if (error instanceof WallError || error instanceof LightError) {
     const message = 'The walls or lights of the map do not fit the grid';
     return { status: 422, body: { code: error.code, message } };

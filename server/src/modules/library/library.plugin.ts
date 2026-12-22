@@ -96,6 +96,7 @@ export function createLibraryModule(options: LibraryModuleOptions): LibraryModul
         assets: new AssetsDao(tx),
         walls: new WallsDao(tx),
         lights: new LightsDao(tx),
+        tokens: new TokensDao(tx),
       }),
     );
   const imports = new SceneImportService({

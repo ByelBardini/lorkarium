@@ -19,7 +19,56 @@ function longWall() {
   return { ...referenceMapFile().walls[0]!, width: 1, height: 0, points };
 }
 
+const TABLE = { name: 'Mesa', col: 1, row: 2, width: 2, height: 1, image: 0 };
+const IMAGE = { type: 'image/webp', data: 'UklGRg==' };
+
+function withTokens(token: Record<string, unknown>, tokenImages: unknown[] = [IMAGE]) {
+  return (file: MapFile) => ({ ...file, tokenImages, tokens: [{ ...TABLE, ...token }] });
+}
+
 describe('lorkariumMapFileDto', () => {
+  it('reads a file from before the tokens with none', () => {
+    const { tokens, tokenImages } = lorkariumMapFileDto.parse(referenceMapFile());
+
+    expect([tokens, tokenImages]).toEqual([[], []]);
+  });
+
+  it('accepts a token that ends on the edge of the grid', () => {
+    expect(messagesOf(withTokens({ col: 10, row: 7 }))).toBe('');
+  });
+
+  it.each([
+    ['an image index out of range', withTokens({ image: 1 }), 'image 1'],
+    ['a token past the right edge', withTokens({ col: 11 }), '(11, 2)'],
+    ['a token past the bottom edge', withTokens({ row: 8 }), '8'],
+    ['a half column', withTokens({ col: 1.5 }), '1.5'],
+    ['a side of 0.7', withTokens({ width: 0.7 }), '0.7'],
+    ['a side of 10.5', withTokens({ height: 10.5 }), '10.5'],
+    ['a name of 61 characters', withTokens({ name: 'a'.repeat(61) }), '61'],
+    ['an unknown token field', withTokens({ facing: 90 }), 'facing'],
+    ['a PNG token image', withTokens({}, [{ ...IMAGE, type: 'image/png' }]), 'image/png'],
+    [
+      'a token image above 2 MiB',
+      withTokens({}, [{ ...IMAGE, data: 'AAAA'.repeat(699_052) }]),
+      '2097156',
+    ],
+    [
+      '101 token images',
+      withTokens(
+        {},
+        Array.from({ length: 101 }, () => IMAGE),
+      ),
+      '101',
+    ],
+    [
+      '501 tokens',
+      (file: MapFile) => ({ ...file, tokenImages: [IMAGE], tokens: Array(501).fill(TABLE) }),
+      '501',
+    ],
+  ])('refuses %s, citing the value', (_case, change, cited) => {
+    expect(messagesOf(change)).toContain(cited);
+  });
+
   it('accepts the reference file of the contract', () => {
     expect(lorkariumMapFileDto.parse(referenceMapFile()).name).toBe('Cripta do Rei Afogado');
   });

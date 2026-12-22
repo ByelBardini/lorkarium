@@ -1,4 +1,4 @@
-import { assetResponseDto, type AssetDto } from '@lorkarium/contracts';
+import { assetResponseDto, type AssetDto, type AssetPurposeDto } from '@lorkarium/contracts';
 import type { FastifyInstance } from 'fastify';
 import sharp from 'sharp';
 import type { SignedInUser } from './sign-in';
@@ -16,17 +16,18 @@ export async function pngOf(width: number, height: number): Promise<Buffer> {
 
 /** Sends a `width`×`height` PNG to `table` through the real HTTP edge, as `user`.
  *
- *  Example: `const map = await sendImage(app, ana, vharn, 1400, 700)` */
+ *  Example: `const map = await sendImage(app, ana, vharn, 1400, 700, 'background')` */
 export async function sendImage(
   app: FastifyInstance,
   user: SignedInUser,
   table: Table,
   width: number,
   height: number,
+  purpose: AssetPurposeDto = 'background',
 ): Promise<AssetDto> {
   const response = await app.inject({
     method: 'POST',
-    url: `/api/campaigns/${table.id}/assets?purpose=background`,
+    url: `/api/campaigns/${table.id}/assets?purpose=${purpose}`,
     cookies: { lk_session: user.token },
     headers: { 'content-type': 'image/png' },
     payload: await pngOf(width, height),
