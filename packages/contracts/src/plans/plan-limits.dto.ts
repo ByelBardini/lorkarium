@@ -33,6 +33,8 @@ export const planLimitsDto = z.strictObject({
   maxNpcSheets: countCeiling.nullable(),
   maxDocumentTabs: countCeiling,
   maxLights: countCeiling,
+  /** Portal pairs of one grid; past it the newest are read only, still crossed. */
+  maxPortals: countCeiling,
   maxBarsPerToken: countCeiling,
   maxFormsPerToken: countCeiling,
   /** Phases of the main bar in one list (the token's own, or one form's): the greater of the

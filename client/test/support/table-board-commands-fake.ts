@@ -54,6 +54,7 @@ import type {
   LightConeTarget,
   LightRangeTarget,
 } from '@/services/light-commands';
+import type { PortalContent } from '@/services/portal-commands';
 import type { RegroupTarget } from '@/services/combat-commands';
 import type { AddPlayersResult } from '@/services/token-link-commands';
 import type { PatrolRoute } from '@/services/token-patrol-commands';
@@ -122,6 +123,47 @@ export class TableBoardCommandsFake implements TableBoardCommands {
 
   async resetExplored(scope: BoardScope, userId: string | null): Promise<FogCommandResult> {
     return unversioned(await this.record('resetExplored', scope, { userId }));
+  }
+
+  createPortal(
+    scope: BoardScope,
+    portal: PortalContent,
+    hidden: boolean,
+  ): Promise<BoardCommandResult> {
+    return this.record('createPortal', scope, { portal, hidden });
+  }
+
+  updatePortal(
+    scope: BoardScope,
+    portalId: string,
+    portal: PortalContent,
+    expect?: PortalContent,
+  ): Promise<BoardCommandResult> {
+    return this.record('updatePortal', scope, { portalId, portal, expect });
+  }
+
+  setPortalHidden(
+    scope: BoardScope,
+    portalId: string,
+    hidden: boolean,
+  ): Promise<BoardCommandResult> {
+    return this.record('setPortalHidden', scope, { portalId, hidden });
+  }
+
+  deletePortal(
+    scope: BoardScope,
+    portalId: string,
+    expect?: PortalContent,
+  ): Promise<BoardCommandResult> {
+    return this.record('deletePortal', scope, { portalId, expect });
+  }
+
+  crossPortal(
+    scope: BoardScope,
+    portalId: string,
+    tokenIds: readonly string[],
+  ): Promise<BoardCommandResult> {
+    return this.record('crossPortal', scope, { portalId, tokenIds: [...tokenIds] });
   }
 
   createToken(scope: BoardScope, token: NewToken): Promise<BoardCommandResult> {

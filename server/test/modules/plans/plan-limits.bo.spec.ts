@@ -344,6 +344,44 @@ describe('PlanLimitsBo.requireEditable', () => {
   });
 });
 
+describe('PlanLimitsBo on the portal pairs of a grid', () => {
+  const NARRADOR = PLAN_LIMITS.narrador;
+
+  it('at a Narrador table the 5th pair fits and the 6th is refused with the ceiling of 5', () => {
+    expect(() => PlanLimitsBo.requireRoom('portals', 4, 1, NARRADOR)).not.toThrow();
+    const error = refusalOf(() => PlanLimitsBo.requireRoom('portals', 5, 1, NARRADOR));
+    expect(error).toMatchObject({
+      code: 'PLAN_LIMIT',
+      reason: 'room',
+      resource: 'portals',
+      limit: 5,
+      plan: 'narrador',
+    });
+  });
+
+  it('the first pair at a free table is refused with a ceiling of 0', () => {
+    const error = refusalOf(() => PlanLimitsBo.requireRoom('portals', 0, 1, FREE));
+    expect(error).toMatchObject({ resource: 'portals', limit: 0, plan: 'free' });
+  });
+
+  it('at a Narrador table the 5th oldest pair is editable and the 6th is read only', () => {
+    expect(() => PlanLimitsBo.requireEditable('portals', 4, NARRADOR)).not.toThrow();
+    const error = refusalOf(() => PlanLimitsBo.requireEditable('portals', 5, NARRADOR));
+    expect(error).toMatchObject({
+      code: 'PLAN_LIMIT',
+      reason: 'readOnly',
+      resource: 'portals',
+      limit: 5,
+      message: 'portal 6 of plan narrador is read only (plan allows 5)',
+    });
+  });
+
+  it('on Lenda the ceiling is the technical one, so the plan never refuses nor locks a pair', () => {
+    expect(() => PlanLimitsBo.requireRoom('portals', 20, 1, PLAN_LIMITS.lenda)).not.toThrow();
+    expect(PlanLimitsBo.mayLock('portals', PLAN_LIMITS.lenda)).toBe(false);
+  });
+});
+
 describe('PlanLimitsBo.mayLock', () => {
   it('a free table may lock grids: its ceiling is finite and below the technical one', () => {
     expect(PlanLimitsBo.mayLock('scenes', PLAN_LIMITS.free)).toBe(true);

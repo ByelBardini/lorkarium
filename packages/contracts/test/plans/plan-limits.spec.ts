@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { ASSET_MAX_SIDE } from '../../src/assets/asset.dto';
 import { LIGHTS_PER_SCENE_MAX } from '../../src/board/light.dto';
+import { PORTALS_PER_SCENE_MAX } from '../../src/board/portal.dto';
 import { ROUND_CYCLE_MAX_PER_TABLE, ROUND_CYCLE_PHASES_MAX } from '../../src/board/round-cycle.dto';
 import { SAVED_TOKEN_FOLDERS_MAX, SAVED_TOKENS_MAX } from '../../src/board/saved-token.dto';
 import { TOKEN_FORMS_MAX } from '../../src/board/token-form.dto';
@@ -173,6 +174,7 @@ describe('PLAN_LIMITS', () => {
       maxNpcSheets: null,
       maxDocumentTabs: DOCUMENT_TABS_MAX,
       maxLights: LIGHTS_PER_SCENE_MAX,
+      maxPortals: PORTALS_PER_SCENE_MAX,
       maxBarsPerToken: MAX_BARS_PER_TOKEN,
       maxFormsPerToken: TOKEN_FORMS_MAX,
       maxBarPhasesPerList: 8,
@@ -224,6 +226,15 @@ describe('PLAN_LIMITS', () => {
       null,
     ]);
     expect(PLAN_COUNT_LIMIT_KEY.customEmojis).toBe('maxCustomEmojis');
+  });
+
+  it('portal pairs per grid: none on Grátis and Apoiador, 5 on Narrador, 20 on Lenda and technical', () => {
+    expect(USER_PLANS.map((plan) => PLAN_LIMITS[plan].maxPortals)).toEqual([0, 0, 5, 20, 20]);
+  });
+
+  it('a refusal may name the portals, checked against maxPortals', () => {
+    expect(planLimitResourceDto.safeParse('portals').data).toBe('portals');
+    expect(PLAN_COUNT_LIMIT_KEY.portals).toBe('maxPortals');
   });
 
   it('an animated custom emoji is Lenda only', () => {

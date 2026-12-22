@@ -64,6 +64,7 @@ describe('plan grid texts', () => {
     ['Pastas de rolagens por pessoa', '0', '5', '5', '50'],
     ['Tokens salvos por pessoa', '0', '5', '20', '50'],
     ['Pastas de tokens salvos por pessoa', '0', '2', '5', '20'],
+    ['Pares de portais por grid', '0', '0', '5', '20'],
     ['Emojis personalizados', '0', '10', '25', '50'],
     ['Ciclos de rodada por mesa', '1', '1', '3', '10'],
     ['Fases por ciclo de rodada', '3', '3', '6', '12'],

@@ -44,6 +44,8 @@ const ACCEPTED_WITHOUT_INDEX: Record<string, string> = {
   'mail_broadcast_deliveries.user_id':
     'fires only when an admin deletes an account: a scan of the notices of 5 years, tens of thousands of rows',
   'mail_broadcasts.created_by': ACCOUNT_DELETION,
+  'portals.a_image_asset_id': ASSET_GOES_WITH_ITS_TABLE,
+  'portals.b_image_asset_id': ASSET_GOES_WITH_ITS_TABLE,
   'scene_folders.campaign_id,parent_id': CAMPAIGN_PREFIX,
   'scenes.background_asset_id': ASSET_GOES_WITH_ITS_TABLE,
   'scenes.campaign_id,folder_id': CAMPAIGN_PREFIX,

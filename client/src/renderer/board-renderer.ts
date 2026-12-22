@@ -1,5 +1,5 @@
 import type { EffectAreaShapeDto } from '@lorkarium/contracts';
-import type { Cell, TokenBox } from '@lorkarium/game-core';
+import type { Cell, PortalSide, TokenBox } from '@lorkarium/game-core';
 import type { CellPoint } from '@/lib/drawing-geometry';
 import type { BoardView } from './board-view';
 import type { Camera } from './camera';
@@ -97,6 +97,28 @@ export type BoardLightIntent =
   | Readonly<{ kind: 'lightAimed'; lightId: string; facing: number }>
   | Readonly<{ kind: 'lightMenuRequested'; lightId: string; x: number; y: number }>;
 
+/** The portals tool: the cell clicked on the empty board (`portalSpotPicked`), a pair clicked by
+ *  either end, an end dragged from cell to cell (`cell` is the corner it would take; `null`: let go
+ *  by Esc) and dropped. The master's short right click on an end asks for the menu of the pair, at
+ *  `x, y` (viewport px), with any tool. */
+export type BoardPortalIntent =
+  | Readonly<{ kind: 'portalSpotPicked'; col: number; row: number }>
+  | Readonly<{ kind: 'portalPicked'; portalId: string }>
+  | Readonly<{
+      kind: 'portalMovePreviewed';
+      portalId: string;
+      side: PortalSide;
+      cell: Cell | null;
+    }>
+  | Readonly<{
+      kind: 'portalDropped';
+      portalId: string;
+      side: PortalSide;
+      col: number;
+      row: number;
+    }>
+  | Readonly<{ kind: 'portalMenuRequested'; portalId: string; x: number; y: number }>;
+
 /** The condition tool pressed on a token this viewer sees: apply the picked condition, or with
  *  Shift (`removes`) take it off. */
 export type BoardConditionIntent = Readonly<{
@@ -145,6 +167,7 @@ export type BoardIntent =
   | BoardWallIntent
   | BoardDoorIntent
   | BoardLightIntent
+  | BoardPortalIntent
   | BoardConditionIntent
   | BoardHoverIntent;
 

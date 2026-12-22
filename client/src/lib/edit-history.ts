@@ -8,6 +8,7 @@ import type {
 } from '@lorkarium/contracts';
 import type { Cell, TokenBox } from '@lorkarium/game-core';
 import type { LightColor } from './light-color';
+import { inversePortalOp, isPortalOp, remapPortalOp, type PortalOp } from './portal-edit-history';
 
 /** Undo stacks kept per user: how many actions go back. */
 export const HISTORY_LIMIT = 50;
@@ -65,6 +66,7 @@ export type LightConeChange = Readonly<{ lightId: string; from: LightCone; to: L
 
 /** One thing an action did, enough to redo it and to build its inverse. */
 export type EditOp =
+  | PortalOp
   | Readonly<{ kind: 'tokensMoved'; moves: readonly TokenMove[] }>
   | Readonly<{ kind: 'tokensFaced'; turns: readonly TokenTurn[] }>
   | Readonly<{ kind: 'tokensResized'; resizes: readonly TokenResize[] }>
@@ -203,8 +205,9 @@ function inverseOp(op: EditOp): EditOp {
   }
 }
 
-// Walls, lights and areas of effect each keep their own inverse.
-function inverseGroupOp(op: WallOp | LightOp | EffectAreaOp): EditOp {
+// Walls, lights, portals and areas of effect each keep their own inverse.
+function inverseGroupOp(op: WallOp | LightOp | PortalOp | EffectAreaOp): EditOp {
+  if (isPortalOp(op)) return inversePortalOp(op);
   if (isWallOp(op)) return inverseWallOp(op);
   if (isLightOp(op)) return inverseLightOp(op);
   return inverseEffectAreaOp(op);
@@ -308,6 +311,7 @@ function inverseEffectAreaOp(op: EffectAreaOp): EditOp {
 
 function remapOp(op: EditOp, mapping: IdMapping): EditOp {
   const idOf = (id: string): string => mapping[id] ?? id;
+  if (isPortalOp(op)) return remapPortalOp(op, idOf);
   switch (op.kind) {
     case 'tokensMoved':
       return { ...op, moves: op.moves.map((move) => ({ ...move, tokenId: idOf(move.tokenId) })) };

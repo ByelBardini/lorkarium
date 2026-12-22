@@ -9,6 +9,7 @@ import { DrawingsDao } from '../drawings/drawings.dao';
 import { EffectAreasDao } from '../effect-areas/effect-areas.dao';
 import type { ExplorationsService } from '../explorations/explorations.service';
 import { LightsDao } from '../lights/lights.dao';
+import { PortalsDao } from '../portals/portals.dao';
 import { ScenesDao } from '../scenes/scenes.dao';
 import type { ScenesService } from '../scenes/scenes.service';
 import { TokensDao } from '../tokens/tokens.dao';
@@ -47,6 +48,7 @@ export type BoardModuleOptions = Readonly<{
   effectAreas: BoardGatewayDeps['effectAreas'];
   walls: BoardGatewayDeps['walls'];
   lights: BoardGatewayDeps['lights'];
+  portals: BoardGatewayDeps['portals'];
   clock: ClockPort;
   realtime: Pick<Realtime, 'reauthenticate'>;
   rate: BoardGatewayDeps['rate'];
@@ -61,7 +63,7 @@ export type BoardModule = Readonly<{ gateway: (socket: RealtimeSocket) => void }
  *  Example: `realtime.onConnection(createBoardModule(options).gateway)` */
 export function createBoardModule(options: BoardModuleOptions): BoardModule {
   const { db, scenes, tokens, tokenBatch, tokenAppearance, conditions, combat, drawings } = options;
-  const { clock, effectAreas, walls, lights } = options;
+  const { clock, effectAreas, walls, lights, portals } = options;
   const { realtime, rate, queue, log } = options;
   const { members, sceneWatch, sceneActivation, tokenLink, pings, conditionCatalog } = options;
   const { tokenVisibility, tokenForm, tokenPatrol, sheetBars, characters, roundCycles } = options;
@@ -77,6 +79,7 @@ export function createBoardModule(options: BoardModuleOptions): BoardModule {
         effectAreas: new EffectAreasDao(tx),
         walls: new WallsDao(tx),
         lights: new LightsDao(tx),
+        portals: new PortalsDao(tx),
       }),
     );
   const board = new BoardService({ members, snapshot, explorations, clock });
@@ -107,6 +110,7 @@ export function createBoardModule(options: BoardModuleOptions): BoardModule {
     effectAreas,
     walls,
     lights,
+    portals,
     realtime,
     rate,
     queue,

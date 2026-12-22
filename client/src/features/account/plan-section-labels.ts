@@ -16,6 +16,7 @@ export const PLAN_COUNT_LABELS: Readonly<Record<PlanCountResource, string>> = {
   npcSheets: 'Fichas de NPC por mesa',
   documentTabs: 'Abas por documento',
   lights: 'Luzes por cena',
+  portals: 'Pares de portais por grid',
   tokenBars: 'Barras por token',
   tokenForms: 'Formas por token',
   tokenBarPhases: 'Fases da barra principal (por forma)',

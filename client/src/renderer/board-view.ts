@@ -53,6 +53,7 @@ import {
 } from './sight-blocker-outline-view';
 import { sightConeViewOf, type SightConeView } from './sight-cone-view';
 import { tokenViewsOf, type TokenView } from './token-view';
+import { portalViewsOf, type PortalBoardInput, type PortalBoardView } from './portal-view';
 import type { SpawnGhostView } from './spawn-ghost';
 import { boardPatrolPathOf, type PatrolDraftView, type PatrolPathView } from './patrol-path-view';
 import {
@@ -126,6 +127,8 @@ export type BoardView = Readonly<{
   sightBlockerOutline: SightBlockerOutlineView | null;
   /** The master's map light icons (and, with the lights tool, what they light); none for a player. */
   lights: readonly LightView[];
+  /** The ends of the portals, over the grid and under every token (and under the fog). */
+  portals: PortalBoardView;
   /** The master's patrol line: the editor's draft, or the route of the token selected alone;
    *  `null` for anyone else. With the draft a press adds a point instead of picking. */
   patrolPath: PatrolPathView | null;
@@ -149,7 +152,7 @@ export type BoardView = Readonly<{
 }>;
 
 export type BoardViewTool =
-  'select' | 'ruler' | 'draw' | 'area' | 'walls' | 'lights' | 'conditions';
+  'select' | 'ruler' | 'draw' | 'area' | 'walls' | 'lights' | 'portals' | 'conditions';
 
 /** The walls and what this viewer does to them; absent = none (most specs). */
 type WallBoardInput = Partial<Pick<WallViewInput, 'walls' | 'selectedWallIds' | 'seenDoorIds'>> &
@@ -174,6 +177,7 @@ type EffectAreaBoardInput = Partial<
 export type BoardViewInput = Omit<DrawingViewInput, 'picking' | 'readOnly'> &
   EffectAreaBoardInput &
   WallBoardInput &
+  PortalBoardInput &
   Readonly<{
     /** The style of the next drawing, shown on the sketch while the draw tool is on. */
     drawingStyle: DrawingStyle;
@@ -216,6 +220,8 @@ export type BoardViewInput = Omit<DrawingViewInput, 'picking' | 'readOnly'> &
     dragged: Readonly<Record<string, Cell>>;
     /** Where the running patrols walk the tokens now, by id (absent: none): the weakest source. */
     patrols?: PatrolPoses;
+    /** How many times each token crossed a portal, by id (absent: never). */
+    teleports?: Readonly<Record<string, number>>;
     /** The route the master's patrol editor is drawing (absent: the editor is closed). */
     patrolDraft?: PatrolDraftView | null;
     /** The saved token armed to spawn (absent: none). */
@@ -287,6 +293,7 @@ export function buildBoardView(input: BoardViewInput): BoardView {
       selectedLightIds: input.selectedLightIds ?? [],
       geometry,
     }),
+    portals: portalViewsOf(input),
     patrolPath: boardPatrolPathOf(input),
     spawnGhost: input.spawnGhost ?? null,
     sketch: sketchStyleOf(input),
@@ -446,18 +453,20 @@ function backgroundOf(scene: SceneDto): SceneBackgroundView | null {
   };
 }
 
-/** Every image url a view draws: the background, each token with art, each condition with an
- *  image on a token and the icon file of each condition (the texture cache keeps these and
- *  unloads the rest).
+/** Every image url a view draws: the background, each portal end and token with art, each
+ *  condition with an image on a token and the icon file of each condition (the texture cache keeps
+ *  these and unloads the rest).
  *
  *  Example: `textures.retain(imageUrlsOf(view))` */
 export function imageUrlsOf(
-  view: Pick<BoardView, 'background' | 'tokens'> & Partial<Pick<BoardView, 'spawnGhost'>>,
+  view: Pick<BoardView, 'background' | 'tokens'> &
+    Partial<Pick<BoardView, 'spawnGhost' | 'portals'>>,
 ): ReadonlySet<string> {
   const urls = new Set<string>();
   if (view.background) urls.add(view.background.url);
   const preview = view.spawnGhost?.token.art;
   if (preview) urls.add(preview.url);
+  for (const { imageUrl } of view.portals?.ends ?? []) if (imageUrl) urls.add(imageUrl);
   for (const token of view.tokens) {
     if (token.art) urls.add(token.art.url);
     for (const { icon, imageUrl } of token.conditions) {

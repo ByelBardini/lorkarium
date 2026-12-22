@@ -6,6 +6,7 @@ import { ScenesDao } from '../../src/modules/scenes/scenes.dao';
 import { WallsDao } from '../../src/modules/walls/walls.dao';
 import { newAssetPo } from '../support/assets-factories';
 import { envelope, eventPayload, send, synced } from '../support/live-table';
+import { cross, portalOn } from '../support/portals-live';
 import { recordEventsOf, type EventRecorder } from '../support/realtime-client';
 import { tokenCommandFor, useTokenTable } from '../support/token-table';
 
@@ -18,7 +19,13 @@ const BUDGET = {
   createMany64: 9,
   // +1 since the round cycles: does the table keep any (spec §3.16)?
   nextTurn: 11,
-  sync: 15,
+  // +1 since the portals (spec §3.2): the pairs of the grid.
+  sync: 16,
+  // Grid lock, pair, token (3: row, bars, controllers), the grid's tokens, walls, move and version,
+  // inside begin/commit.
+  crossPortal: 11,
+  // The walls are remembered from the first one.
+  crossAgain: 10,
   setDoor: 10,
   setDoorMaster: 6,
   setDoorOff: 6,
@@ -172,8 +179,27 @@ describe('the queries each hot board command costs', () => {
     const queries = await counted(() => synced(bia, live.vharn));
 
     expect(queries).toBeLessThanOrEqual(BUDGET.sync);
+    expect(live.queries.matching(/from "portals"/)).toBe(1);
     expect(live.queries.matching(BEGIN)).toBe(1);
     expect(live.queries.matching(/^begin isolation level repeatable read read only$/i)).toBe(1);
+  });
+
+  it(`portal:cross of one token costs at most ${BUDGET.crossPortal}; the next reads no wall, and 5 pairs cost no more than 1`, async () => {
+    await wallsOnVharn(20);
+    const lyra = await lyraOfBia();
+    const ana = await live.atTable(live.ana, live.vharn);
+    const stairsId = await portalOn(ana, live.vharn);
+    const bia = await live.atTable(live.bia, live.vharn);
+
+    const alone = await counted(() => cross(bia, live.vharn, stairsId, [lyra]));
+    for (let more = 0; more < 4; more += 1) await portalOn(ana, live.vharn);
+    const among5 = await counted(() => cross(bia, live.vharn, stairsId, [lyra]));
+
+    expect(live.queries.matching(/from "walls"/)).toBe(0);
+    expect(alone).toBeLessThanOrEqual(BUDGET.crossPortal);
+    expect(among5).toBeLessThanOrEqual(BUDGET.crossAgain);
+    const { tokens } = await synced(bia, live.vharn);
+    expect(tokens.map(({ col, row }) => [col, row])).toEqual([[4, 4]]);
   });
 
   describe('wall:setDoor and the tokens that block sight', () => {

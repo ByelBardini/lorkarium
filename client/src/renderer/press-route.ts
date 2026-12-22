@@ -8,6 +8,7 @@ import { handleAt } from './facing-handle';
 import { boardFacingTargetOf, boardResizeTargetOf } from './handle-targets';
 import { RESIZE_HANDLE_REACH, resizeHandleAt } from './resize-handles';
 import { topLightAt } from './light-view';
+import { topPortalAt, type PickablePortalEnd } from './portal-view';
 import { tokenMenuTarget } from './marquee';
 import { tokenContains } from './token-box';
 import { doorIconAt, wallTargetAt } from './wall-view';
@@ -15,7 +16,8 @@ import { doorIconAt, wallTargetAt } from './wall-view';
 /** Who takes a primary press, in priority order: the draw tool sketches (in Selecionar it takes
  *  the drawing under the press, or starts the marquee), the area tool sketches, the walls tool
  *  sketches (a wall or the eraser box) or erases by its action, the lights tool aims the spotlight
- *  picked by its handle or puts a light (or takes the light under it, `lightId`), the condition
+ *  picked by its handle or puts a light (or takes the light under it, `lightId`), the portals tool
+ *  takes the end under it, over any token (`end`; `null`: a spot for a new one), the condition
  *  tool stamps the pickable token under it (`conditionTarget`); with Selecionar the
  *  facing handle, then a resize square, then a token, then an area of effect (at the bottom of the
  *  Tokens layer), then the marquee on the empty board — never a drawing; any other tool just
@@ -26,6 +28,7 @@ export type PressRoute =
   | Readonly<{ kind: 'door'; wallId: string }>
   | Readonly<{ kind: 'areaSketch' }>
   | Readonly<{ kind: 'light'; lightId: string | null }>
+  | Readonly<{ kind: 'portal'; end: PickablePortalEnd | null }>
   | Readonly<{ kind: 'conditionTarget'; tokenId: string }>
   | Readonly<{ kind: 'facingHandle' }>
   | Readonly<{ kind: 'resizeHandle' }>
@@ -39,16 +42,19 @@ export type PressRoute =
   | Readonly<{ kind: 'spawnPoint' }>
   | Readonly<{ kind: 'pointer' }>;
 
-/** What a short right click opens: the master's door or light menu, or the menu of a token. */
+/** What a short right click opens: the master's door, light or portal menu, or a token's. */
 export type MenuRoute =
   | Readonly<{ kind: 'door'; wallId: string }>
   | Readonly<{ kind: 'light'; lightId: string }>
   | Readonly<{ kind: 'token'; tokenId: string }>
+  | Readonly<{ kind: 'portal'; portalId: string }>
   | null;
 
 type BoardMenuIntent = Extract<
   BoardIntent,
-  { kind: 'doorMenuRequested' | 'lightMenuRequested' | 'tokenMenuRequested' }
+  {
+    kind: 'doorMenuRequested' | 'lightMenuRequested' | 'tokenMenuRequested' | 'portalMenuRequested';
+  }
 >;
 
 /** What the pointer without a button shows: the token whose name appears, the handle whose
@@ -65,6 +71,8 @@ export function pressRouteOf(view: BoardView, world: Point, zoom: number): Press
   if (view.tool === 'draw') return drawRouteOf(view, world);
   if (view.tool === 'area') return { kind: 'areaSketch' };
   if (view.tool === 'lights') return lightRouteOf(view, world, zoom);
+  if (view.tool === 'portals')
+    return { kind: 'portal', end: topPortalAt(view.portals.ends, world) };
   if (view.tool === 'conditions') return conditionRouteOf(view, world);
   if (view.tool !== 'select') return { kind: 'pointer' };
   const facing = boardFacingTargetOf(view);
@@ -113,7 +121,7 @@ function wallRouteOf(view: BoardView, world: Point): PressRoute {
 
 /** The menu a short right click at `world` (px) opens: for the master, a door icon wins over a
  *  light icon, and a light icon over the token under it; then the token, when this viewer may
- *  touch it.
+ *  touch it; then, for the master, the portal with no token over it.
  *
  *  Example: `menuRouteOf(view, world, camera.zoom) // { kind: 'door', wallId }` */
 export function menuRouteOf(view: BoardView, world: Point, zoom: number): MenuRoute {
@@ -122,7 +130,9 @@ export function menuRouteOf(view: BoardView, world: Point, zoom: number): MenuRo
   const light = view.layerMenu ? topLightAt(view.lights, world, zoom) : null;
   if (light) return { kind: 'light', lightId: light.id };
   const tokenId = tokenMenuTarget(view, grabbedTokenAt(view.tokens, world));
-  return tokenId ? { kind: 'token', tokenId } : null;
+  if (tokenId) return { kind: 'token', tokenId };
+  const portal = view.layerMenu ? topPortalAt(view.portals.ends, world) : null;
+  return portal && { kind: 'portal', portalId: portal.portalId };
 }
 
 /** The intent a short right click sends at `at` (viewport px); `null` with no menu there.
@@ -135,6 +145,9 @@ export function menuIntentOf(
   if (menu?.kind === 'door') return { kind: 'doorMenuRequested', wallId: menu.wallId, ...at };
   if (menu?.kind === 'light') return { kind: 'lightMenuRequested', lightId: menu.lightId, ...at };
   if (menu?.kind === 'token') return { kind: 'tokenMenuRequested', tokenId: menu.tokenId, ...at };
+  if (menu?.kind === 'portal') {
+    return { kind: 'portalMenuRequested', portalId: menu.portalId, ...at };
+  }
   return null;
 }
 

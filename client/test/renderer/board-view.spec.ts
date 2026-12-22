@@ -7,6 +7,7 @@ import { buildBoardView, imageUrlsOf } from '@/renderer/board-view';
 import { boardSightOf } from '@/lib/board-sight';
 import { CELL_WORLD_SIZE } from '@/renderer/camera';
 import { PATH_ID, path, SQUARE_ID, square } from '../support/drawing-fixtures';
+import { TOWER_STAIRS_ID, towerStairs } from '../support/portal-fixtures';
 import { CORRIDOR_TORCH_ID, corridorTorch, veiledTorch } from '../support/light-fixtures';
 import {
   ANA_AT_TABLE,
@@ -760,5 +761,34 @@ describe('buildBoardView, the explored memory', () => {
 
   it('without a memory shown the fog carries none', () => {
     expect(biaSeeing(null).fog?.explored).toBeNull();
+  });
+});
+
+describe('buildBoardView, the portals', () => {
+  const RUNE_ID = '4a3b2c1d-0e9f-4a8b-9c7d-6e5f4a3b2c1d';
+  const stairs = towerStairs();
+  const portals = [{ ...stairs, a: { ...stairs.a, imageAssetId: RUNE_ID } }];
+
+  function viewWith(more: Partial<Parameters<typeof buildBoardView>[0]> = {}) {
+    const scene = VHARN_SCENE;
+    return buildBoardView({ ...NO_TOKENS, scene, localGridVisible: true, ruler: null, ...more });
+  }
+
+  it('carries both ends of each pair', () => {
+    expect(viewWith({ portals }).portals.ends.map(({ id }) => id)).toEqual([
+      `${TOWER_STAIRS_ID}:a`,
+      `${TOWER_STAIRS_ID}:b`,
+    ]);
+  });
+
+  it('a change of something else keeps the very same portals', () => {
+    const before = viewWith({ portals });
+    const after = viewWith({ portals, tokens: [lyra()], localGridVisible: false });
+
+    expect(after.portals).toBe(before.portals);
+  });
+
+  it('the image of an end is one the board draws, so the cache keeps it', () => {
+    expect([...imageUrlsOf(viewWith({ portals }))]).toEqual([`/api/assets/${RUNE_ID}`]);
   });
 });

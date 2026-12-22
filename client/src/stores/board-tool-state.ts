@@ -2,8 +2,10 @@ import type { TokenLayerDto } from '@lorkarium/contracts';
 import type { DrawMode } from '@/renderer/drawing-view';
 import type { WallMode } from '@/renderer/wall-view';
 import { NO_SELECTION } from './board-pointer-intents';
+import { PORTAL_HINT } from './portal-tool-flow';
 
-export type BoardTool = 'select' | 'ruler' | 'draw' | 'area' | 'walls' | 'lights' | 'conditions';
+export type BoardTool =
+  'select' | 'ruler' | 'draw' | 'area' | 'walls' | 'lights' | 'portals' | 'conditions';
 export type { DrawMode, WallMode };
 
 export const RULER_HINT = 'Arraste para medir.';
@@ -36,13 +38,14 @@ const TOOL_HINT: Readonly<Record<BoardTool, string | null>> = {
   area: AREA_HINT,
   walls: WALL_HINT,
   lights: LIGHT_HINT,
+  portals: PORTAL_HINT,
   conditions: CONDITION_HINT,
 };
 
 // Only the master (who also chooses layers) uses these.
-const MASTER_TOOLS: readonly BoardTool[] = ['walls', 'lights'];
+const MASTER_TOOLS: readonly BoardTool[] = ['walls', 'lights', 'portals'];
 // The condition tool is no sketch: it stamps tokens, so the selection stays.
-const SKETCH_TOOLS: readonly BoardTool[] = ['draw', 'area', 'walls', 'lights'];
+const SKETCH_TOOLS: readonly BoardTool[] = ['draw', 'area', 'walls', 'lights', 'portals'];
 const TOKEN_LAYER_TOOLS: readonly BoardTool[] = ['area', 'conditions'];
 
 /** The modes of the tools that have them (they pick the status line hint). */
@@ -59,6 +62,8 @@ export type ToolChange = Readonly<{
   notice: string | null;
   selectedWallIds: readonly string[];
   selectedLightIds: readonly string[];
+  selectedPortalId: null;
+  portalDraft: null;
   lightAimPreview: Readonly<Record<string, number>>;
   selectedTokenIds?: readonly string[];
   selectedDrawingIds?: readonly string[];
@@ -87,7 +92,8 @@ export function drawModeChangeOf(drawMode: DrawMode): DrawModeChange {
 }
 
 /** What changes when the tool changes, or `null` when this viewer may not take it (a player and
- *  a tool of the master). The ruler goes, the walls and lights picked go, a sketching tool drops the
+ *  a tool of the master). The ruler goes, the walls, lights and portals picked go (and
+ *  the first end of a pair not finished), a sketching tool drops the
  *  selection, the draw tool starts in Desenhar and the area and condition tools go to the Tokens
  *  layer (what they make or stamp lives there).
  *
@@ -101,6 +107,8 @@ export function toolChangeOf(state: ToolSwitchState, tool: BoardTool): ToolChang
     tool,
     selectedWallIds: [],
     selectedLightIds: [],
+    selectedPortalId: null,
+    portalDraft: null,
     lightAimPreview: {},
     ruler: null,
     measuring: false,

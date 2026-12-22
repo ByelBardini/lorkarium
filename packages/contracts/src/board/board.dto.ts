@@ -97,6 +97,18 @@ import {
   type ExplorationServerEvents,
 } from './exploration.dto';
 import type { BoardPingedDto, PingAckDto, PingCommandDto } from './ping.dto';
+import {
+  portalDto,
+  type CreatePortalCommandDto,
+  type CrossPortalCommandDto,
+  type DeletePortalCommandDto,
+  type PortalCreatedDto,
+  type PortalDeletedDto,
+  type PortalUpdatedDto,
+  type SetPortalHiddenCommandDto,
+  type TokensTeleportedDto,
+  type UpdatePortalCommandDto,
+} from './portal.dto';
 import { sceneDto, type ConfigureSceneCommandDto } from './scene.dto';
 import {
   wallDto,
@@ -252,6 +264,15 @@ export const BOARD_EVENTS = {
   lightConesChanged: 'light:conesChanged',
   lightsLitChanged: 'light:litChanged',
   lightsDeleted: 'light:deletedMany',
+  createPortal: 'portal:create',
+  updatePortal: 'portal:update',
+  setPortalHidden: 'portal:setHidden',
+  deletePortal: 'portal:delete',
+  crossPortal: 'portal:cross',
+  portalCreated: 'portal:created',
+  portalUpdated: 'portal:updated',
+  portalDeleted: 'portal:deleted',
+  tokensTeleported: 'token:teleportedMany',
   defineCondition: 'condition:define',
   applyCondition: 'condition:apply',
   applyConditions: 'condition:applyMany',
@@ -326,6 +347,8 @@ export const boardStateDto = z.strictObject({
   lights: z.array(lightDto),
   /** The lights of the hidden tokens this viewer does not receive. */
   veiledLights: z.array(veiledLightDto),
+  /** The hidden pairs only for a master. */
+  portals: z.array(portalDto),
   combat: combatDto.nullable(),
   conditionDefinitions: z.array(conditionDefinitionDto),
   /** What each player of the grid has seen, for everyone in the room (the map arrives whole). */
@@ -341,7 +364,7 @@ export const boardSyncAckDto = z.discriminatedUnion('ok', [
 export type BoardSyncAckDto = z.infer<typeof boardSyncAckDto>;
 
 /** Answer to every board mutation: the version it produced, or the API error. A command that
- *  creates (`token:createMany`, `drawing:createMany`, `effectArea:createMany`, `wall:createMany`, `wall:eraseSegment`, `wall:eraseArea`, `light:createMany`)
+ *  creates (`token:createMany`, `drawing:createMany`, `effectArea:createMany`, `wall:createMany`, `wall:eraseSegment`, `wall:eraseArea`, `light:createMany`, `portal:create`)
  *  also names the ids it gave, in the order sent: undoing it, or remapping an undo stack after re-creating, needs them. */
 export const boardCommandAckDto = z.discriminatedUnion('ok', [
   z.strictObject({
@@ -424,6 +447,11 @@ export type BoardClientEvents = {
   'light:setConeMany': Command<SetLightConesCommandDto>;
   'light:setLitMany': Command<SetLightsLitCommandDto>;
   'light:deleteMany': Command<DeleteLightsCommandDto>;
+  'portal:create': Command<CreatePortalCommandDto>;
+  'portal:update': Command<UpdatePortalCommandDto>;
+  'portal:setHidden': Command<SetPortalHiddenCommandDto>;
+  'portal:delete': Command<DeletePortalCommandDto>;
+  'portal:cross': Command<CrossPortalCommandDto>;
   'condition:define': Command<DefineConditionCommandDto>;
   'condition:apply': Command<ApplyConditionCommandDto>;
   'condition:applyMany': Command<ApplyConditionsCommandDto>;
@@ -496,6 +524,10 @@ export type BoardServerEvents = {
   'light:conesChanged': (event: LightConesChangedDto) => void;
   'light:litChanged': (event: LightsLitChangedDto) => void;
   'light:deletedMany': (event: LightsDeletedDto) => void;
+  'portal:created': (event: PortalCreatedDto) => void;
+  'portal:updated': (event: PortalUpdatedDto) => void;
+  'portal:deleted': (event: PortalDeletedDto) => void;
+  'token:teleportedMany': (event: TokensTeleportedDto) => void;
   'condition:defined': (event: ConditionDefinedDto) => void;
   'condition:applied': (event: ConditionAppliedDto) => void;
   'condition:appliedMany': (event: ConditionsAppliedDto) => void;

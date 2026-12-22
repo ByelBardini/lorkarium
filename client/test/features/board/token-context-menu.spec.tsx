@@ -1,3 +1,4 @@
+import type { BoardStateDto } from '@lorkarium/contracts';
 import { act, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it } from 'vitest';
@@ -11,6 +12,7 @@ import { createBoardStore, type BoardStore } from '@/stores/board-store';
 import { createCharactersStore } from '@/stores/characters-store';
 import { VHARN } from '../../support/campaigns-api-fake';
 import { charactersSynced, lyraCharacter } from '../../support/character-fixtures';
+import { towerStairs } from '../../support/portal-fixtures';
 import { lyraSummary } from '../../support/sheet-fixtures';
 import { sheetRoom } from '../../support/sheet-room-harness';
 import { TableBoardCommandsFake } from '../../support/table-board-commands-fake';
@@ -357,13 +359,14 @@ describe('TokenContextMenu, the top level and its groups', () => {
     tokens: ReturnType<typeof lyra>[],
     tokenId = KAEL_ID,
     viewer?: typeof BIA_VIEWER,
+    portals: BoardStateDto['portals'] = [],
   ): void {
     const { deps, renderItems } = sheetRoom();
     deps.sheetsApi.sheetsOfToken[KAEL_ID] = [lyraSummary()];
     const board = createBoardStore(VHARN.id, () => undefined);
     board
       .getState()
-      .apply({ kind: 'board', state: vharnBoard({ tokens, ...(viewer && { viewer }) }) });
+      .apply({ kind: 'board', state: vharnBoard({ tokens, portals, ...(viewer && { viewer }) }) });
     const characters = createCharactersStore(VHARN.id, () => undefined);
     characters.getState().apply(charactersSynced(1, lyraCharacter()));
     renderItems(
@@ -444,6 +447,14 @@ describe('TokenContextMenu, the top level and its groups', () => {
       'Ordem',
       'Salvar na minha lista…',
     ]);
+  });
+
+  it('on a token standing on a portal, "Atravessar portal" comes first, apart from the rest', () => {
+    interaction.getState().allowLayerChoice(false);
+    openWith([lyra({ col: 5, row: 4, createdBy: null })], LYRA_ID, BIA_VIEWER, [towerStairs()]);
+
+    expect(topLevel('Lyra').slice(0, 2)).toEqual(['Atravessar portal', 'Aplicar condição…']);
+    expect(separators('Lyra')).toBe(3);
   });
 
   it('on a selection of three, only what acts on all of them stays', async () => {

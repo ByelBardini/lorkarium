@@ -44,6 +44,7 @@ describe('LibraryService', () => {
   let audience: SceneAudienceFake;
   let grids: BoardPublisherFake;
   let campaigns: OwnerPlanCampaignsDaoFake;
+  let copiers: ReturnType<typeof sceneCopyDaoFakes>;
   let service: LibraryService;
 
   beforeEach(() => {
@@ -64,7 +65,8 @@ describe('LibraryService', () => {
       librarySceneRow({ name: 'Salão do Sino', tokenCount: 2 }),
       librarySceneRow({ id: TORRE_ID, name: 'Torre', visibility: 'public', tokenCount: 5 }),
     ]);
-    const daos = { campaigns, folders, scenes, ...sceneCopyDaoFakes(journal) };
+    copiers = sceneCopyDaoFakes(journal);
+    const daos = { campaigns, folders, scenes, ...copiers };
     const transaction = new LibraryTransactionRunnerFake(journal, daos).run;
     publisher = new LibraryPublisherFake(journal);
     audience = new SceneAudienceFake(journal);
@@ -250,7 +252,7 @@ describe('LibraryService', () => {
     expect(publisher.changes).toEqual([]);
   });
 
-  it('duplicating the Salão inserts the copy, copies the five tables, commits and tells the table', async () => {
+  it('duplicating the Salão inserts the copy, copies the six tables, commits and tells the table', async () => {
     scenes.rows[0] = librarySceneRow({
       name: 'Salão do Sino',
       folderId: ATO_1_ID,
@@ -266,7 +268,7 @@ describe('LibraryService', () => {
     expect(journal).toEqual([
       'lock',
       'save',
-      ...['tokens', 'walls', 'lights', 'drawings', 'areas'].map(
+      ...['tokens', 'walls', 'lights', 'portals', 'drawings', 'areas'].map(
         (what) => `copy ${what} ${VHARN_SCENE_ID} → ${copy.id}`,
       ),
       'commit',
@@ -283,6 +285,15 @@ describe('LibraryService', () => {
       visionMode: 'dark',
       freeMovement: true,
     });
+  });
+
+  it('duplicating a grid whose portals fail to copy commits nothing and tells nobody', async () => {
+    copiers.portals.failure = new Error('portals copy failed');
+
+    await expect(service.duplicate(ANA, VHARN_SCENE_ID)).rejects.toThrow('portals copy failed');
+
+    expect(journal).not.toContain('commit');
+    expect(publisher.changes).toEqual([]);
   });
 
   it('duplicating a grid of 60 characters cuts the name so the suffix fits', async () => {

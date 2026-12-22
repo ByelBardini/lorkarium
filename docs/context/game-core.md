@@ -7,6 +7,7 @@ Regra de jogo pura, calculada igual no server e no client. Vive em `packages/gam
 - `src/cell.vo.ts` — a célula do grid (VO)
 - `src/grid.ts` — distância entre células e pegada do token na cena
 - `src/free-cells.ts` — as casas livres em volta de um ponto (onde nascem os tokens de "Adicionar jogadores")
+- `src/portal.vo.ts` — a ponta do portal e o par que cabe na cena (VO); `src/portal-crossing.ts` — encostar, entrar e chegar. Detalhe em [`game-core/portais.md`](game-core/portais.md)
 - `src/token-size.vo.ts` — largura e altura do token (VO)
 - `src/token-resize.ts` — a caixa do token (e de qualquer caixa com limites próprios) depois de arrastar uma alça
 - `src/token-patrol.vo.ts` — a patrulha do token (rota, circuito ou ida e volta, velocidade, virar) e os limites (VO); `src/token-patrol.ts` — o ciclo casa a casa, a pose no instante e a rota na cena. Detalhe em [`game-core/patrulha.md`](game-core/patrulha.md)
@@ -65,6 +66,7 @@ Regra de jogo pura, calculada igual no server e no client. Vive em `packages/gam
 
 - `freeCellsAround(centro, pegadas, ocupadas, cena)` → `Cell[] | null`: a casa (canto superior esquerdo) de cada `TokenSize` de `pegadas`, na mesma ordem, sem cobrir nenhuma caixa de `ocupadas` (`TokenBox[]`, os tokens já na cena; meia casa conta, encostar na borda não), nenhuma pegada já colocada (o que é posto ocupa para o próximo) nem sair da cena (`footprintFits`). Busca **anel a anel** pelo `cellDistance` em volta do centro; dentro do anel, a mais perto primeiro (ortogonais antes das diagonais) e, no empate, em sentido horário a partir da direita (como o `Facing`): três 1×1 em volta de (5, 5) livre → (5, 5), (6, 5), (5, 6). Os candidatos são o centro + passos inteiros, só dentro da cena (até 10 000 numa cena 100 × 100).
 - Alguma pegada sem lugar → `null` (nunca lista parcial). Centro fora da cena → `RangeError` "Center cell (20, 5) is outside the 20 × 12 scene: expected col < 20 and row < 12."
+- `allows?: (casa, tamanho) => boolean`, o quinto parâmetro, recusa casa livre que não serve a quem chama (atrás de parede, no portal); sem ele, toda casa livre vale.
 
 ## Ordem dos tokens
 
@@ -130,6 +132,10 @@ O gabarito visual de uma magia (formas, casas pintadas, raio, giro e deslocament
 ## Parede e passagem
 
 Tipos de parede (o que bloqueia visão × passagem) e `blockedPassage`: [`game-core/paredes.md`](game-core/paredes.md).
+
+## Portais
+
+Encostar (maior área sobreposta, empate pelo mais antigo), entrar e a casa de chegada: [`game-core/portais.md`](game-core/portais.md).
 
 ## Cor da pessoa e capa da mesa
 

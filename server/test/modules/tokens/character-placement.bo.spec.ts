@@ -1,5 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { placeCharacters } from '../../../src/modules/tokens/character-placement.bo';
+import {
+  fittingCountOf,
+  placeCharacters,
+} from '../../../src/modules/tokens/character-placement.bo';
 
 const ONE = { width: 1, height: 1 };
 const scene = (widthCells: number, heightCells: number) => ({ widthCells, heightCells });
@@ -33,7 +36,7 @@ describe('placeCharacters', () => {
     expect(place).toThrow(
       expect.objectContaining({
         code: 'NO_FREE_CELLS',
-        message: expect.stringContaining('no free cells for 2 of the 3 characters'),
+        message: expect.stringContaining('no free cells for 2 of the 3 tokens'),
       }),
     );
   });
@@ -49,5 +52,17 @@ describe('placeCharacters', () => {
       });
 
     expect(place).toThrow(expect.objectContaining({ code: 'OUT_OF_SCENE' }));
+  });
+});
+
+describe('fittingCountOf', () => {
+  it.each([
+    [1, 0],
+    [2, 0],
+    [2, 1],
+    [7, 3],
+    [64, 63],
+  ])('of %i wanted with room for %i, says that many fit', (wanted, room) => {
+    expect(fittingCountOf(wanted, (count) => count <= room)).toBe(room);
   });
 });

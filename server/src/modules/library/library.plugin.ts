@@ -24,6 +24,7 @@ import { CampaignsDao } from '../campaigns/campaigns.dao';
 import { DrawingsDao } from '../drawings/drawings.dao';
 import { EffectAreasDao } from '../effect-areas/effect-areas.dao';
 import { LightsDao } from '../lights/lights.dao';
+import { PortalsDao } from '../portals/portals.dao';
 import { TokensDao } from '../tokens/tokens.dao';
 import { WallsDao } from '../walls/walls.dao';
 import { ScenesDao } from '../scenes/scenes.dao';
@@ -66,6 +67,7 @@ export function createLibraryModule(options: LibraryModuleOptions): LibraryModul
         tokens: new TokensDao(tx),
         walls: new WallsDao(tx),
         lights: new LightsDao(tx),
+        portals: new PortalsDao(tx),
         drawings: new DrawingsDao(tx),
         effectAreas: new EffectAreasDao(tx),
       }),

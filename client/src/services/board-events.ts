@@ -33,6 +33,12 @@ import {
   lightsDeletedDto,
   lightsLitChangedDto,
   lightsMovedDto,
+  portalCreatedDto,
+  portalDeletedDto,
+  portalUpdatedDto,
+  type PortalCreatedDto,
+  type PortalDeletedDto,
+  type PortalUpdatedDto,
   sceneUpdatedDto,
   tokenCreatedDto,
   tokenDeletedDto,
@@ -43,6 +49,8 @@ import {
   tokensCreatedDto,
   tokensDeletedDto,
   tokensMovedDto,
+  tokensTeleportedDto,
+  type TokensTeleportedDto,
   tokensFacedDto,
   tokensResizedDto,
   tokensRestyledDto,
@@ -146,6 +154,11 @@ export type BoardEvent =
   | Readonly<{ type: 'lightConesChanged'; payload: LightConesChangedDto }>
   | Readonly<{ type: 'lightsLitChanged'; payload: LightsLitChangedDto }>
   | Readonly<{ type: 'lightsDeleted'; payload: LightsDeletedDto }>
+  | Readonly<{ type: 'portalCreated'; payload: PortalCreatedDto }>
+  | Readonly<{ type: 'portalUpdated'; payload: PortalUpdatedDto }>
+  | Readonly<{ type: 'portalDeleted'; payload: PortalDeletedDto }>
+  /** Tokens that crossed a portal: new cells with no slide (it never says which portal). */
+  | Readonly<{ type: 'tokensTeleported'; payload: TokensTeleportedDto }>
   | Readonly<{ type: 'conditionApplied'; payload: ConditionAppliedDto }>
   | Readonly<{ type: 'conditionsApplied'; payload: ConditionsAppliedDto }>
   | Readonly<{ type: 'conditionRemoved'; payload: ConditionRemovedDto }>
@@ -212,6 +225,10 @@ export const BOARD_EVENT_SPECS: Readonly<Record<string, BoardEventSpec>> = {
   [BOARD_EVENTS.lightConesChanged]: specOf('lightConesChanged', lightConesChangedDto),
   [BOARD_EVENTS.lightsLitChanged]: specOf('lightsLitChanged', lightsLitChangedDto),
   [BOARD_EVENTS.lightsDeleted]: specOf('lightsDeleted', lightsDeletedDto),
+  [BOARD_EVENTS.portalCreated]: specOf('portalCreated', portalCreatedDto),
+  [BOARD_EVENTS.portalUpdated]: specOf('portalUpdated', portalUpdatedDto),
+  [BOARD_EVENTS.portalDeleted]: specOf('portalDeleted', portalDeletedDto),
+  [BOARD_EVENTS.tokensTeleported]: specOf('tokensTeleported', tokensTeleportedDto),
   [BOARD_EVENTS.conditionApplied]: specOf('conditionApplied', conditionAppliedDto),
   [BOARD_EVENTS.conditionsApplied]: specOf('conditionsApplied', conditionsAppliedDto),
   [BOARD_EVENTS.conditionRemoved]: specOf('conditionRemoved', conditionRemovedDto),

@@ -8,6 +8,7 @@
   - `effectArea:createMany`; `effectArea:reshapeMany` contra a cor gravada da área.
   - Tokens, pelo `TokenPlanBo`: `TokenPlanHold.colors` (barras, aura e luz guardadas, `tokenPlanHoldOf`) × `TokenPlanSent.colors` (barras e luz, `tokenPlanSentOf`) + `aura.color`, no `requireNew` (`token:create`, cada cópia do `token:createMany`), no `requireChange` (`token:update`) e no `requireAuraOnEach(holds, aura)` (`token:restyleMany`, por token). O método é `requireColors(guardadas, enviadas)`.
   - `light:createMany` e `light:setColorMany` (contra a cor gravada), com `LightRulesBo.plan`.
+  - `portal:create` e `portal:update` (contra a cor gravada do par), pelo `PortalRulesBo.requireColor`.
   - `condition:define` e `condition:updateDefinition` (contra a cor da definição), com `effectiveLimitsOf(locked.owner)`, junto do `requireImageInPlan`.
   - Tom da capa desenhada (`campaign-plan.bo.ts`): `POST /campaigns` pelo `requireCreationCoverTone(cover, limits)` na transação que trava o dono (os limites são os de quem cria); `PATCH /campaigns/:id` pelo `requireCampaignPlanFor`, contra o `cover_tone` gravado (o tom gravado é texto: `'3'` nunca lê como hex). O Apoiador também é recusado (grade da mesa, `customColor: false`).
 - Livres em todo plano (não têm paleta): a cor do lugar de mapa e a cor de texto de documento (provado por `library-map-regions.spec.ts`).

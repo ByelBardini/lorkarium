@@ -17,7 +17,9 @@ import {
   isLightOp,
   isWallOp,
 } from '@/lib/edit-history';
+import { isPortalOp } from '@/lib/portal-edit-history';
 import { runLightOp } from './light-edit-ops';
+import { runPortalOp } from './portal-edit-ops';
 import { runWallOp } from './wall-edit-ops';
 import { pastePlacement, type CopiedSelection } from '@/lib/paste-placement';
 import {
@@ -260,6 +262,7 @@ async function runOp(op: EditOp, { scope, commands }: EditContext): Promise<OpRe
   if (isEffectAreaOp(op)) return runEffectAreaOp(op, scope, commands);
   if (isWallOp(op)) return runWallOp(op, scope, commands);
   if (isLightOp(op)) return runLightOp(op, scope, commands);
+  if (isPortalOp(op)) return runPortalOp(op, scope, commands);
   switch (op.kind) {
     case 'tokensMoved': {
       const moves = op.moves.map(({ tokenId, from, to, path }) => ({

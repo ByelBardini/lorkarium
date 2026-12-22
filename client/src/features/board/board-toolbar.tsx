@@ -3,6 +3,7 @@ import type { CampaignRoleDto, TokenLayerDto } from '@lorkarium/contracts';
 import {
   BoxIcon,
   BrickWallIcon,
+  CircleDotDashedIcon,
   CloudFogIcon,
   EyeIcon,
   FlameIcon,
@@ -45,7 +46,7 @@ export type BoardToolbarProps = Readonly<{
   interaction: StoreApi<BoardInteractionStore>;
   renderer: BoardRenderer | null;
   /** Which tools show: the spectator's only look (Selecionar, Régua), the master's also put walls,
-   *  lights and tokens and configure the scene. */
+   *  lights, portals and tokens and configure the scene. */
   role: CampaignRoleDto;
   /** The scene hides what tokens do not see (Escuro, Luz do dia): the master may preview it. */
   sightOn?: boolean;
@@ -57,6 +58,9 @@ export type BoardToolbarProps = Readonly<{
   fogLook: StoreApi<FogLookStore>;
   /** Closed when the grid is past the owner's plan: Paredes is off, with the sentence. */
   setupLock?: PlanGate;
+  /** Closed when the owner's plan has no portals and the grid keeps none: Portais is off, with
+   *  the plan that frees it. */
+  portalLock?: PlanGate;
   onConfigure: () => void;
   onNewToken: () => void;
 }>;
@@ -74,6 +78,7 @@ const PICKED_TOOLS: ReadonlyArray<Readonly<{ tool: BoardTool; label: string; ico
     { tool: 'conditions', label: 'Condição (C)', icon: TagIcon },
     { tool: 'walls', label: 'Paredes (P)', icon: BrickWallIcon },
     { tool: 'lights', label: 'Luzes (L)', icon: FlameIcon },
+    { tool: 'portals', label: 'Portais (O)', icon: CircleDotDashedIcon },
   ];
 
 const LAYER_TOOLS: ReadonlyArray<
@@ -85,7 +90,7 @@ const LAYER_TOOLS: ReadonlyArray<
 ];
 
 /** The floating tools at the left of the board: select, ruler, draw, area of effect, condition
- *  (not for a spectator), local grid, "Animar auras", "Névoa leve", zoom and framing, plus walls, lights, tokens and
+ *  (not for a spectator), local grid, "Animar auras", "Névoa leve", zoom and framing, plus walls, lights, portals, tokens and
  *  "Configurar cena" for the master; "Novo token" also for a player with the room's create key. Every tool also has its key (in the name).
  *
  *  Example: `<BoardToolbar interaction={interaction} renderer={renderer} role={campaign.myRole} onConfigure={openGridDialog} />` */
@@ -98,6 +103,7 @@ export function BoardToolbar({
   auraMotion,
   fogLook,
   setupLock = OPEN_GATE,
+  portalLock = OPEN_GATE,
   onConfigure,
   onNewToken,
 }: BoardToolbarProps): React.JSX.Element {
@@ -116,7 +122,11 @@ export function BoardToolbar({
         aria-orientation="vertical"
         className="absolute top-16 left-3 flex max-h-[calc(100%-4.75rem)] [scrollbar-width:thin] [scrollbar-color:var(--color-input)_transparent] flex-col gap-1 overflow-y-auto border border-border bg-panel p-1 *:shrink-0"
       >
-        <PickedTools interaction={interaction} tools={toolsOf(role)} setupLock={setupLock} />
+        <PickedTools
+          interaction={interaction}
+          tools={toolsOf(role)}
+          locks={{ walls: setupLock, portals: portalLock }}
+        />
         <ToolButton
           label="Grid (G)"
           icon={Grid3x3Icon}
@@ -237,12 +247,12 @@ function FogLookButton({ fogLook }: Pick<BoardToolbarProps, 'fogLook'>) {
 type PickedToolsProps = Readonly<{
   interaction: StoreApi<BoardInteractionStore>;
   tools: readonly BoardTool[];
-  setupLock: PlanGate;
+  locks: Readonly<Partial<Record<BoardTool, PlanGate>>>;
 }>;
 
-// The tools the role may pick, in the toolbar's order; the pressed one is the store's. Paredes
-// edits the grid's setup, so a grid past the plan keeps it off.
-function PickedTools({ interaction, tools, setupLock }: PickedToolsProps): React.JSX.Element {
+// The tools the role may pick, in the toolbar's order; the pressed one is the store's. The
+// plan keeps some off: Paredes on a grid past it, Portais on one that has no portals.
+function PickedTools({ interaction, tools, locks }: PickedToolsProps): React.JSX.Element {
   const tool = useBoardInteraction(interaction, (state) => state.tool);
   const offered = PICKED_TOOLS.filter((candidate) => tools.includes(candidate.tool));
   return (
@@ -253,7 +263,7 @@ function PickedTools({ interaction, tools, setupLock }: PickedToolsProps): React
           label={label}
           icon={icon}
           pressed={tool === candidate}
-          hint={candidate === 'walls' ? setupLock.hint : null}
+          hint={locks[candidate]?.hint}
           onClick={() => interaction.getState().setTool(candidate)}
         />
       ))}

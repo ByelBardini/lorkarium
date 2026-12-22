@@ -42,6 +42,7 @@ const STATE = {
   walls: [],
   lights: [],
   veiledLights: [],
+  portals: [],
   combat: null,
   conditionDefinitions: [],
   explored: [],
@@ -60,6 +61,11 @@ describe('boardStateDto', () => {
   it('a snapshot without lights is refused on lights', () => {
     const result = boardStateDto.safeParse({ ...STATE, lights: undefined });
     expect(result.error?.issues.map((issue) => issue.path.join('.'))).toEqual(['lights']);
+  });
+
+  it('a snapshot without portals is refused on portals', () => {
+    const result = boardStateDto.safeParse({ ...STATE, portals: undefined });
+    expect(result.error?.issues.map((issue) => issue.path.join('.'))).toEqual(['portals']);
   });
 
   it('a snapshot without explored is refused on explored', () => {

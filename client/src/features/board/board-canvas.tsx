@@ -4,6 +4,7 @@ import type {
   EffectAreaDto,
   TokenDto,
   LightDto,
+  PortalDto,
   VeiledLightDto,
   WallDto,
 } from '@lorkarium/contracts';
@@ -83,6 +84,7 @@ const NO_DRAWINGS: readonly DrawingDto[] = [];
 const NO_EFFECT_AREAS: readonly EffectAreaDto[] = [];
 const NO_WALLS: readonly WallDto[] = [];
 const NO_LIGHTS: readonly LightDto[] = [];
+const NO_PORTALS: readonly PortalDto[] = [];
 const NO_VEILED_LIGHTS: readonly VeiledLightDto[] = [];
 
 // A text key, not a list: a selector that hands back a new array each call loops the render.
@@ -170,6 +172,9 @@ function useBoardView({
   const effectAreas = useBoard(board, (state) => state.board?.effectAreas ?? NO_EFFECT_AREAS);
   const walls = useBoard(board, (state) => state.board?.walls ?? NO_WALLS);
   const lights = useBoard(board, (state) => state.board?.lights ?? NO_LIGHTS);
+  const portals = useBoard(board, (state) => state.board?.portals ?? NO_PORTALS);
+  // From the same state as the tokens: without it a token that crossed would slide to the exit.
+  const teleports = useBoard(board, (state) => state.teleports);
   // Walked along with a hidden patrol: the clock mirrors the board's own list otherwise.
   const veiledLights = useBoard(board, (state) =>
     state.board ? shownVeiledLightsOf(state.board.veiledLights, state.patrol) : NO_VEILED_LIGHTS,
@@ -200,6 +205,8 @@ function useBoardView({
       wallStyle: nextWall,
       walls,
       lights,
+      portals,
+      teleports,
       veiledLights,
       sight,
       sightOutlines,
@@ -213,6 +220,8 @@ function useBoardView({
     effectAreas,
     walls,
     lights,
+    portals,
+    teleports,
     veiledLights,
     patrols,
     patrolDraft,

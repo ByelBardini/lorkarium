@@ -27,6 +27,7 @@ export const PLAN_COUNT_RESOURCES = [
   'npcSheets',
   'documentTabs',
   'lights',
+  'portals',
   'tokenBars',
   'tokenForms',
   'tokenBarPhases',

@@ -50,6 +50,7 @@ export { doorState, wallKind, wallShape, walls } from '../modules/walls/walls.po
 export { assetMimeType, assetPurpose, assets } from '../modules/assets/assets.po';
 export { storageDeletions } from '../modules/assets/storage-deletions.po';
 export { lights } from '../modules/lights/lights.po';
+export { portals } from '../modules/portals/portals.po';
 export { emailChangeRequests } from '../modules/account-security/email-change-requests.po';
 export {
   accountRecoveryKind,

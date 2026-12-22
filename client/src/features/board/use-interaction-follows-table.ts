@@ -19,7 +19,8 @@ export type FollowedTable = Readonly<{
  *  (no command queue, spec §5.6) and always for a spectator (`role`), every new snapshot voids the move preview, a scene back to
  *  vision off ends the master's sight preview, and a turn that moves is said on the status line
  *  (by the entry's label, through the sight filter) and, when it lands on one token this viewer
- *  runs, selects it (its detail opens; the board centers it when out of view).
+ *  runs, selects it (its detail opens; the board centers it when out of view). Leaving the grid
+ *  takes off the first end of a pair of portals not finished.
  *
  *  Example: `useInteractionFollowsTable(view.kind === 'open' ? view : null, interaction, campaign.myRole)` */
 export function useInteractionFollowsTable(
@@ -55,6 +56,7 @@ export function useInteractionFollowsTable(
     return () => {
       stopStatus();
       stopSnapshots();
+      interaction.getState().dropPortalDraft();
     };
   }, [presence, board, interaction, role, sightOutlines]);
 }

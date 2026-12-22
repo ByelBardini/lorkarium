@@ -41,6 +41,7 @@ function tokenView(overrides: Partial<TokenView> = {}): TokenView {
     silhouette: null,
     aura: null,
     glideMs: null,
+    teleports: 0,
     ...overrides,
   };
 }

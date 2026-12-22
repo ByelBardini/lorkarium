@@ -196,6 +196,14 @@ describe('assetPurposeDto', () => {
     expect(uploadAssetQueryDto.parse({ purpose: 'die_face' })).toEqual({ purpose: 'die_face' });
     expect(ASSET_MAX_SIDE.die_face).toBe(128);
   });
+
+  it('portal is sent like any image, or by a link, and kept up to 512 px', () => {
+    expect(uploadAssetQueryDto.parse({ purpose: 'portal' })).toEqual({ purpose: 'portal' });
+    expect(importAssetRequestDto.parse({ url: `${HOST}a.png`, purpose: 'portal' }).purpose).toBe(
+      'portal',
+    );
+    expect(ASSET_MAX_SIDE.portal).toBe(512);
+  });
 });
 
 function polygonOf(points: number): number[][] {

@@ -11,6 +11,7 @@
 | Esc               | gaveta do chat      | fecha só a gaveta (não sai do foco); sugestão/menu aberto fecha antes                            |
 | 1 / 2 / 3         | sala (mestre)       | camada ativa: Tokens / Objetos / Fundo                                                           |
 | P                 | sala (mestre)       | Paredes ([`walls.md`](walls.md))                                                                 |
+| O                 | sala (mestre)       | Portais ([`portals.md`](portals.md)); Esc desiste do A posto                                     |
 | ⇧M / ⇧F           | sala, até documento | mapa principal / sua ficha; já nela, volta à aba de antes ([`library-maps.md`](library-maps.md)) |
 | ⇧B                | sala                | abre/fecha a Biblioteca (B sozinho continua Desenhar)                                            |
 | \                 | sala                | abre/recolhe o painel lateral                                                                    |
@@ -33,7 +34,7 @@
 | Clique / direito  | ícone de porta      | abre/fecha (quem vê); menu Abrir/Fechar/Trancar (mestre)                                         |
 | Arrastar no vazio | Selecionar, mouse   | retângulo de seleção (Shift soma); no toque, move a câmera                                       |
 | Shift+clique      | token ou desenho    | soma/tira da seleção                                                                             |
-| Delete / ⌫        | tabuleiro focado    | apaga desenhos, áreas e paredes; tokens em `token-rights.md`                                     |
+| Delete / ⌫        | tabuleiro focado    | apaga desenhos, áreas, paredes, luzes e o par de portais; tokens em `token-rights.md`            |
 | Ctrl/⌘ + C / V    | sala                | copia a seleção / cola sob o cursor                                                              |
 | Ctrl/⌘ + Z        | sala                | desfaz a última ação sua                                                                         |
 | Ctrl/⌘ + Y, ⇧Z    | sala                | refaz                                                                                            |

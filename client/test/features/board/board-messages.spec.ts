@@ -11,6 +11,7 @@ import {
   movedAnnouncement,
   npcRollFailureMessage,
   pingAnnouncement,
+  portalCrossFailureMessage,
   resizedAnnouncement,
   roleChangedNotice,
   selectedAnnouncement,
@@ -52,6 +53,10 @@ describe('boardCommandFailureMessage', () => {
     ['effect_area_limit', 'A cena já tem áreas demais. Apague algumas antes.'],
     ['drawing_not_found', 'Esse desenho não está mais na mesa.'],
     ['member_not_found', 'Essa pessoa não está mais na mesa.'],
+    ['no_free_cells', 'Não há casas livres neste grid.'],
+    ['portal_not_found', 'Esse portal não está mais na mesa.'],
+    ['portal_limit', 'O grid já tem portais demais. Apague algum antes.'],
+    ['portal_ends_overlap', 'Os dois lados do portal não podem ocupar a mesma casa.'],
   ] as const)('%s reads "%s"', (failure, message) => {
     expect(boardCommandFailureMessage(failure)).toBe(message);
   });
@@ -73,6 +78,18 @@ describe('tokenCommandFailureMessage', () => {
     ['rate_limited', 'Muitas ações seguidas. Espere um instante.'],
   ] as const)('%s reads "%s"', (failure, message) => {
     expect(tokenCommandFailureMessage(failure)).toBe(message);
+  });
+});
+
+describe('portalCrossFailureMessage', () => {
+  it.each([
+    ['no_free_cells', 'Não há casa livre na saída. Espere alguém sair e tente de novo.'],
+    ['forbidden', 'Esse token não é seu.'],
+    ['not_on_portal', 'Para atravessar, o token precisa estar no portal.'],
+    ['portal_not_found', 'Esse portal não está mais na mesa.'],
+    ['offline', 'Sem conexão com o servidor. Confira sua internet e tente de novo.'],
+  ] as const)('%s reads "%s"', (failure, message) => {
+    expect(portalCrossFailureMessage(failure)).toBe(message);
   });
 });
 

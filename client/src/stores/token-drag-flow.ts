@@ -98,7 +98,7 @@ export class TokenDragFlow {
     if (groupCrossesWall(drag, landing, bends)) return this.cancelAndSay(true);
     this.forget();
     if (drag.members.length === 1) await this.move({ tokenId, to: dest, announce, path: bends });
-    else await this.moveGroup(withPaths(drag, landing, bends), announce);
+    else await this.moveGroup(withPaths(drag, landing, bends), announce, drag.anchorId);
     if (stopped) this.sayWall();
   }
 
@@ -112,9 +112,13 @@ export class TokenDragFlow {
   }
 
   /** A group move in one command (a drop, the arrows), recorded as one undo entry. */
-  async moveGroup(landing: readonly GroupPlacement[], announce: string | undefined): Promise<void> {
+  async moveGroup(
+    landing: readonly GroupPlacement[],
+    announce: string | undefined,
+    anchorId: string | null = null,
+  ): Promise<void> {
     const send = () => this.deps.commands.moveTokens(this.deps.scopeOf(), landing);
-    await this.sendMove(landing, send, announce);
+    await this.sendMove(landing, send, announce, anchorId);
   }
 
   async move({ tokenId, to, announce, path = [] }: MoveRequest): Promise<void> {
@@ -129,6 +133,7 @@ export class TokenDragFlow {
     landing: readonly GroupPlacement[],
     send: SendMove,
     announce: string | undefined,
+    anchorId: string | null = null,
   ): Promise<void> {
     const { getState, setState } = this.store;
     if (getState().readOnly) return;
@@ -147,6 +152,7 @@ export class TokenDragFlow {
     if (getState().preview === preview) setState({ preview: [] });
     if (result.ok && announce) setState({ notice: announce });
     if (result.ok && moves.length > 0) this.deps.recordEdit?.([{ kind: 'tokensMoved', moves }]);
+    if (result.ok) getState().noteConfirmedMove(moves, anchorId);
     this.onAnswer(result);
   }
 

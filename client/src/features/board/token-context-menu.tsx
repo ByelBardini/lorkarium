@@ -14,6 +14,7 @@ import {
   DropdownMenuSubTrigger,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
+import { TokenPortalItem } from '@/features/portals/token-portal-item';
 import { SAVE_TOKEN_ITEM } from '@/features/saved-tokens/saved-token-messages';
 import { TokenSheetItems } from '@/features/sheets/token-sheet-items';
 import { TokenLinkItems, type CharacterLinkRequest } from '@/features/tokens/token-link-items';
@@ -129,6 +130,12 @@ function MenuSections(props: SectionProps): React.JSX.Element {
   const saving = alone && token.canControl && props.onSaveToken;
   return (
     <>
+      <TokenPortalItem
+        token={token}
+        targetIds={targets()}
+        board={props.board}
+        interaction={interaction}
+      />
       <TopItems {...props} alone={alone} targets={targets} restyle={restyle} />
       <DropdownMenuSeparator />
       <GroupItems {...props} alone={alone} targets={targets} restyle={restyle} />

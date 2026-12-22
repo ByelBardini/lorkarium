@@ -23,6 +23,7 @@ import {
 } from '../support/table-session-fixtures';
 import { CELL_DOOR_ID, NORTH_WALL_ID, cellDoor, northWall } from '../support/wall-fixtures';
 import { CORRIDOR_TORCH_ID, corridorTorch } from '../support/light-fixtures';
+import { TOWER_STAIRS_ID, towerStairs } from '../support/portal-fixtures';
 
 const CELL = CELL_WORLD_SIZE;
 
@@ -415,5 +416,61 @@ describe('menuIntentOf, what the room hears of a short right click', () => {
 
   it('with no menu under the click there is nothing to ask', () => {
     expect(menuIntentOf(null, AT)).toBeNull();
+  });
+});
+
+describe('the portals under the pointer', () => {
+  // The A of the stairs is the 2×1 at (5, 4); Lyra stands on its first cell.
+  const ON_LYRA = at(5.5, 4.5);
+  const BESIDE_LYRA = at(6.5, 4.5);
+  const onStairs = { tokens: [lyra({ col: 5, row: 4 })], portals: [towerStairs()] };
+
+  function masterView(more: Partial<Parameters<typeof buildBoardView>[0]> = {}): BoardView {
+    const viewer = { userId: 'ana', isMaster: true };
+    return boardView({ viewer, canChooseLayer: true, ...onStairs, ...more });
+  }
+
+  it('with the portals tool the end wins over the token on it', () => {
+    expect(pressRouteOf(masterView({ tool: 'portals' }), ON_LYRA, 1)).toMatchObject({
+      kind: 'portal',
+      end: { portalId: TOWER_STAIRS_ID, side: 'a' },
+    });
+  });
+
+  it('with the portals tool a press off every portal is a spot, even over a token', () => {
+    const view = masterView({ tool: 'portals', tokens: [lyra()] });
+
+    expect(pressRouteOf(view, at(3.5, 4.5), 1)).toEqual({ kind: 'portal', end: null });
+  });
+
+  it('with Selecionar the token on the portal takes the press', () => {
+    expect(pressRouteOf(masterView(), ON_LYRA, 1)).toMatchObject({
+      kind: 'token',
+      token: { id: LYRA_ID },
+    });
+  });
+
+  it('with Selecionar a press on the portal is a press on the empty board', () => {
+    expect(pressRouteOf(masterView(), BESIDE_LYRA, 1)).toEqual({ kind: 'marquee' });
+  });
+
+  it('the master right clicking a portal gets its menu', () => {
+    const menu = menuRouteOf(masterView(), BESIDE_LYRA, 1);
+
+    expect(menu).toEqual({ kind: 'portal', portalId: TOWER_STAIRS_ID });
+    expect(menuIntentOf(menu, { x: 40, y: 60 })).toEqual({
+      kind: 'portalMenuRequested',
+      portalId: TOWER_STAIRS_ID,
+      x: 40,
+      y: 60,
+    });
+  });
+
+  it('the token on the portal keeps its own menu', () => {
+    expect(menuRouteOf(masterView(), ON_LYRA, 1)).toEqual({ kind: 'token', tokenId: LYRA_ID });
+  });
+
+  it('a player right clicking a portal gets nothing', () => {
+    expect(menuRouteOf(boardView(onStairs), BESIDE_LYRA, 1)).toBeNull();
   });
 });

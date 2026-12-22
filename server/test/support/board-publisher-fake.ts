@@ -38,6 +38,7 @@ import type {
   TokensDraggedDto,
   TokensFacedDto,
   TokensMovedDto,
+  TokensTeleportedDto,
   TokensRestyledDto,
   TokensResizedDto,
   TokenFormChangedDto,
@@ -47,6 +48,7 @@ import type {
 } from '@lorkarium/contracts';
 import type {
   BoardPublisherPort,
+  PortalChange,
   TokenChange,
   TokenChangeVeil,
   TokensCreation,
@@ -80,6 +82,7 @@ export class BoardPublisherFake implements BoardPublisherPort {
   readonly phaseImageChanges: TokenPhaseImagesChangedDto[] = [];
   readonly tokenPatrolChanges: TokenPatrolsChangedDto[] = [];
   readonly tokensMoves: TokensMovedDto[] = [];
+  readonly tokensTeleports: TokensTeleportedDto[] = [];
   readonly tokensCreations: TokensCreation[] = [];
   readonly tokensDeletes: TokensDeletedDto[] = [];
   readonly tokensDrags: Array<Readonly<{ event: TokensDraggedDto; exceptConnectionId: string }>> =
@@ -118,6 +121,12 @@ export class BoardPublisherFake implements BoardPublisherPort {
   readonly lightConeChanges: LightConesChangedDto[] = [];
   readonly lightLitChanges: LightsLitChangedDto[] = [];
   readonly lightsDeletes: LightsDeletedDto[] = [];
+  readonly portalChanges: PortalChange[] = [];
+
+  portalChanged(change: PortalChange): void {
+    this.journal.push('publish');
+    this.portalChanges.push(change);
+  }
 
   tokensHiddenChanged(change: TokensHiddenChange): void {
     this.journal.push('publish');
@@ -189,6 +198,12 @@ export class BoardPublisherFake implements BoardPublisherPort {
     this.journal.push('publish');
     this.remember('tokensMoved', veil);
     this.tokensMoves.push(event);
+  }
+
+  tokensTeleported(event: TokensTeleportedDto, veil: VeilCuts<unknown>): void {
+    this.journal.push('publish');
+    this.remember('tokensTeleported', veil);
+    this.tokensTeleports.push(event);
   }
 
   tokensDragged(
@@ -413,6 +428,7 @@ export class BoardPublisherFake implements BoardPublisherPort {
       this.tokenDeletes.length +
       this.tokenLayerChanges.length +
       this.tokensMoves.length +
+      this.tokensTeleports.length +
       this.tokensCreations.length +
       this.tokensDeletes.length +
       this.tokensDrags.length +

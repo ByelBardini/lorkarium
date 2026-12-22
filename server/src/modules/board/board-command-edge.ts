@@ -23,6 +23,7 @@ import { DrawingError } from '../drawings/drawings.error';
 import { EffectAreaError } from '../effect-areas/effect-areas.error';
 import { ExplorationError } from '../explorations/explorations.error';
 import { LightError } from '../lights/lights.error';
+import { PortalError } from '../portals/portals.error';
 import { SceneError } from '../scenes/scenes.error';
 import { SessionEndedError, SessionError } from '../sessions/sessions.error';
 import { InsufficientBarError, SheetError } from '../sheets/sheets.error';
@@ -89,6 +90,10 @@ const PUBLIC_MESSAGE: Readonly<Record<string, string>> = {
   DRAWING_LIMIT: 'This scene has too many drawings',
   EFFECT_AREA_NOT_FOUND: 'Area of effect not found',
   EFFECT_AREA_LIMIT: 'This scene has too many areas of effect',
+  PORTAL_NOT_FOUND: 'Portal not found',
+  PORTAL_LIMIT: 'This scene has too many portals',
+  PORTAL_ENDS_OVERLAP: 'The two ends of a portal cannot share cells',
+  NOT_ON_PORTAL: 'Every token must stand on the same end of the portal',
   WALL_NOT_FOUND: 'Wall not found',
   WALL_LIMIT: 'This scene has too many walls',
   INVALID_DOOR: 'Only a straight wall can be a door',
@@ -210,6 +215,7 @@ type KnownError =
   | EffectAreaError
   | WallError
   | LightError
+  | PortalError
   | AssetError
   | SceneError
   | BoardError
@@ -231,6 +237,7 @@ function isKnown(error: unknown): error is KnownError {
     error instanceof EffectAreaError ||
     error instanceof WallError ||
     error instanceof LightError ||
+    error instanceof PortalError ||
     error instanceof AssetError ||
     error instanceof SceneError ||
     error instanceof BoardError ||

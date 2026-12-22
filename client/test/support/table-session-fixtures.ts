@@ -263,6 +263,7 @@ export function vharnBoard(overrides: Partial<BoardStateDto> = {}): BoardStateDt
     walls: [],
     lights: [],
     veiledLights: [],
+    portals: [],
     combat: null,
     conditionDefinitions: [],
     explored: [],

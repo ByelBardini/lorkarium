@@ -104,6 +104,7 @@ import {
 } from './condition-catalog-commands';
 import { bindRoundCycleCommands, type RoundCycleCommandsDeps } from './round-cycle-commands';
 import { bindFogCommands, type FogCommandsDeps } from './fog-commands';
+import { bindPortalCommands, type PortalCommandsDeps } from './portal-commands';
 import { unwatchGrid, watchGrid } from './grid-tabs';
 
 export type BoardGatewayDeps = Readonly<{
@@ -171,6 +172,8 @@ export type BoardGatewayDeps = Readonly<{
     | 'setLitMany'
     | 'deleteMany'
   >;
+  /** The `portal:*` commands, with the crossing bucket and the answers given. */
+  portals: PortalCommandsDeps;
   realtime: Pick<Realtime, 'reauthenticate'>;
   /** The bucket of each connection, shared with the sessions gateway. */
   rate: CommandRateGuard;
@@ -375,6 +378,7 @@ export function createBoardGateway(deps: BoardGatewayDeps): (socket: RealtimeSoc
       'condition:setStacks',
       mutate(setConditionStacksCommandDto, conditions.setStacks.bind(conditions)),
     );
+    bindPortalCommands(socket, { bind, queue: deps.queue }, deps.portals);
     bindConditionCatalogCommands(socket, { mutate, bind }, deps);
     bindRoundCycleCommands(socket, mutate, deps);
     socket.on('combat:start', mutate(startCombatCommandDto, combat.start.bind(combat)));

@@ -1,21 +1,34 @@
 import type { BoardStateDto, CampaignRoleDto, SceneVisionDto } from '@lorkarium/contracts';
-import { act, renderHook } from '@testing-library/react';
+import { EXPLORED_SUBDIVISION, isExplored } from '@lorkarium/game-core';
+import { act, render, renderHook } from '@testing-library/react';
 import { beforeEach, describe, expect, it } from 'vitest';
 import type { StoreApi } from 'zustand/vanilla';
+import { BoardCanvas } from '@/features/board/board-canvas';
 import { useFogExploration } from '@/features/board/use-fog-exploration';
 import { CELL_WORLD_SIZE } from '@/renderer/camera';
 import type { FogView } from '@/renderer/fog-view';
+import { createBoardInteractionStore } from '@/stores/board-interaction-store';
 import { createBoardStore, type BoardStore } from '@/stores/board-store';
+import { createDrawingStyleStore } from '@/stores/drawing-style-store';
+import { createEffectAreaStyleStore } from '@/stores/effect-area-style-store';
 import { EXPLORE_BATCH_MS } from '@/stores/fog-exploration-flow';
+import { createWallStyleStore } from '@/stores/wall-style-store';
+import { BoardRenderersFake } from '../../support/board-renderer-fake';
 import { VHARN } from '../../support/campaigns-api-fake';
 import {
   ANA_AT_TABLE,
   BIA_AT_TABLE,
+  LYRA_ID,
+  VHARN_GRID,
   VHARN_SCENE,
   duda,
+  eventAt,
+  lyra,
   vharnBoard,
 } from '../../support/table-session-fixtures';
 import { InteractionClockFake } from '../../support/interaction-clock-fake';
+import { towerStairs } from '../../support/portal-fixtures';
+import { StorageFake } from '../../support/storage-fake';
 import { TableBoardCommandsFake } from '../../support/table-board-commands-fake';
 
 const CELL = CELL_WORLD_SIZE;
@@ -130,5 +143,63 @@ describe('useFogExploration', () => {
     act(() => clock.advance(EXPLORE_BATCH_MS));
 
     expect(store.getState().explored.size).toBe(0);
+  });
+});
+
+describe('the memory of a crossing', () => {
+  // Lyra sees one cell around her and stands on the A, at (5, 4); the B is at (12, 8).
+  function openCanvas(): StoreApi<BoardStore> {
+    const commands = new TableBoardCommandsFake();
+    const board = createBoardStore(VHARN.id, () => undefined);
+    const tokens = [lyra({ col: 5, row: 4, sight: { bright: 1, dim: 1 } })];
+    const state = { ...boardOf({ role: 'player' }), tokens, portals: [towerStairs()] };
+    board.getState().apply({ kind: 'board', state });
+    render(
+      <BoardCanvas
+        board={board}
+        createBoardRenderer={new BoardRenderersFake().create}
+        interaction={createBoardInteractionStore({
+          scopeOf: () => VHARN_GRID,
+          commands,
+          describeRefusal: String,
+        })}
+        onIntent={() => undefined}
+        onRenderer={() => undefined}
+        drawingStyle={createDrawingStyleStore(new StorageFake())}
+        effectAreaStyle={createEffectAreaStyleStore(new StorageFake())}
+        wallStyle={createWallStyleStore(new StorageFake())}
+        clock={new InteractionClockFake()}
+        fogCommands={commands}
+      />,
+    );
+    return board;
+  }
+
+  // The middle of the cell is in the viewer's memory of the grid.
+  function remembers(board: StoreApi<BoardStore>, col: number, row: number): boolean {
+    const map = board.getState().explored.get(BIA_AT_TABLE.userId);
+    const middleOf = (at: number): number => (at + 0.5) * EXPLORED_SUBDIVISION;
+    return map ? isExplored(map, middleOf(col), middleOf(row)) : false;
+  }
+
+  it('Lyra crossing explores what she sees from the exit and nothing in between', async () => {
+    const board = openCanvas();
+    await act(() => Promise.resolve());
+    expect(remembers(board, 5, 4)).toBe(true);
+    expect(remembers(board, 12, 8)).toBe(false);
+
+    const moves = [{ tokenId: LYRA_ID, col: 12, row: 8 }];
+    const event = eventAt(5, { type: 'tokensTeleported', payload: { moves } });
+    act(() => board.getState().apply({ kind: 'boardEvent', event }));
+
+    expect(remembers(board, 12, 8)).toBe(true);
+    // The cells under the straight line from (5, 4) to (12, 8).
+    const between: ReadonlyArray<[number, number]> = [
+      [8, 5],
+      [8, 6],
+      [9, 6],
+      [10, 6],
+    ];
+    expect(between.filter(([col, row]) => remembers(board, col, row))).toEqual([]);
   });
 });

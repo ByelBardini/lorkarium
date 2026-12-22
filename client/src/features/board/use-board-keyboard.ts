@@ -168,8 +168,8 @@ function switchFormByKey(
 }
 
 // A Delete with tokens this viewer may delete (the master any, a player her own with the key)
-// asks first and then takes them with the rest; without such tokens, the drawings, areas, walls
-// and lights go at once.
+// asks first and then takes them with the rest; without such tokens, the drawings, areas, walls,
+// lights and the pair of portals go at once.
 function deleteSelectedPieces(deps: KeyRunDeps): void {
   const { board, interaction } = deps;
   const local = interaction.getState();
@@ -182,6 +182,7 @@ function deleteSelectedPieces(deps: KeyRunDeps): void {
   const effectAreas = pick(state?.effectAreas, local.selectedEffectAreaIds);
   const walls = pick(state?.walls, local.selectedWallIds);
   const lights = pick(state?.lights, local.selectedLightIds);
+  const portal = state?.portals.find(({ id }) => id === local.selectedPortalId);
   const selected = pick(state?.tokens, local.selectedTokenIds);
   const rights = viewerTokenRightsOf(deps.tokenKeys, state?.viewer ?? null);
   const tokens = selected.filter((token) => rights.of(token).delete);
@@ -193,6 +194,7 @@ function deleteSelectedPieces(deps: KeyRunDeps): void {
   if (effectAreas.length > 0) void local.deleteEffectAreas(effectAreas);
   if (walls.length > 0) void local.deleteWalls(walls);
   if (lights.length > 0) void local.deleteLights(lights);
+  if (portal) void local.deletePortal(portal);
 }
 
 // Every selected token turns in one command; one that is not this viewer's stops all of them.

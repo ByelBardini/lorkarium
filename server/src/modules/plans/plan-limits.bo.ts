@@ -117,6 +117,7 @@ export type PlanEditableResource = Extract<
   | 'savedTokens'
   | 'roundCycles'
   | 'lights'
+  | 'portals'
   | 'tokenBars'
   | 'tokenForms'
   | 'patrols'
@@ -133,6 +134,7 @@ const EDITABLE_ITEM_NAME: Readonly<Record<PlanEditableResource, string>> = {
   savedTokens: 'saved token',
   roundCycles: 'round cycle',
   lights: 'light',
+  portals: 'portal',
   tokenBars: 'token bar',
   tokenForms: 'token form',
   patrols: 'patrol',

@@ -43,14 +43,15 @@ import type {
   TokensDraggedDto,
   TokensFacedDto,
   TokensMovedDto,
+  TokensTeleportedDto,
   TokensRestyledDto,
   TableServerEvents,
   TokensCreatedDto,
-  BoardAdvancedDto,
 } from '@lorkarium/contracts';
 import type {
   BoardPublisherPort,
   GridEvent,
+  PortalChange,
   TokenChange,
   TokenChangeVeil,
   TokensCreation,
@@ -62,6 +63,8 @@ import type {
 } from '../../modules/scenes/board-publisher.port';
 import type { RealtimeServer } from '../../realtime/realtime-server';
 import { campaignRoom, sceneMastersRoom, sceneRoom, sceneUserRoom } from '../../realtime/rooms';
+import { advancedOf } from './advanced-event';
+import { emitPortalChange } from './portal-events';
 
 /** Emits each confirmed board change to the rooms of its grid, and only there (spec §2.6): who
  *  has that grid open. A token goes whole to the masters and its controllers, and redacted to
@@ -103,6 +106,13 @@ export class SocketIoBoardPublisher implements BoardPublisherPort {
 
   tokensMoved(event: GridEvent<TokensMovedDto>, veil: VeilCuts<GridEvent<TokensMovedDto>>): void {
     this.emitCuts('token:movedMany', event, veil);
+  }
+
+  tokensTeleported(
+    event: GridEvent<TokensTeleportedDto>,
+    veil: VeilCuts<GridEvent<TokensTeleportedDto>>,
+  ): void {
+    this.emitCuts('token:teleportedMany', event, veil);
   }
 
   // Every socket is in a room named by its own id: leaving it out skips the dragger's echo.
@@ -310,6 +320,10 @@ export class SocketIoBoardPublisher implements BoardPublisherPort {
     this.io.to(gridRoomOf(event)).emit('light:deletedMany', event);
   }
 
+  portalChanged(change: PortalChange): void {
+    emitPortalChange(this.io, change);
+  }
+
   // The list is the table's and no secret (spec §3.7): every member, whatever grid is open, in
   // the version of the table stream the characters share.
   conditionDefined(event: ConditionDefinedDto): void {
@@ -418,6 +432,7 @@ type VeiledEventName =
   | 'token:updated'
   | 'token:moved'
   | 'token:movedMany'
+  | 'token:teleportedMany'
   | 'token:draggedMany'
   | 'token:deleted'
   | 'token:createdMany'
@@ -444,13 +459,6 @@ function argsOf<Name extends VeiledEventName>(
   event: EventOf<Name>,
 ): Parameters<TableServerEvents[Name]> {
   return [event] as Parameters<TableServerEvents[Name]>;
-}
-
-function advancedOf(
-  event: GridAddress & Readonly<{ version: number; at: string }>,
-): BoardAdvancedDto {
-  const { campaignId, sceneId, version, at } = event;
-  return { campaignId, sceneId, version, at };
 }
 
 // The paste as today: the masters whole, each controller their mix, the rest redacted.

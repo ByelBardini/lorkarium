@@ -259,14 +259,18 @@ export class LibraryTransactionRunnerFake {
   };
 }
 
-/** What a duplicate copies of one table: records `copy <what> <from> → <to>` in the journal. */
+/** What a duplicate copies of one table: records `copy <what> <from> → <to>` in the journal, or
+ *  throws `failure` when set, recording nothing. */
 export class SceneCopyDaoFake {
+  failure: Error | null = null;
+
   constructor(
     private readonly journal: string[],
     private readonly what: string,
   ) {}
 
   async copyScene(fromSceneId: string, toSceneId: string): Promise<void> {
+    if (this.failure) throw this.failure;
     this.journal.push(`copy ${this.what} ${fromSceneId} → ${toSceneId}`);
   }
 }
@@ -285,12 +289,13 @@ export class TokenCopyDaoFake {
   }
 }
 
-/** The five copiers of a duplicate, all writing to `journal`. */
+/** The six copiers of a duplicate, all writing to `journal`. */
 export function sceneCopyDaoFakes(journal: string[]) {
   return {
     tokens: new TokenCopyDaoFake(journal),
     walls: new SceneCopyDaoFake(journal, 'walls'),
     lights: new SceneCopyDaoFake(journal, 'lights'),
+    portals: new SceneCopyDaoFake(journal, 'portals'),
     drawings: new SceneCopyDaoFake(journal, 'drawings'),
     effectAreas: new SceneCopyDaoFake(journal, 'areas'),
   } as const;

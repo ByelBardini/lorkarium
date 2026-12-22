@@ -26,6 +26,10 @@ export const DM_RATE: CommandRateLimits = { burst: 8, perSecond: 2 };
  *  more than that is dropped silently. */
 export const DM_TYPING_RATE: CommandRateLimits = { burst: 4, perSecond: 1 };
 
+/** The bucket of `portal:cross`, besides the board's: refusing 64 tokens at a walled exit holds the
+ *  event loop for up to 180 ms, so one connection takes at most about 9% of it, sustained. */
+export const PORTAL_CROSS_RATE: CommandRateLimits = { burst: 4, perSecond: 0.5 };
+
 /** A token bucket: `tokens` left, as of `updatedAtMs`. */
 export type CommandBucket = Readonly<{ tokens: number; updatedAtMs: number }>;
 

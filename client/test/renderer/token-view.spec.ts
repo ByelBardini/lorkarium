@@ -325,3 +325,17 @@ describe('tokenViewsOf draws by the stack order of the server', () => {
     expect(topTokenAt(views, { x: 3.5 * 64, y: 4.5 * 64 })?.id).toBe(LYRA_ID);
   });
 });
+
+describe('tokenViewsOf and the portals crossed', () => {
+  it('each token carries how many times it crossed, none counted as 0', () => {
+    const views = viewsOf({ tokens: [lyra(), kael()], teleports: { [LYRA_ID]: 2 } });
+    const countOf = (id: string) => views.find((view) => view.id === id)?.teleports;
+
+    expect(countOf(LYRA_ID)).toBe(2);
+    expect(countOf(KAEL_ID)).toBe(0);
+  });
+
+  it('with no count at all every token has crossed 0 times', () => {
+    expect(viewsOf()[0]?.teleports).toBe(0);
+  });
+});

@@ -150,7 +150,7 @@ export class TokenNotLinkedError extends TokenError {
   }
 }
 
-/** "Adicionar jogadores" in a grid without room around the center for every character. */
+/** "Adicionar jogadores" or a portal crossing without room around the center for every token. */
 export class NoFreeCellsError extends TokenError {
   constructor(
     readonly sceneId: string,
@@ -159,7 +159,7 @@ export class NoFreeCellsError extends TokenError {
   ) {
     super(
       'NO_FREE_CELLS',
-      `scene ${sceneId} has no free cells for ${missing} of the ${wanted} characters to add; expected room around the center for every one`,
+      `scene ${sceneId} has no free cells for ${missing} of the ${wanted} tokens to place; expected room around the center for every one`,
     );
   }
 }

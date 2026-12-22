@@ -103,6 +103,10 @@ const COMMAND_FAILURE_MESSAGE: Readonly<Record<BoardFailureCode, string>> = {
   wall_blocked: 'Uma parede bloqueia o caminho.',
   light_not_found: 'Essa luz não está mais na mesa.',
   light_limit: 'A cena já tem luzes demais. Apague algumas antes.',
+  portal_not_found: 'Esse portal não está mais na mesa.',
+  portal_limit: 'O grid já tem portais demais. Apague algum antes.',
+  not_on_portal: 'Para atravessar, o token precisa estar no portal.',
+  portal_ends_overlap: 'Os dois lados do portal não podem ocupar a mesma casa.',
   member_not_found: 'Essa pessoa não está mais na mesa.',
   character_not_found: 'Esse personagem não está mais na mesa.',
   sheet_not_found: 'Essa ficha não existe mais.',
@@ -170,6 +174,16 @@ export function boardCommandFailureMessage(failure: BoardCommandFailure): string
  *  Example: `tokenCommandFailureMessage('forbidden') // 'Esse token não é seu.'` */
 export function tokenCommandFailureMessage(failure: BoardCommandFailure): string {
   return failure === 'forbidden' ? NOT_YOUR_TOKEN : boardCommandFailureMessage(failure);
+}
+
+/** Why the server refused a crossing: "no free cells" is about the exit, not the whole grid.
+ *
+ *  Example: `portalCrossFailureMessage('no_free_cells') // 'Não há casa livre na saída. Espere alguém sair e tente de novo.'` */
+export function portalCrossFailureMessage(failure: BoardCommandFailure): string {
+  if (failure === 'no_free_cells') {
+    return 'Não há casa livre na saída. Espere alguém sair e tente de novo.';
+  }
+  return tokenCommandFailureMessage(failure);
 }
 
 /** Why an initiative roll was refused; the bucket's refusal says how long to wait when the

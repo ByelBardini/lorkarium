@@ -30,7 +30,7 @@ const RULER_SVG =
 export const PEN_CURSOR = svgCursor(PEN_SVG, 3, 21, 'crosshair');
 export const RULER_CURSOR = svgCursor(RULER_SVG, 2, 17, 'crosshair');
 
-const CROSSHAIR_TOOLS: readonly BoardViewTool[] = ['area', 'lights', 'conditions'];
+const CROSSHAIR_TOOLS: readonly BoardViewTool[] = ['area', 'lights', 'portals', 'conditions'];
 
 const WALL_CURSOR: Readonly<Record<WallMode, string>> = {
   draw: 'crosshair',
@@ -41,8 +41,8 @@ const WALL_CURSOR: Readonly<Record<WallMode, string>> = {
 
 /** The CSS cursor of the board: moving while the right button pans, a pen for freehand, a
  *  crosshair for the shapes, the area tool, drawing walls, the eraser box, putting lights and
- *  stamping conditions, a
- *  hand over walls to erase, a ruler while measuring, the default arrow otherwise.
+ *  portals and stamping conditions, a hand over walls to erase, a ruler while measuring, the
+ *  default arrow otherwise.
  *
  *  Example: `canvas.style.cursor = boardCursorOf({ tool: 'draw', drawKind: 'freehand', panning: false })` */
 export function boardCursorOf({ tool, drawKind, panning, wallMode }: BoardCursorInput): string {

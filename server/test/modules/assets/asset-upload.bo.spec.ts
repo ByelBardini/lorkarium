@@ -36,6 +36,7 @@ const SIDES = {
   chat_image: 2048,
   round_cycle_phase: 512,
   die_face: 128,
+  portal: 512,
 };
 const CROP = { x: 10, y: 0, w: 50, h: 100 } as const;
 const FRAMES = {
@@ -62,6 +63,7 @@ describe('resizeFor', () => {
     ['chat_image', 2048],
     ['round_cycle_phase', 512],
     ['die_face', 128],
+    ['portal', 512],
   ] as const)('a %s image is kept up to %i px', (purpose, maxSide) => {
     expect(resizeFor(purpose, SIDES)).toEqual({ maxSide });
   });
@@ -128,7 +130,7 @@ describe('frameFor', () => {
     expect(() => frameFor('condition', CROP, FRAMES)).toThrow(InvalidCropError);
   });
 
-  it.each(['token', 'background', 'aura', 'library_map'] as const)(
+  it.each(['token', 'background', 'aura', 'library_map', 'portal'] as const)(
     'a %s with no rectangle keeps its own shape',
     (purpose) => {
       expect(frameFor(purpose, null, FRAMES)).toBeNull();
@@ -182,7 +184,7 @@ describe('animationFor', () => {
     },
   );
 
-  it.each(['token', 'background', 'condition', 'library_image', 'die_face'] as const)(
+  it.each(['token', 'background', 'condition', 'library_image', 'die_face', 'portal'] as const)(
     'a %s image never animates, whatever the plan',
     (purpose) => {
       expect(animationFor(purpose, ANIMATION, true)).toBeNull();
@@ -241,7 +243,7 @@ describe('isProtectedAssetPurpose', () => {
     expect(isProtectedAssetPurpose(purpose)).toBe(true);
   });
 
-  it.each(['background', 'token', 'cover', 'condition', 'aura'] as const)(
+  it.each(['background', 'token', 'cover', 'condition', 'aura', 'portal'] as const)(
     'a %s is read by any member of the campaign',
     (purpose) => {
       expect(isProtectedAssetPurpose(purpose)).toBe(false);
@@ -250,7 +252,7 @@ describe('isProtectedAssetPurpose', () => {
 });
 
 describe('isMasterOnlyAssetPurpose', () => {
-  it.each(['library_image', 'library_map', 'sheet_template_asset'] as const)(
+  it.each(['library_image', 'library_map', 'sheet_template_asset', 'portal'] as const)(
     'a %s is sent by the master',
     (purpose) => {
       expect(isMasterOnlyAssetPurpose(purpose)).toBe(true);

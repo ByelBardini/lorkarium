@@ -73,6 +73,15 @@ import {
   type BoardTool,
   type DrawMode,
 } from './board-tool-state';
+import {
+  PORTAL_TOOL_START,
+  portalDraftOn,
+  portalToolActionsOf,
+  withoutPortalDraft,
+  type PortalToolActions,
+  type PortalToolState,
+} from './portal-tool-flow';
+import { portalCrossingOf, stayedOnPortal, type PortalCrossingSlice } from './portal-crossing-flow';
 import { TokenDragFlow } from './token-drag-flow';
 import { tokenPileActionsOf, type TokenPileActions } from './token-pile-flow';
 import { faceTokensOf, previewFacing } from './token-facing-flow';
@@ -142,10 +151,13 @@ export type BoardInteractionState = Readonly<{
   readOnly: boolean;
   /** The master's "Ver como os selecionados": the board through the selected tokens' eyes. */
   sightPreview: boolean;
-}>;
+}> &
+  PortalToolState;
 
 export type BoardInteractionStore = BoardInteractionState &
   TokenPileActions &
+  PortalToolActions &
+  PortalCrossingSlice &
   Readonly<{
     setTool: (tool: BoardTool) => void;
     toggleLocalGrid: () => void;
@@ -285,6 +297,8 @@ export function createBoardInteractionStore(
   return createStore<BoardInteractionStore>()((set, get) => {
     const deps = markingRefusals(given, set, get);
     const store = { getState: get, setState: set };
+    const say = (notice: string): void => set({ notice });
+    const recording = { ...deps, recordEdit: deps.recordEdit ?? (() => undefined) };
     const drags = new TokenDragFlow(deps, store, (result) => sayIfRefused(deps, set, result));
     const change = (patch: Partial<BoardInteractionState>): void => {
       const changed = changedPatchOf(get(), patch);
@@ -303,6 +317,7 @@ export function createBoardInteractionStore(
       selectedEffectAreaIds: [],
       selectedWallIds: [],
       selectedLightIds: [],
+      ...PORTAL_TOOL_START,
       ...NO_PREVIEWS,
       wallMode: 'draw',
       drawMode: 'draw',
@@ -320,26 +335,27 @@ export function createBoardInteractionStore(
       pointer: (intent) => change(afterIntent(get(), intent)),
       escape: () => {
         drags.cancel();
-        const notice = hintOf(get().tool, get());
-        set({ ruler: null, measuring: false, ...NO_SELECTION, notice });
+        const left = { ...NO_SELECTION, ...stayedOnPortal(get()), portalDraft: null };
+        set({ ruler: null, measuring: false, ...left, notice: hintOf(get().tool, get()) });
       },
-      say: (notice) => set({ notice }),
+      say,
       select: (tokenId) => set({ ...NO_SELECTION, selectedTokenIds: tokenId ? [tokenId] : [] }),
       toggleSelection: (tokenId) =>
         set({ selectedTokenIds: toggled(get().selectedTokenIds, tokenId) }),
       selectMany: (tokenIds, { additive }) =>
         set({ selectedTokenIds: joined(get().selectedTokenIds, tokenIds, additive) }),
-      allowLayerChoice: (canChooseLayer) =>
-        set(
-          canChooseLayer
-            ? { canChooseLayer }
-            : { canChooseLayer, activeLayer: 'tokens', sightPreview: false },
-        ),
+      allowLayerChoice: (canChooseLayer) => {
+        if (canChooseLayer) return set({ canChooseLayer });
+        const noPortals = { selectedPortalId: null, ...withoutPortalDraft(get(), null) };
+        set({ canChooseLayer, activeLayer: 'tokens', sightPreview: false, ...noPortals });
+      },
       setActiveLayer: (activeLayer) => {
         if (!get().canChooseLayer) return;
         set({ activeLayer, ...NO_SELECTION, ruler: null, measuring: false });
       },
       ...tokenPileActionsOf(get),
+      ...portalToolActionsOf(deps, store),
+      ...portalCrossingOf(deps, store),
       setReadOnly: (readOnly) => {
         if (readOnly) drags.forget();
         change(readOnly ? { readOnly, ...NO_PREVIEWS } : { readOnly });
@@ -359,31 +375,15 @@ export function createBoardInteractionStore(
       resizeTokens: (resizes, announce) => resizeTokensOf(deps, store, resizes, announce),
       previewResize: (tokenId, box) => previewResize(store, tokenId, box),
       setTokenForm: (change) => setTokenFormOf(deps, store, change),
-      finishSketch: (sketch, style) => {
-        const say = (notice: string): void => set({ notice });
-        const recordEdit = deps.recordEdit ?? (() => undefined);
-        return sendSketch({ ...deps, recordEdit }, sketch, {
-          style,
-          readOnly: get().readOnly,
-          say,
-        });
-      },
-      finishEffectArea: (shape) => {
-        const say = (notice: string): void => set({ notice });
-        const recordEdit = deps.recordEdit ?? (() => undefined);
-        return sendEffectArea({ ...deps, recordEdit }, shape, { readOnly: get().readOnly, say });
-      },
-      finishWall: (sketch, board) => {
-        const say = (notice: string): void => set({ notice });
-        const recordEdit = deps.recordEdit ?? (() => undefined);
-        const context = { ...board, readOnly: get().readOnly, say };
-        return sendWall({ ...deps, recordEdit }, sketch, context);
-      },
+      finishSketch: (sketch, style) =>
+        sendSketch(recording, sketch, { style, readOnly: get().readOnly, say }),
+      finishEffectArea: (shape) =>
+        sendEffectArea(recording, shape, { readOnly: get().readOnly, say }),
+      finishWall: (sketch, board) =>
+        sendWall(recording, sketch, { ...board, readOnly: get().readOnly, say }),
       placeLight: (point, reach, color, angle) => {
-        const say = (notice: string): void => set({ notice });
-        const recordEdit = deps.recordEdit ?? (() => undefined);
         const context = { reach, color, angle, readOnly: get().readOnly, say };
-        return sendLight({ ...deps, recordEdit }, point, context);
+        return sendLight(recording, point, context);
       },
       previewLight: (lightId, point) => previewLightOf(store, lightId, point),
       moveLight: (light, to) => moveLightOf(deps, store, light, to),
@@ -418,7 +418,8 @@ export function createBoardInteractionStore(
       reshapeEffectAreas: (reshapes, announce) =>
         reshapeEffectAreasOf(deps, store, reshapes, announce),
       previewEffectArea: (effectAreaId, shape) => previewEffectArea(store, effectAreaId, shape),
-      dropPreview: () => change(NO_PREVIEWS),
+      dropPreview: () =>
+        change({ ...NO_PREVIEWS, ...portalDraftOn(deps.scopeOf().sceneId, get()) }),
       command: async (send) => {
         if (get().readOnly) return false;
         const result = await send(deps.commands, deps.scopeOf());
@@ -456,6 +457,9 @@ const LOCAL_VIEW_FIELDS = [
   'selectedEffectAreaIds',
   'selectedWallIds',
   'selectedLightIds',
+  'selectedPortalId',
+  'portalPreview',
+  'portalDraft',
   'lightPreview',
   'lightAimPreview',
   'wallMode',

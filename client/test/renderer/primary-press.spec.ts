@@ -10,6 +10,7 @@ import { PressPartsFake } from '../support/press-parts-fake';
 import { BIA_AT_TABLE, LYRA_ID, VHARN_SCENE, lyra } from '../support/table-session-fixtures';
 import { CELL_DOOR_ID, cellDoor } from '../support/wall-fixtures';
 import { CORRIDOR_TORCH_ID, corridorTorch } from '../support/light-fixtures';
+import { towerStairs } from '../support/portal-fixtures';
 
 const T0 = 1000;
 // Where the board sits in the page: the menus are anchored in page px, not board px.
@@ -515,5 +516,62 @@ describe('PrimaryPress with a saved token armed to spawn', () => {
     press.down(aiming(), pointAt(0.2, 0.2));
 
     expect(parts.intents).toEqual([]);
+  });
+});
+
+describe('PrimaryPress with the portals tool', () => {
+  let parts: PressPartsFake;
+  let press: PrimaryPress;
+  const viewer = { userId: 'ana', isMaster: true };
+  const portals = [towerStairs()];
+  const context: PressContext = {
+    view: boardView({ tool: 'portals', viewer, canChooseLayer: true, portals }),
+    zoom: 1,
+  };
+
+  beforeEach(() => {
+    parts = new PressPartsFake();
+    press = new PrimaryPress(parts);
+  });
+
+  it('a press on an end is the portal gesture from the press to the release', () => {
+    press.down(context, pointAt(5.5, 4.5));
+
+    expect(press.move(context, pointAt(7.5, 4.5))).toBe(true);
+    press.up(context, pointAt(7.5, 4.5));
+
+    expect(parts.log).toEqual(['portal:press:a', 'portal:move', 'portal:release']);
+    expect(parts.intents).toEqual([]);
+  });
+
+  it('a press on the empty board goes to the portal gesture with no end', () => {
+    press.down(context, pointAt(15.5, 1.5));
+
+    expect(parts.log).toEqual(['portal:press:empty']);
+  });
+
+  it('Esc lets go of the end', () => {
+    press.down(context, pointAt(5.5, 4.5));
+
+    expect(press.cancel()).toBe(true);
+    expect(parts.log).toEqual(['portal:press:a', 'portal:cancel']);
+  });
+
+  it('held still for 500 ms it neither pings nor opens a menu', () => {
+    press.down(context, pointAt(5.5, 4.5));
+    press.tick(context, T0 + 500);
+    press.tick(context, T0 + 516);
+
+    expect(parts.intents).toEqual([]);
+  });
+
+  it('a finger held still on a portal in Selecionar opens the menu of the pair', () => {
+    const view = boardView({ viewer, canChooseLayer: true, portals, tokens: [] });
+    const selecting: PressContext = { view, zoom: 1 };
+    press.down(selecting, touchAt(5.5, 4.5));
+    press.tick(selecting, T0 + 500);
+    press.tick(selecting, T0 + 516);
+
+    expect(parts.kinds()).toEqual(['pointerDown', 'portalMenuRequested']);
   });
 });

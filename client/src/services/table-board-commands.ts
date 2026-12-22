@@ -63,17 +63,8 @@ import {
   RealtimeTokenAppearanceCommands,
   type TokenAppearanceCommands,
 } from './token-appearance-commands';
-import {
-  RealtimeWallCommands,
-  type DoorState,
-  type WallCommands,
-  type WallKind,
-  type WallKindOf,
-  type WallEraseBox,
-  type WallPosition,
-  type WallPlacement,
-  type WallShape,
-} from './wall-commands';
+import { RealtimePortalCommands, type PortalCommands } from './portal-commands';
+import { RealtimeWallCommands, type WallCommands } from './wall-commands';
 
 export type {
   BoardCommandFailure,
@@ -102,6 +93,7 @@ export interface TableBoardCommands
     FogCommands,
     SceneCommands,
     LightCommands,
+    PortalCommands,
     TokenVisibilityCommands,
     TokenPatrolCommands,
     TokenStackCommands,
@@ -165,7 +157,6 @@ export class RealtimeTableBoardCommands
   implements TableBoardCommands
 {
   private readonly effectAreas: EffectAreaCommands;
-  private readonly walls: WallCommands;
   private readonly lights: LightCommands;
   private readonly visibility: TokenVisibilityCommands;
   private readonly characters: CharacterCommands;
@@ -183,6 +174,19 @@ export class RealtimeTableBoardCommands
   readonly chooseNextPhase = this.cycles.chooseNextPhase.bind(this.cycles);
   private readonly scenes = new RealtimeSceneCommands(this.sender);
   readonly configureScene = this.scenes.configureScene.bind(this.scenes);
+  private readonly walls = new RealtimeWallCommands(this.sender);
+  readonly createWalls = this.walls.createWalls.bind(this.walls);
+  readonly eraseWallArea = this.walls.eraseWallArea.bind(this.walls);
+  readonly eraseWallSegment = this.walls.eraseWallSegment.bind(this.walls);
+  readonly deleteWalls = this.walls.deleteWalls.bind(this.walls);
+  readonly setWallKinds = this.walls.setWallKinds.bind(this.walls);
+  readonly setDoor = this.walls.setDoor.bind(this.walls);
+  private readonly portals = new RealtimePortalCommands(this.sender);
+  readonly createPortal = this.portals.createPortal.bind(this.portals);
+  readonly updatePortal = this.portals.updatePortal.bind(this.portals);
+  readonly setPortalHidden = this.portals.setPortalHidden.bind(this.portals);
+  readonly deletePortal = this.portals.deletePortal.bind(this.portals);
+  readonly crossPortal = this.portals.crossPortal.bind(this.portals);
   private readonly fog = new RealtimeFogCommands(this.sender);
   readonly explore = this.fog.explore.bind(this.fog);
   readonly resetExplored = this.fog.resetExplored.bind(this.fog);
@@ -190,7 +194,6 @@ export class RealtimeTableBoardCommands
   constructor(transport: RealtimeTransport, newActionId: () => string) {
     super(new BoardCommandSender(transport, newActionId));
     this.effectAreas = new RealtimeEffectAreaCommands(this.sender);
-    this.walls = new RealtimeWallCommands(this.sender);
     this.lights = new RealtimeLightCommands(this.sender);
     this.visibility = new RealtimeTokenVisibilityCommands(this.sender);
     this.characters = new RealtimeCharacterCommands(this.sender);
@@ -290,44 +293,6 @@ export class RealtimeTableBoardCommands
     expect?: readonly LightAt[],
   ): Promise<BoardCommandResult> {
     return this.lights.deleteLights(scope, lightIds, expect);
-  }
-
-  createWalls(scope: BoardScope, shapes: readonly WallShape[]): Promise<BoardCommandResult> {
-    return this.walls.createWalls(scope, shapes);
-  }
-
-  eraseWallArea(scope: BoardScope, box: WallEraseBox): Promise<BoardCommandResult> {
-    return this.walls.eraseWallArea(scope, box);
-  }
-
-  eraseWallSegment(
-    scope: BoardScope,
-    wallId: string,
-    segmentIndex: number,
-    expect?: WallPosition,
-  ): Promise<BoardCommandResult> {
-    return this.walls.eraseWallSegment(scope, wallId, segmentIndex, expect);
-  }
-
-  deleteWalls(
-    scope: BoardScope,
-    wallIds: readonly string[],
-    expect?: readonly WallPlacement[],
-  ): Promise<BoardCommandResult> {
-    return this.walls.deleteWalls(scope, wallIds, expect);
-  }
-
-  setWallKinds(
-    scope: BoardScope,
-    wallIds: readonly string[],
-    kind: WallKind,
-    expect?: readonly WallKindOf[],
-  ): Promise<BoardCommandResult> {
-    return this.walls.setWallKinds(scope, wallIds, kind, expect);
-  }
-
-  setDoor(scope: BoardScope, wallId: string, state: DoorState): Promise<BoardCommandResult> {
-    return this.walls.setDoor(scope, wallId, state);
   }
 
   createEffectAreas(

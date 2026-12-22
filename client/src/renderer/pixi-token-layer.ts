@@ -195,7 +195,10 @@ export class PixiTokenLayer {
     const moved = known.to.x !== target.x || known.to.y !== target.y;
     // The glide is for moves; a resize (the size changed) follows the handle at once.
     const resized = known.view.width !== view.width || known.view.height !== view.height;
-    if (moved) this.glide(known, target, nowMs, this.reducedMotion() || resized, view.glideMs);
+    // Through a portal it shows up in its cell: a slide across the map would tell the way.
+    const crossed = known.view.teleports !== view.teleports;
+    const instant = crossed || resized || this.reducedMotion();
+    if (moved || crossed) this.glide(known, target, nowMs, instant, view.glideMs);
     if (known.view.layer !== view.layer) {
       this.layers[view.layer].addChild(known.root);
       this.strips[view.layer].addChild(known.overlay);
@@ -218,7 +221,9 @@ export class PixiTokenLayer {
     sprite.startedMs = nowMs;
     sprite.glideMs = glideMs ?? MOVE_ANIMATION_MS;
     if (instant && sprite.view.id !== this.dragging) this.moveSprite(sprite, target.x, target.y);
-    if (!instant) this.gliding.add(sprite.view.id);
+    // A jump in the middle of a glide leaves none of it behind.
+    if (instant) this.gliding.delete(sprite.view.id);
+    else this.gliding.add(sprite.view.id);
   }
 
   // The strip keeps its own key; the plate moves when the strip under the token changes height.

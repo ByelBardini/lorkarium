@@ -7,6 +7,7 @@ import { boardWithTable, type TableLinks } from '@/lib/linked-tokens';
 import { IDLE_PATROLS, patrolClockOf, type PatrolClock } from '@/lib/patrol-poses';
 import { lowerOffsetOf, serverNowOf, serverOffsetOf } from '@/lib/server-time';
 import { changedPatchOf } from '@/lib/state-patch';
+import { NO_TELEPORTS, withTeleports, type TeleportCounts } from './board-portal-reducer';
 import { applyBoardEvent } from './board-reducer';
 import {
   EMPTY_EXPLORED,
@@ -37,6 +38,9 @@ export type BoardStoreState = Readonly<{
   snapshots: number;
   /** Other people's drags: drawn over the confirmed cell until the move or the drag's end. */
   dragged: DraggedCells;
+  /** The crossings of each token (`token:teleportedMany`): one that rose means the token shows up
+   *  in its new cell instead of sliding there. */
+  teleports: TeleportCounts;
   /** How far this wall clock runs ahead of the server's (`serverOffsetOf`): the lowest seen over
    *  the snapshots and events of this table; `null` before the first. The patrols walk by it. */
   serverOffsetMs: number | null;
@@ -116,6 +120,7 @@ export function createBoardStore(
       resyncAsked: false,
       snapshots: 0,
       dragged: {},
+      teleports: NO_TELEPORTS,
       serverOffsetMs: null,
       patrol: IDLE_PATROLS,
       explored: EMPTY_EXPLORED,
@@ -284,7 +289,7 @@ function withFittedExplored(
 
 // The confirmed move (or the token's end) closes its drag, whatever its version did.
 function withoutDragOf(dragged: DraggedCells, event: BoardEvent): DraggedCells {
-  if (event.type === 'tokensMoved') {
+  if (event.type === 'tokensMoved' || event.type === 'tokensTeleported') {
     return withoutTokens(
       dragged,
       event.payload.moves.map(({ tokenId }) => tokenId),
@@ -310,13 +315,27 @@ function snapshotState(
   resyncOnce: () => Partial<BoardStoreState>,
 ): Partial<BoardStoreState> {
   const explored = exploredOfSnapshot(snapshot.explored, snapshot.scene);
-  const fresh = { ...state, board: snapshot, held: [], resyncAsked: false, dragged: {}, explored };
   const ofThisGrid = state.held.filter(({ payload }) => payload.sceneId === snapshot.scene.id);
+  const teleports = teleportsInside(state.teleports, snapshot, ofThisGrid);
+  const cleared = { held: [], resyncAsked: false, dragged: {} };
+  const fresh = { ...state, ...cleared, board: snapshot, explored, teleports };
   const replayed = ofThisGrid.reduce<BoardStoreState>((current, event) => {
     if (!current.board) return current;
     return { ...current, ...eventState(current, current.board, event, resyncOnce) };
   }, fresh);
   return { ...replayed, status: 'ready', failure: null, snapshots: state.snapshots + 1 };
+}
+
+// The replay skips what the snapshot already brings, but a crossing among it still has to show
+// with no slide: the token would cross the map to the exit and give the way away.
+function teleportsInside(
+  teleports: TeleportCounts,
+  snapshot: BoardStateDto,
+  held: readonly BoardEvent[],
+): TeleportCounts {
+  return held
+    .filter(({ payload }) => payload.version <= snapshot.version)
+    .reduce((counts, event) => withTeleports(counts, snapshot.tokens, event), teleports);
 }
 
 function eventState(
@@ -330,7 +349,8 @@ function eventState(
   if (event.payload.version > board.version + 1) {
     return { ...resyncOnce(), held: [...state.held, event] };
   }
-  return { board: applyBoardEvent(board, event) };
+  const teleports = withTeleports(state.teleports, board.tokens, event);
+  return { board: applyBoardEvent(board, event), teleports };
 }
 
 // A failed resync keeps the board already shown; only a board that never loaded fails.

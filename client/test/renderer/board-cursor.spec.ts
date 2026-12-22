@@ -7,6 +7,10 @@ describe('boardCursorOf', () => {
     expect(boardCursorOf({ tool: 'ruler', drawKind: null, panning: true })).toBe('move');
   });
 
+  it('shows a crosshair with the portals tool', () => {
+    expect(boardCursorOf({ tool: 'portals', drawKind: null, panning: false })).toBe('crosshair');
+  });
+
   it('shows the ruler cursor with the ruler tool', () => {
     expect(boardCursorOf({ tool: 'ruler', drawKind: null, panning: false })).toBe(RULER_CURSOR);
   });

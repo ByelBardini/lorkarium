@@ -17,11 +17,11 @@ describe('toolsOf', () => {
     expect(toolsOf('spectator')).toEqual(['select', 'ruler']);
   });
 
-  it('a player also draws, puts areas and stamps conditions, never walls nor lights', () => {
+  it('a player also draws, puts areas and stamps conditions, never walls, lights nor portals', () => {
     expect(toolsOf('player')).toEqual(['select', 'ruler', 'draw', 'area', 'conditions']);
   });
 
-  it('the master picks every tool, conditions, walls and lights included', () => {
+  it('the master picks every tool, conditions, walls, lights and portals included', () => {
     expect(toolsOf('master')).toEqual([
       'select',
       'ruler',
@@ -30,6 +30,7 @@ describe('toolsOf', () => {
       'conditions',
       'walls',
       'lights',
+      'portals',
     ]);
   });
 });

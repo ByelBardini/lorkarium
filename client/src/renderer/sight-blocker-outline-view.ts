@@ -59,7 +59,11 @@ function rememberedViewOf(blocker: SightBlocker): SightBlockerOutlineView {
   return view;
 }
 
-function ringDashesOf(ring: readonly Point[], dash: number, period: number): WallStroke[] {
+/** The dashes along a closed line (the last point joins the first), going on around its corners:
+ *  `dash` px drawn at each `period`.
+ *
+ *  Example: `ringDashesOf(corners, 6, 10)[0]?.from // the first corner` */
+export function ringDashesOf(ring: readonly Point[], dash: number, period: number): WallStroke[] {
   const dashes: WallStroke[] = [];
   let walked = 0;
   ring.forEach((from, index) => {

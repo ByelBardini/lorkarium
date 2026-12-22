@@ -116,6 +116,7 @@ import { CommandRateGuard } from '../realtime/command-rate-guard';
 import { attachRealtime } from '../realtime/realtime-server';
 import type { AccessLogArchivePort } from '../modules/access-log/access-log-archive.port';
 import type { AccessLogModule } from '../modules/access-log/access-log.plugin';
+import { buildPortals } from './build-portals';
 import { wireAccessLog } from './wire-access-log';
 import { wireAssetSweep } from './wire-asset-sweep';
 import { wireAssetStorage } from './wire-asset-storage';
@@ -482,6 +483,7 @@ function wireRealtime(
   const effectAreas = createEffectAreasModule(shared).service;
   const walls = createWallsModule({ ...shared, sceneWalls }).service;
   const lights = createLightsModule(shared).service;
+  const portals = buildPortals({ ...shared, sceneWalls });
   const characters = createCharactersModule({ ...shared, publisher: characterPublisher });
   const pings = createPingsModule({
     members,
@@ -528,6 +530,7 @@ function wireRealtime(
     effectAreas,
     walls,
     lights,
+    portals,
     clock,
     realtime,
     rate,
