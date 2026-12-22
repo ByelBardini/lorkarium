@@ -12,6 +12,7 @@ import type { PixiResizeHandles } from './pixi-resize-handles';
 import type { PixiSpawnGhost } from './pixi-spawn-ghost';
 import { isAltPing, movePingHold, pingHoldDue, startPingHold, type PingHold } from './ping-hold';
 import type { PixiTokenLayer } from './pixi-token-layer';
+import type { PortalGestures } from './portal-gestures';
 import { menuIntentOf, menuRouteOf, pressRouteOf, type PressRoute } from './press-route';
 import { spawnLandingOf } from './spawn-ghost';
 import {
@@ -55,6 +56,7 @@ export type PressParts = Readonly<{
     readonly spawnGhost: Pick<PixiSpawnGhost, 'follow'>;
   };
   lights: Pick<LightGestures, 'press' | 'move' | 'release' | 'cancel'>;
+  portals: Pick<PortalGestures, 'press' | 'move' | 'release' | 'cancel'>;
   sketches: Pick<DrawingGestures, 'startSketch' | 'press' | 'move' | 'release' | 'cancel'>;
   areas: Pick<EffectAreaGestures, 'startSketch' | 'press' | 'move' | 'release' | 'cancel'>;
   tokens: Pick<PixiTokenLayer, 'drag' | 'release'>;
@@ -125,10 +127,11 @@ export class PrimaryPress {
   move(context: PressContext, at: PressPoint): boolean {
     if (this.pinged) return true;
     if (this.hold) this.hold = { ...this.hold, hold: movePingHold(this.hold.hold, at.screen) };
-    const { overlays, lights, sketches, areas } = this.parts;
+    const { overlays, lights, portals, sketches, areas } = this.parts;
     const { screen, world, shiftKey } = at;
     if (overlays.move(world, shiftKey)) return true;
     if (lights.move(screen, world, shiftKey)) return true;
+    if (portals.move(screen, world)) return true;
     if (this.tokenPress) return this.dragToken(context.view, at, this.tokenPress);
     if (sketches.move(screen, world, shiftKey)) return true;
     if (areas.move(screen, world, shiftKey)) return true;
@@ -148,10 +151,11 @@ export class PrimaryPress {
     this.hold = null;
     if (this.pinged) return void (this.pinged = false);
     if (this.touchedDoorId) return this.releaseTouchedDoor(this.touchedDoorId);
-    const { overlays, lights, sketches, areas } = this.parts;
+    const { overlays, lights, portals, sketches, areas } = this.parts;
     const { screen, world, shiftKey } = at;
     if (overlays.release()) return;
     if (lights.release(screen, world, shiftKey)) return;
+    if (portals.release()) return;
     if (sketches.release(world, shiftKey)) return;
     if (areas.release(screen, world, shiftKey)) return;
     if (this.tokenPress) return this.releaseToken(context.view, at, this.tokenPress);
@@ -165,8 +169,9 @@ export class PrimaryPress {
   cancel(): boolean {
     this.hold = null;
     if (this.tokenPress?.dragging) return this.cancelTokenDrag(this.tokenPress);
-    const { overlays, lights, sketches, areas } = this.parts;
-    return sketches.cancel() || areas.cancel() || overlays.cancel() || lights.cancel();
+    const { overlays, lights, portals, sketches, areas } = this.parts;
+    if (sketches.cancel() || areas.cancel() || overlays.cancel()) return true;
+    return lights.cancel() || portals.cancel();
   }
 
   /** A second finger landed: the press is dropped whole, like Esc, and its release (if the
@@ -209,6 +214,9 @@ export class PrimaryPress {
     }
     if (view && route.kind === 'light') {
       return lights.press(view.grid.cells, screen, world, route.lightId);
+    }
+    if (view && route.kind === 'portal') {
+      return this.parts.portals.press(view.grid.cells, screen, world, route.end);
     }
     if (view && route.kind === 'facingHandle') return void overlays.facingHandle.press(view, world);
     if (view && route.kind === 'resizeHandle') {

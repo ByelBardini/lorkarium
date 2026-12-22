@@ -557,3 +557,70 @@ describe('PixiTokenLayer keeps the canvas in the order of the list', () => {
     reorder.mockRestore();
   });
 });
+
+describe('PixiTokenLayer and a token that crossed a portal', () => {
+  const CELL = 64;
+
+  function shownAt(layer: PixiTokenLayer): Readonly<{ x: number; y: number }> {
+    const root = layer.container.getChildByLabel('token:goblin', true);
+    if (!root) throw new Error('expected the sprite token:goblin on the layer, found none');
+    return { x: root.position.x, y: root.position.y };
+  }
+
+  it('shows up in its new cell at once, with nothing left to glide', () => {
+    const { layer } = layerWith();
+    layer.sync([goblinView()], [], 0);
+
+    layer.sync([goblinView({ col: 9, row: 3, teleports: 1 })], [], 16);
+
+    expect(shownAt(layer)).toEqual({ x: 9 * CELL, y: 3 * CELL });
+    expect(layer.glidingCount()).toBe(0);
+  });
+
+  it('glides again on the common move that follows', () => {
+    const { layer } = layerWith();
+    layer.sync([goblinView()], [], 0);
+    layer.sync([goblinView({ col: 9, teleports: 1 })], [], 16);
+
+    layer.sync([goblinView({ col: 11, teleports: 1 })], [], 100);
+    layer.animate(100 + 75);
+
+    expect(shownAt(layer)).toEqual({ x: 10 * CELL, y: 0 });
+  });
+
+  it('crossing in the middle of a glide leaves no animation behind', () => {
+    const { layer } = layerWith();
+    layer.sync([goblinView()], [], 0);
+    layer.sync([goblinView({ col: 4 })], [], 0);
+    layer.animate(75);
+
+    layer.sync([goblinView({ col: 9, teleports: 1 })], [], 80);
+
+    expect(shownAt(layer)).toEqual({ x: 9 * CELL, y: 0 });
+    expect(layer.glidingCount()).toBe(0);
+    expect(layer.animate(90)).toBe(false);
+  });
+
+  it('coming out on the very cell it was gliding to, it stops there', () => {
+    const { layer } = layerWith();
+    layer.sync([goblinView()], [], 0);
+    layer.sync([goblinView({ col: 4 })], [], 0);
+
+    layer.sync([goblinView({ col: 4, teleports: 1 })], [], 30);
+
+    expect(shownAt(layer)).toEqual({ x: 4 * CELL, y: 0 });
+  });
+
+  it('the others on the board keep gliding', () => {
+    const { layer } = layerWith();
+    layer.sync(horde(2), [], 0);
+
+    layer.sync(
+      horde(2, (index) => ({ col: 7, teleports: index })),
+      [],
+      16,
+    );
+
+    expect(layer.glidingCount()).toBe(1);
+  });
+});

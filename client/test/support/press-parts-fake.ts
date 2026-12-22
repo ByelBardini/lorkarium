@@ -1,4 +1,7 @@
+import type { SceneSize } from '@lorkarium/game-core';
 import type { BoardIntent } from '@/renderer/board-renderer';
+import type { Point } from '@/renderer/camera';
+import type { PortalEndView } from '@/renderer/portal-view';
 import type { PressParts } from '@/renderer/primary-press';
 
 /** Every gesture the press started, by name, in order (`sketch`, `marquee:start`, `token:drag`…). */
@@ -30,6 +33,39 @@ class IdleGestureFake {
 
   cancel(): boolean {
     return false;
+  }
+}
+
+/** The portal gestures: once pressed, they take every move until the release or Esc. */
+class PortalGesturesFake {
+  private held = false;
+
+  constructor(private readonly log: GestureLog) {}
+
+  press(_scene: SceneSize, _screen: Point, _world: Point, end: PortalEndView | null): void {
+    this.held = true;
+    this.log.push(`portal:press:${end?.side ?? 'empty'}`);
+  }
+
+  move(): boolean {
+    return this.logged('portal:move');
+  }
+
+  release(): boolean {
+    const took = this.logged('portal:release');
+    this.held = false;
+    return took;
+  }
+
+  cancel(): boolean {
+    const took = this.logged('portal:cancel');
+    this.held = false;
+    return took;
+  }
+
+  private logged(entry: string): boolean {
+    if (this.held) this.log.push(entry);
+    return this.held;
   }
 }
 
@@ -71,6 +107,7 @@ export class PressPartsFake implements PressParts {
     spawnGhost: { follow: (): void => void this.log.push('spawn:follow') },
   };
   readonly lights = new IdleGestureFake('light', this.log);
+  readonly portals = new PortalGesturesFake(this.log);
   readonly sketches = new IdleGestureFake('drawing', this.log);
   readonly areas = new IdleGestureFake('area', this.log);
   readonly tokens = {

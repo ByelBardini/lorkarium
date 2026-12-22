@@ -83,5 +83,6 @@ function chestOnObjects(conditions: TokenView['conditions']): TokenView {
     silhouette: null,
     aura: null,
     glideMs: null,
+    teleports: 0,
   };
 }

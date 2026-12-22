@@ -40,6 +40,7 @@ import { ExploredWash } from './explored-wash';
 import { exploredWashInputOf } from './explored-wash-input';
 import { EffectAreaGestures } from './effect-area-gestures';
 import { LightGestures } from './light-gestures';
+import { PortalGestures } from './portal-gestures';
 import { erasedStrokesOf, wallTargetAt } from './wall-view';
 import { listenTo, prefersReducedMotion, wheelFields } from './dom-input';
 import { HoverReport, tokenScreenRect, type HoveredToken } from './hover-report';
@@ -53,6 +54,7 @@ import { PixiBoardOverlays } from './pixi-board-overlays';
 import { PixiFogLayer, type FogLook } from './pixi-fog-layer';
 import { PixiLightTintLayer } from './pixi-light-tint-layer';
 import { PixiPingLayer, type PingFrame } from './pixi-ping-layer';
+import { PixiPortalLayer } from './pixi-portal-layer';
 import { PixiSpeechLayer } from './pixi-speech-layer';
 import { resizeCursorOf } from './resize-handles';
 import { PixiSceneBackground } from './pixi-scene-background';
@@ -115,6 +117,8 @@ class PixiBoardRenderer implements BoardRenderer {
     pixiAuraDecoding(),
   );
   private readonly background = new PixiSceneBackground(this.textures);
+  private readonly portals = new PixiPortalLayer(this.textures);
+  private readonly portalGestures = new PortalGestures((intent) => this.onIntent(intent));
   private readonly tokens: PixiTokenLayer;
   private readonly gestures = new DrawingGestures(this.drawings, (intent) => this.onIntent(intent));
   private readonly areaGestures = new EffectAreaGestures(this.effectAreas, (intent) =>
@@ -148,6 +152,7 @@ class PixiBoardRenderer implements BoardRenderer {
     this.press = new PrimaryPress({
       overlays: this.overlays,
       lights: this.lightGestures,
+      portals: this.portalGestures,
       sketches: this.gestures,
       areas: this.areaGestures,
       tokens: this.tokens,
@@ -202,6 +207,7 @@ class PixiBoardRenderer implements BoardRenderer {
       this.background.container,
       this.wash.container,
       this.sceneGrid.grid,
+      this.portals.container,
       tokenLayer,
       this.lightTint.container,
       this.fog.container,
@@ -308,8 +314,8 @@ class PixiBoardRenderer implements BoardRenderer {
   destroy(): void {
     this.destroyed = true;
     for (const dispose of this.disposers.splice(0)) dispose();
-    for (const owned of [this.textures, this.auraSources, this.lightTint, this.fog, this.wash])
-      owned.destroy();
+    const { portals, textures, auraSources, lightTint, fog, wash } = this;
+    for (const owned of [portals, textures, auraSources, lightTint, fog, wash]) owned.destroy();
     this.app?.destroy(true, { children: true });
     this.app = null;
   }
@@ -356,6 +362,7 @@ class PixiBoardRenderer implements BoardRenderer {
   private textureArrived(url: string): void {
     if (this.view?.background?.url === url) return this.frame.viewChanged();
     this.tokens.refreshArt(url);
+    this.portals.refreshArt(url);
     this.overlays.spawnGhost.refreshArt(url);
   }
 
@@ -366,6 +373,7 @@ class PixiBoardRenderer implements BoardRenderer {
     this.textures.retain(imageUrlsOf(view));
     this.auraSources.retain(auraImageUrlsOf(view.tokens));
     this.background.sync(view.background);
+    this.portals.sync(view.portals);
     this.showCursor();
     this.drawings.sync(view.drawings);
     this.effectAreas.sync(view.effectAreas, view.sceneSize);

@@ -28,7 +28,7 @@ export function spawnGhostOf(body: SavedTokenBodyDto): SpawnGhostView {
     ...{ pickable: false, selected: false, draggable: false, onTurn: false },
     ...{ conditions: [], looks: [], art, facing: body.facing },
     ...{ facingMark: body.layer === 'tokens', defeated: false, hidden: false },
-    ...{ silhouette: null, aura: null, glideMs: null },
+    ...{ silhouette: null, aura: null, glideMs: null, teleports: 0 },
   };
   return { token };
 }

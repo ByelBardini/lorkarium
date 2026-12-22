@@ -87,6 +87,9 @@ export type TokenView = Readonly<{
    *  for the short glide of any other move and of a patrol in the `step` gait. Never redraws the
    *  token. */
   glideMs: number | null;
+  /** How many times it crossed a portal: a new count puts it in its cell at once, with no slide
+   *  that would tell the way. */
+  teleports: number;
 }>;
 
 /** What the tokens of a view are built from (a part of the `BoardViewInput`). */
@@ -104,6 +107,8 @@ export type TokenViewInput = Readonly<{
   dragged: Readonly<Record<string, Cell>>;
   /** Where the running patrols walk the tokens, by id (absent: none): below a drag or a resize. */
   patrols?: PatrolPoses;
+  /** How many times each token crossed a portal, by id (absent: never). */
+  teleports?: Readonly<Record<string, number>>;
   /** Reconnecting: nothing is draggable. */
   readOnly: boolean;
   /** The tokens of the entry on turn in the combat; none out of combat. */
@@ -179,6 +184,7 @@ function tokenViewOf(token: TokenDto, input: TokenViewInput): TokenView {
     silhouette: null,
     aura: auraViewOf({ ...token, col: at.col, row: at.row, width, height }),
     glideMs: walking?.glideMs ?? null,
+    teleports: input.teleports?.[token.id] ?? 0,
   };
 }
 
