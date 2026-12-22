@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { cell } from '../src/cell.vo';
+import { cell, type Cell } from '../src/cell.vo';
 import { freeCellsAround } from '../src/free-cells';
 import type { TokenBox } from '../src/token-resize';
-import { tokenSize } from '../src/token-size.vo';
+import { tokenSize, type TokenSize } from '../src/token-size.vo';
 
 const SCENE_20_BY_12 = { widthCells: 20, heightCells: 12 };
 const ONE = tokenSize(1, 1);
@@ -70,5 +70,17 @@ describe('freeCellsAround', () => {
     const place = () => freeCellsAround(cell(20, 5), [ONE], [], SCENE_20_BY_12);
     expect(place).toThrow(RangeError);
     expect(place).toThrow('Center cell (20, 5) is outside the 20 × 12 scene');
+  });
+
+  it('a cell the caller does not allow is skipped like a taken one', () => {
+    const allows = (candidate: Cell) => candidate.col !== 5;
+    const placed = freeCellsAround(cell(5, 5), [ONE, ONE], [], SCENE_20_BY_12, allows);
+    expect(placed).toEqual([cell(6, 5), cell(4, 5)]);
+  });
+
+  it('the caller judges each cell knowing the footprint that would land there', () => {
+    const allows = (candidate: Cell, size: TokenSize) => size.width === 1 || candidate.col > 5;
+    const placed = freeCellsAround(cell(5, 5), [TWO, ONE], [], SCENE_20_BY_12, allows);
+    expect(placed).toEqual([cell(6, 5), cell(5, 5)]);
   });
 });

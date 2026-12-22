@@ -4,6 +4,16 @@ export { COVER_DRAWINGS, COVER_TONES, defaultCoverOf, type DrawnCover } from './
 export { MEMBER_COLORS, memberColorOf, type MemberColor } from './member-color';
 export { cellDistance, footprintFits, pathCells, pathDistance, type SceneSize } from './grid';
 export { freeCellsAround } from './free-cells';
+export { PORTAL_SIDE_MAX, portalArea, portalPairFits } from './portal.vo';
+export {
+  enteredPortal,
+  portalArrival,
+  touchedPortal,
+  type PortalEnd,
+  type PortalExit,
+  type PortalPair,
+  type PortalSide,
+} from './portal-crossing';
 export {
   restackedTokens,
   type StackChange,

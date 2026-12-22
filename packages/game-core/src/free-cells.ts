@@ -4,12 +4,15 @@ import type { TokenBox } from './token-resize';
 import type { TokenSize } from './token-size.vo';
 
 type Offset = Readonly<{ dx: number; dy: number }>;
+/** A rule of the caller over a free cell and the footprint that would land on it. */
+type CellRule = (candidate: Cell, size: TokenSize) => boolean;
 
 /** Where each footprint lands around `center` without covering an `occupied` box, another placed
  *  footprint or the scene edge: ring by ring (diagonal counts as one), the nearer cells of a ring
  *  first and then clockwise from the right, so the same input always gives the same cells. Each
  *  result is the footprint's top-left cell, in the order of `footprints`; `null` when any of them
- *  has no room (never a partial list). A center outside the scene is a `RangeError`.
+ *  has no room (never a partial list). A center outside the scene is a `RangeError`. `allows` turns
+ *  down cells that are free but out of the caller's reach (behind a wall, say).
  *
  *  Example: `freeCellsAround(cell(5, 5), [tokenSize(1, 1), tokenSize(1, 1)], [], { widthCells: 20, heightCells: 12 })` → `[(5, 5), (6, 5)]` */
 export function freeCellsAround(
@@ -17,13 +20,16 @@ export function freeCellsAround(
   footprints: readonly TokenSize[],
   occupied: readonly TokenBox[],
   scene: SceneSize,
+  allows: CellRule = () => true,
 ): Cell[] | null {
   assertCenterInside(center, scene);
   const origins = originsAround(center, scene);
   const taken: TokenBox[] = [...occupied];
   const placed: Cell[] = [];
   for (const size of footprints) {
-    const origin = origins.find((candidate) => isFree(candidate, size, taken, scene));
+    const origin = origins.find(
+      (candidate) => isFree(candidate, size, taken, scene) && allows(candidate, size),
+    );
     if (!origin) return null;
     taken.push({ ...origin, width: size.width, height: size.height });
     placed.push(origin);
