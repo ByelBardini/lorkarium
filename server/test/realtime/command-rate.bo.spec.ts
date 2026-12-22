@@ -6,6 +6,7 @@ import {
   COMMANDS_PER_SECOND,
   CommandRateBo,
   DICE_RATE,
+  PORTAL_CROSS_RATE,
   fullBucket,
 } from '../../src/realtime/command-rate.bo';
 
@@ -133,5 +134,29 @@ describe('CommandRateBo with the chat limits', () => {
 
     expect(refused).toMatchObject({ allowed: false, retryAfterSeconds: 1 });
     expect(new CommandRateBo(refused.bucket, CHAT_RATE).take(T0 + 500).allowed).toBe(true);
+  });
+});
+
+describe('CommandRateBo with the portal crossing limits', () => {
+  function crossings(times: number): ReturnType<CommandRateBo['take']> {
+    let outcome = new CommandRateBo(fullBucket(T0, PORTAL_CROSS_RATE), PORTAL_CROSS_RATE).take(T0);
+    for (let index = 1; index < times; index += 1) {
+      outcome = new CommandRateBo(outcome.bucket, PORTAL_CROSS_RATE).take(T0);
+    }
+    return outcome;
+  }
+
+  it('4 crossings at once pass and the 5th is refused, retrying in 2 s', () => {
+    expect(crossings(4).allowed).toBe(true);
+    expect(crossings(5)).toMatchObject({ allowed: false, retryAfterSeconds: 2 });
+  });
+
+  it.each([
+    [2000, true],
+    [1999, false],
+  ])('%i ms after the refused 5th, one more passes: %s', (later, allowed) => {
+    const { bucket } = crossings(5);
+
+    expect(new CommandRateBo(bucket, PORTAL_CROSS_RATE).take(T0 + later).allowed).toBe(allowed);
   });
 });

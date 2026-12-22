@@ -9,6 +9,7 @@ import type {
   TokenDto,
   WallDto,
   LightDto,
+  PortalDto,
   VeiledLightDto,
 } from '@lorkarium/contracts';
 import { toSceneDto } from '../scenes/scenes.mapper';
@@ -28,6 +29,8 @@ export type BoardSnapshotParts = Readonly<{
   lights: readonly LightDto[];
   /** The lights of the hidden tokens the viewer does not receive. */
   veiledLights: readonly VeiledLightDto[];
+  /** Without the hidden pairs, unless the viewer is a master. */
+  portals: readonly PortalDto[];
   combat: CombatDto | null;
   conditionDefinitions: readonly ConditionDefinitionDto[];
   /** Every player's memory of the grid: no secret, so the same for every viewer. */
@@ -51,6 +54,7 @@ export function toBoardStateDto(parts: BoardSnapshotParts): BoardStateDto {
     walls: [...parts.walls],
     lights: [...parts.lights],
     veiledLights: [...parts.veiledLights],
+    portals: [...parts.portals],
     combat: parts.combat,
     conditionDefinitions: [...parts.conditionDefinitions],
     explored: [...parts.explored],

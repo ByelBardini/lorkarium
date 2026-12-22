@@ -10,6 +10,8 @@ import { DrawingsDaoFake } from '../../support/drawings-fakes';
 import { EffectAreasDaoFake } from '../../support/effect-areas-fakes';
 import { ExploredOfSceneFake } from '../../support/explorations-fakes';
 import { LightsDaoFake } from '../../support/lights-fakes';
+import { TOWER_STAIRS_ID, towerStairsPo } from '../../support/portals-factories';
+import { PortalsDaoFake } from '../../support/portals-fakes';
 import { ScenesDaoFake } from '../../support/scenes-fakes';
 import { VHARN_SCENE_ID, scenePo } from '../../support/scenes-factories';
 import { TokensDaoFake } from '../../support/tokens-fakes';
@@ -52,6 +54,7 @@ describe('BoardService.snapshotFor with hidden tokens', () => {
       effectAreas: new EffectAreasDaoFake(journal),
       walls: new WallsDaoFake(journal),
       lights: new LightsDaoFake(journal),
+      portals: new PortalsDaoFake(journal),
     };
     service = new BoardService({
       members,
@@ -131,6 +134,7 @@ describe('BoardService.snapshotFor with magic sight', () => {
       effectAreas: new EffectAreasDaoFake(journal),
       walls: new WallsDaoFake(journal),
       lights: new LightsDaoFake(journal),
+      portals: new PortalsDaoFake(journal),
     };
     service = new BoardService({
       members,
@@ -183,6 +187,7 @@ describe('BoardService.snapshotFor and the plan of the owner', () => {
       effectAreas: new EffectAreasDaoFake(journal),
       walls: new WallsDaoFake(journal),
       lights: new LightsDaoFake(journal),
+      portals: new PortalsDaoFake(journal),
     };
     const explorations = new ExploredOfSceneFake();
     const clock = new ClockFake(NOW);
@@ -224,6 +229,7 @@ describe('BoardService.snapshotFor and the explored memory', () => {
       effectAreas: new EffectAreasDaoFake(journal),
       walls: new WallsDaoFake(journal),
       lights: new LightsDaoFake(journal),
+      portals: new PortalsDaoFake(journal),
     };
     const explorations = new ExploredOfSceneFake({
       [VHARN_SCENE_ID]: BIA_MEMORY,
@@ -241,5 +247,64 @@ describe('BoardService.snapshotFor and the explored memory', () => {
         grid: expect.objectContaining({ id: VHARN_SCENE_ID, widthCells: 20, heightCells: 12 }),
       },
     ]);
+  });
+});
+
+describe('BoardService.snapshotFor and the portals', () => {
+  const TRAPDOOR_ID = '7e6d5c4b-3a29-4180-9f8e-7d6c5b4a3928';
+  const OTHER_GRID_ID = 'c0ffee00-1a2b-4c3d-8e4f-5a6b7c8d9e0f';
+  const DORA_ID = '6d1f0c2e-8b4a-4e3d-9f1a-2c3b4d5e6f70';
+  let service: BoardService;
+
+  beforeEach(() => {
+    const members = new CampaignMembersDaoFake(new CampaignsDaoFake(), {}, [
+      campaignMemberPo({ campaignId: VHARN_ID, userId: ANA_ID, role: 'master' }),
+      campaignMemberPo({ campaignId: VHARN_ID, userId: CAIO_ID, role: 'player' }),
+      campaignMemberPo({ campaignId: VHARN_ID, userId: DORA_ID, role: 'spectator' }),
+    ]);
+    const scenes = new ScenesDaoFake([scenePo({ version: 7 })]);
+    scenes.activeOf.set(VHARN_ID, VHARN_SCENE_ID);
+    const journal: string[] = [];
+    const daos: BoardReadDaos = {
+      scenes,
+      tokens: new TokensDaoFake(journal, []),
+      conditions: new ConditionsDaoFake(),
+      combat: new CombatDaoFake(journal),
+      drawings: new DrawingsDaoFake(journal),
+      effectAreas: new EffectAreasDaoFake(journal),
+      walls: new WallsDaoFake(journal),
+      lights: new LightsDaoFake(journal),
+      portals: new PortalsDaoFake(journal, [
+        towerStairsPo(),
+        towerStairsPo({ id: TRAPDOOR_ID, name: 'Alçapão', hidden: true }),
+        towerStairsPo({ id: 'elsewhere', sceneId: OTHER_GRID_ID }),
+      ]),
+    };
+    service = new BoardService({
+      members,
+      snapshot: (work) => work(daos),
+      explorations: new ExploredOfSceneFake(),
+      clock: new ClockFake(NOW),
+    });
+  });
+
+  it('Ana, the master, gets the visible and the hidden pair of this grid, oldest first', async () => {
+    const { portals } = await service.snapshotFor(ANA_ID, VHARN_ID);
+
+    expect(portals.map(({ id, hidden }) => [id, hidden])).toEqual([
+      [TOWER_STAIRS_ID, false],
+      [TRAPDOOR_ID, true],
+    ]);
+  });
+
+  it.each([
+    ['Caio, a player', CAIO_ID],
+    ['Dora, a spectator', DORA_ID],
+  ])('%s gets only the visible pair, and nothing of the hidden one', async (_who, userId) => {
+    const state = await service.snapshotFor(userId, VHARN_ID);
+
+    expect(state.portals.map(({ id }) => id)).toEqual([TOWER_STAIRS_ID]);
+    expect(JSON.stringify(state)).not.toContain(TRAPDOOR_ID);
+    expect(JSON.stringify(state)).not.toContain('Alçapão');
   });
 });

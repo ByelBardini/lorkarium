@@ -1,6 +1,7 @@
 import type {
   ActiveConditionDto,
   BoardStateDto,
+  PortalDto,
   TokenDto,
   VeiledLightDto,
 } from '@lorkarium/contracts';
@@ -19,6 +20,8 @@ import type { EffectAreasDao } from '../effect-areas/effect-areas.dao';
 import { toEffectAreaDto } from '../effect-areas/effect-areas.mapper';
 import type { LightsDao } from '../lights/lights.dao';
 import { toLightDto } from '../lights/lights.mapper';
+import type { PortalsDao } from '../portals/portals.dao';
+import { toPortalDto } from '../portals/portals.mapper';
 import { gridPlanLockOf, reachedGridOf } from '../scenes/locked-scene';
 import type { ScenesDao } from '../scenes/scenes.dao';
 import { tokenConditionsOf } from '../tokens/token-transaction';
@@ -41,6 +44,7 @@ export type BoardReadDaos = Readonly<{
   effectAreas: Pick<EffectAreasDao, 'listOfScene'>;
   walls: Pick<WallsDao, 'listOfScene'>;
   lights: Pick<LightsDao, 'listOfScene'>;
+  portals: Pick<PortalsDao, 'listOfScene'>;
 }>;
 
 /** Runs the reads of one snapshot in one `repeatable read`, `read only` transaction. */
@@ -59,7 +63,7 @@ type SharedPieces = Pick<BoardStateDto, 'drawings' | 'effectAreas' | 'walls' | '
 /** The board snapshot of one grid of a table (absent `sceneId` = the group grid), as one member
  *  may see it (spec §5.6, §3.9): each token whole
  *  for its controllers and the master, redacted for everyone else; drawings, areas of effect,
- *  walls and map lights whole for everyone. The table's condition list rides along for
+ *  walls and map lights whole for everyone; the hidden portals only for the masters. The table's condition list rides along for
  *  convenience; its authority is the table stream (`character:sync`, `condition:defined` & co.).
  *
  *  Example: `const state = await board.snapshotFor(user.id, campaignId)` */
@@ -85,11 +89,12 @@ export class BoardService {
       const combatRow = await daos.combat.findOfScene(scene.id);
       const combat = combatSeenBy(combatRow ? toCombatDto(combatRow) : null, seen.invisible);
       const shared = await sharedPiecesOf(daos, scene.id);
+      const portals = await portalsFor(daos, access, scene.id);
       const definitions = await daos.conditions.listDefinitions(campaignId);
       const conditionDefinitions = definitions.map(toConditionDefinitionDto);
       const at = this.deps.clock.now();
       const { tokens, veiledLights } = seen;
-      const pieces = { tokens, ...shared, veiledLights, combat, conditionDefinitions };
+      const pieces = { tokens, ...shared, veiledLights, portals, combat, conditionDefinitions };
       const viewer = { userId, role };
       return { campaignId, viewer, scene, planLocked, ...pieces, at };
     });
@@ -136,6 +141,16 @@ async function sharedPiecesOf(daos: BoardReadDaos, sceneId: string): Promise<Sha
     walls: (await daos.walls.listOfScene(sceneId)).map(toWallDto),
     lights: (await daos.lights.listOfScene(sceneId)).map(toLightDto),
   };
+}
+
+// A hidden pair is a secret passage: only the masters may know that it exists.
+async function portalsFor(
+  daos: BoardReadDaos,
+  access: CampaignAccessBo,
+  sceneId: string,
+): Promise<PortalDto[]> {
+  const rows = await daos.portals.listOfScene(sceneId);
+  return rows.filter(({ hidden }) => !hidden || access.isMaster()).map(toPortalDto);
 }
 
 function tokenFor(
