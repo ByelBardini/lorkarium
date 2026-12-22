@@ -83,6 +83,7 @@ const STATE = {
   walls: [],
   lights: [],
   veiledLights: [TORCH],
+  portals: [],
   combat: null,
   conditionDefinitions: [],
   explored: [],
