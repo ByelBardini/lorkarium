@@ -20,6 +20,7 @@ import type { ClockPort } from '../auth/clock.port';
 import type { DrawingsDao } from '../drawings/drawings.dao';
 import type { EffectAreasDao } from '../effect-areas/effect-areas.dao';
 import type { LightsDao } from '../lights/lights.dao';
+import type { PortalsDao } from '../portals/portals.dao';
 import type { TokensDao } from '../tokens/tokens.dao';
 import type { WallsDao } from '../walls/walls.dao';
 import type { CampaignMembersDao } from '../campaigns/campaign-members.dao';
@@ -89,6 +90,7 @@ export type SceneCopyDaos = Readonly<{
   tokens: Pick<TokensDao, 'copyScene'>;
   walls: Pick<WallsDao, 'copyScene'>;
   lights: Pick<LightsDao, 'copyScene'>;
+  portals: Pick<PortalsDao, 'copyScene'>;
   drawings: Pick<DrawingsDao, 'copyScene'>;
   effectAreas: Pick<EffectAreasDao, 'copyScene'>;
 }>;
@@ -236,8 +238,8 @@ export class LibraryService {
   }
 
   /** A private copy of the whole grid in the same folder, named "<name> (cópia)": tokens (bars,
-   *  control, look, sight, light, conditions), walls, lights, drawings and areas. The combat and
-   *  the main token choices stay behind. */
+   *  control, look, sight, light, conditions), walls, lights, portals, drawings and areas. The
+   *  combat and the main token choices stay behind. */
   async duplicate(requester: LibraryRequester, sceneId: string): Promise<LibrarySceneDto> {
     return this.edit(requester, `duplicate grid ${sceneId}`, async ({ daos, library, limits }) => {
       const source = await daos.scenes.findInCampaign(requester.campaignId, sceneId);
@@ -399,6 +401,7 @@ async function copySceneContent(
   await daos.tokens.copyScene(fromSceneId, toSceneId);
   await daos.walls.copyScene(fromSceneId, toSceneId);
   await daos.lights.copyScene(fromSceneId, toSceneId);
+  await daos.portals.copyScene(fromSceneId, toSceneId);
   await daos.drawings.copyScene(fromSceneId, toSceneId);
   await daos.effectAreas.copyScene(fromSceneId, toSceneId);
 }
