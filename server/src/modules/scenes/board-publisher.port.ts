@@ -25,6 +25,9 @@ import type {
   LightsDeletedDto,
   LightsLitChangedDto,
   LightsMovedDto,
+  PortalCreatedDto,
+  PortalDeletedDto,
+  PortalUpdatedDto,
   WallSegmentErasedDto,
   WallAreaErasedDto,
   WallKindsChangedDto,
@@ -46,6 +49,7 @@ import type {
   TokensDraggedDto,
   TokensFacedDto,
   TokensMovedDto,
+  TokensTeleportedDto,
   TokensRestyledDto,
   TokensCreatedDto,
   TokensHiddenChangedDto,
@@ -147,6 +151,14 @@ export type VeiledLightsChange = Readonly<{
   cuts: ReadonlyArray<Readonly<{ audience: VeilAudience; lights: readonly VeiledLightDto[] }>>;
 }>;
 
+/** A change of a portal pair. Only the masters are told of a hidden one: the rest of the grid gets
+ *  `board:advanced`, or sees the pair go and come when it is hidden and shown (`visibility`). */
+export type PortalChange =
+  | Readonly<{ kind: 'created'; event: GridEvent<PortalCreatedDto> }>
+  | Readonly<{ kind: 'updated'; event: GridEvent<PortalUpdatedDto> }>
+  | Readonly<{ kind: 'visibility'; event: GridEvent<PortalUpdatedDto> }>
+  | Readonly<{ kind: 'deleted'; event: GridEvent<PortalDeletedDto>; wasHidden: boolean }>;
+
 /** Sends a confirmed board change to who has its grid open; called only after the commit. Every
  *  event that may name a token takes its veil: the cuts of who may not see some of it. */
 export interface BoardPublisherPort {
@@ -154,6 +166,11 @@ export interface BoardPublisherPort {
   tokenChanged(change: TokenChange, veil: TokenChangeVeil): void;
   tokenMoved(event: GridEvent<TokenMovedDto>, veil: VeilCuts<GridEvent<TokenMovedDto>>): void;
   tokensMoved(event: GridEvent<TokensMovedDto>, veil: VeilCuts<GridEvent<TokensMovedDto>>): void;
+  /** Tokens that crossed a portal: cut like `tokensMoved`, and it never names the pair. */
+  tokensTeleported(
+    event: GridEvent<TokensTeleportedDto>,
+    veil: VeilCuts<GridEvent<TokensTeleportedDto>>,
+  ): void;
   /** A drag preview (one token is a group of one): nothing was saved. `exceptConnectionId` is
    *  the dragger, who draws it locally. */
   tokensDragged(
@@ -237,6 +254,8 @@ export interface BoardPublisherPort {
   lightConesChanged(event: GridEvent<LightConesChangedDto>): void;
   lightsLitChanged(event: GridEvent<LightsLitChangedDto>): void;
   lightsDeleted(event: GridEvent<LightsDeletedDto>): void;
+  /** Portals are cut by audience: a hidden pair reaches only the masters (see `PortalChange`). */
+  portalChanged(change: PortalChange): void;
   /** The table's condition list changed: on the table stream (the characters' version), to the
    *  whole table — every member, spectators included; the list is no secret. */
   conditionDefined(event: ConditionDefinedDto): void;
