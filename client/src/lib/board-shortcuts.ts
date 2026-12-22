@@ -10,6 +10,7 @@ export type BoardShortcut =
   | 'conditions-tool'
   | 'walls-tool'
   | 'lights-tool'
+  | 'portals-tool'
   | 'toggle-grid'
   | 'open-chat'
   | 'layer-tokens'
@@ -37,6 +38,7 @@ const SHORTCUT_BY_KEY: Readonly<Record<string, BoardShortcut>> = {
   c: 'conditions-tool',
   p: 'walls-tool',
   l: 'lights-tool',
+  o: 'portals-tool',
   g: 'toggle-grid',
   t: 'open-chat',
   '1': 'layer-tokens',

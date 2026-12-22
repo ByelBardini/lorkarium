@@ -308,3 +308,54 @@ describe('dragging past walls', () => {
     expect(store.getState().notice).toBe('recusado: wall_blocked');
   });
 });
+
+describe('telling the portal question about a confirmed move', () => {
+  let store: StoreApi<BoardInteractionStore>;
+  let commands: TableBoardCommandsFake;
+
+  beforeEach(() => {
+    commands = new TableBoardCommandsFake();
+    const cells = new Map([
+      [LYRA_ID, ORIGIN],
+      [KAEL_ID, cell(5, 4)],
+    ]);
+    store = createBoardInteractionStore({
+      scopeOf: () => VHARN_GRID,
+      commands,
+      describeRefusal: (failure) => `recusado: ${failure}`,
+      clock: new InteractionClockFake(),
+      tokenCellOf: (tokenId) => cells.get(tokenId) ?? null,
+    });
+  });
+
+  it('a group dropped names the cells before and after, and the token that was dragged', async () => {
+    store.getState().dragOver(LYRA_ID, ORIGIN, cell(4, 5), PAIR);
+
+    await store.getState().dropToken(LYRA_ID, cell(4, 5));
+
+    expect(store.getState().confirmedMove).toEqual({
+      anchorId: LYRA_ID,
+      moves: [
+        { tokenId: LYRA_ID, from: ORIGIN, to: { col: 4, row: 5 } },
+        { tokenId: KAEL_ID, from: cell(5, 4), to: { col: 6, row: 5 } },
+      ],
+    });
+  });
+
+  it('the arrows drag no token', async () => {
+    await store.getState().moveTokens([{ tokenId: KAEL_ID, col: 6, row: 4 }]);
+
+    expect(store.getState().confirmedMove).toEqual({
+      anchorId: null,
+      moves: [{ tokenId: KAEL_ID, from: cell(5, 4), to: { col: 6, row: 4 } }],
+    });
+  });
+
+  it('a refused move is not told', async () => {
+    commands.answerWith({ ok: false, failure: 'forbidden' });
+
+    await store.getState().moveToken(LYRA_ID, cell(4, 4));
+
+    expect(store.getState().confirmedMove).toBeNull();
+  });
+});

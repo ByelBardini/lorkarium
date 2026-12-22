@@ -46,6 +46,8 @@ describe('toolChangeOf', () => {
       selectedEffectAreaIds: [],
       selectedWallIds: [],
       selectedLightIds: [],
+      selectedPortalId: null,
+      portalDraft: null,
       lightAimPreview: {},
     });
   });
@@ -107,6 +109,7 @@ describe('drawModeChangeOf', () => {
       selectedEffectAreaIds: [],
       selectedWallIds: [],
       selectedLightIds: [],
+      selectedPortalId: null,
     });
   });
 
@@ -115,6 +118,27 @@ describe('drawModeChangeOf', () => {
       drawMode: 'draw',
       notice: DRAW_HINT,
       selectedDrawingIds: [],
+    });
+  });
+});
+
+describe('toolChangeOf, the portals tool', () => {
+  it('leaving it lets the pair picked and the A put go, with a tool that keeps the tokens too', () => {
+    expect(toolChangeOf(MASTER, 'select')).toMatchObject({
+      selectedPortalId: null,
+      portalDraft: null,
+    });
+  });
+
+  it('a player cannot take it', () => {
+    expect(toolChangeOf(PLAYER, 'portals')).toBeNull();
+  });
+
+  it('the master takes it with its hint, and the selection goes', () => {
+    expect(toolChangeOf(MASTER, 'portals')).toMatchObject({
+      tool: 'portals',
+      notice: 'Clique onde fica o primeiro portal.',
+      selectedTokenIds: [],
     });
   });
 });

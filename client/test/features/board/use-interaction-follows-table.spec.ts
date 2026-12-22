@@ -1,4 +1,5 @@
 import type { CampaignRoleDto } from '@lorkarium/contracts';
+import { cell } from '@lorkarium/game-core';
 import { act, renderHook } from '@testing-library/react';
 import { beforeEach, describe, expect, it } from 'vitest';
 import type { StoreApi } from 'zustand/vanilla';
@@ -39,6 +40,18 @@ describe('useInteractionFollowsTable and the role', () => {
       { initialProps: { current: role } },
     );
   }
+
+  it('leaving the grid takes off the first portal put and not paired', async () => {
+    act(() => presence.getState().apply({ kind: 'status', status: 'live' }));
+    const hook = follow('master');
+    await act(() =>
+      interaction.getState().putPortalEnd(cell(3, 2), { widthCells: 20, heightCells: 12 }),
+    );
+    expect(interaction.getState().portalDraft).not.toBeNull();
+    hook.unmount();
+
+    expect(interaction.getState().portalDraft).toBeNull();
+  });
 
   it('a spectator stays read only with the connection live', () => {
     act(() => presence.getState().apply({ kind: 'status', status: 'live' }));

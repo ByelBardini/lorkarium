@@ -1,14 +1,16 @@
 import type { Cell } from '@lorkarium/game-core';
 import type { BoardIntent, BoardPointerIntent } from '@/renderer/board-renderer';
 import type { BoardInteractionState } from './board-interaction-store';
+import { afterPortalIntent, portalDraftUnder } from './portal-tool-flow';
 
-/** Nothing selected: no tokens, drawings nor areas. */
+/** Nothing selected: no tokens, drawings, areas nor any piece of the master. */
 export const NO_SELECTION = {
   selectedTokenIds: [],
   selectedDrawingIds: [],
   selectedEffectAreaIds: [],
   selectedWallIds: [],
   selectedLightIds: [],
+  selectedPortalId: null,
 } as const;
 
 /** No preview waiting for the server: the very same empty values each time, so dropping the
@@ -21,10 +23,12 @@ export const NO_PREVIEWS = {
   effectAreaPreview: {},
   lightPreview: {},
   lightAimPreview: {},
+  portalPreview: null,
 } as const;
 
 /** The cell under the pointer, kept beside the state and not in it: the pointer crosses cells
- *  many times a second and nothing draws it (only the paste reads it, when it lands). */
+ *  many times a second and nothing draws it (the paste reads it, when it lands; the B of a pair
+ *  being created keeps its own cell in the state). */
 export type HoverCellRef = { current: Cell | null };
 
 /** A fresh ref, off the board.
@@ -105,7 +109,8 @@ function isPointerIntent(intent: BoardIntent): intent is BoardPointerIntent {
 }
 
 /** What the local board state becomes after one intent of the canvas: the camera, the selection,
- *  and the ruler of the ruler tool. The hovered cell only moves the `hover` ref (no change).
+ *  the ruler of the ruler tool and the portals. The hovered cell only moves the `hover` ref (no
+ *  change), unless the B of a pair being created follows it.
  *
  *  Example: `set(afterIntent(get(), intent))` */
 export function afterIntent(
@@ -113,7 +118,9 @@ export function afterIntent(
   intent: BoardIntent,
 ): Partial<BoardInteractionState> {
   if (intent.kind === 'cameraChanged') return { zoom: intent.zoom };
-  if (intent.kind === 'pointerHovered') return hovered(state.hover, intent.cell);
+  if (intent.kind === 'pointerHovered') return hovered(state, intent.cell);
+  const portals = afterPortalIntent(state, intent);
+  if (portals) return portals;
   const selection = selectionAfter(state, intent);
   if (selection) return selection;
   if (!isPointerIntent(intent)) return {};
@@ -133,7 +140,7 @@ function picksOnPress(state: BoardInteractionState): boolean {
   return state.tool === 'select' || (state.tool === 'draw' && state.drawMode === 'select');
 }
 
-function hovered(hover: HoverCellRef, cell: Cell | null): Partial<BoardInteractionState> {
-  hover.current = cell;
-  return {};
+function hovered(state: BoardInteractionState, cell: Cell | null): Partial<BoardInteractionState> {
+  state.hover.current = cell;
+  return portalDraftUnder(state, cell);
 }

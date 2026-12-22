@@ -4,6 +4,8 @@ import { createMemoryRouter, RouterProvider } from 'react-router';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { buildRoutes } from '@/app/router';
 import { northWall } from '../../support/wall-fixtures';
+import { TOWER_STAIRS_ID, towerStairs, towerStairsContent } from '../../support/portal-fixtures';
+import { emulateViewport } from '../../support/viewport';
 import { testDependencies, type TestDependencies } from '../../support/app-dependencies';
 import { ANA } from '../../support/auth-api-fake';
 import { VHARN, detailOf } from '../../support/campaigns-api-fake';
@@ -415,5 +417,86 @@ describe('board keyboard against a wall', () => {
     await userEvent.keyboard('{ArrowRight}');
 
     expect(deps.boardCommands.sentAs('moveToken')[0]?.fields).toMatchObject({ col: 4, row: 4 });
+  });
+});
+
+describe('board keyboard and the portals', () => {
+  // The chat, whose text field is typed in below, only opens with T on a wide screen.
+  emulateViewport('desktop');
+
+  async function openAs(role: 'master' | 'player' | 'spectator') {
+    const deps = testDependencies();
+    deps.authApi.answerMeWith(ANA);
+    deps.campaignsApi.answer('detail', {
+      ok: true,
+      value: detailOf({ ...VHARN, myRole: role }),
+    });
+    const router = createMemoryRouter(buildRoutes(deps), {
+      initialEntries: [`/campaigns/${VHARN.id}/table`],
+    });
+    render(<RouterProvider router={router} />);
+    await screen.findByRole('heading', { level: 1 });
+    const viewer = role === 'master' ? undefined : { userId: BIA_AT_TABLE.userId, role };
+    deps.tableSessionApi.emit(
+      { kind: 'state', state: vharnState() },
+      { kind: 'status', status: 'live' },
+      { kind: 'board', state: vharnBoard({ portals: [towerStairs()], ...(viewer && { viewer }) }) },
+    );
+    await act(() => Promise.resolve());
+    screen.getByRole('application').focus();
+    return deps;
+  }
+
+  const toolOf = (deps: TestDependencies) => deps.boardRenderers.latest().lastView?.tool;
+
+  async function stairsPicked() {
+    const deps = await openAs('master');
+    await userEvent.keyboard('o');
+    act(() =>
+      deps.boardRenderers.latest().emit({ kind: 'portalPicked', portalId: TOWER_STAIRS_ID }),
+    );
+    return deps;
+  }
+
+  it('O takes the portals tool for the master', async () => {
+    const deps = await openAs('master');
+    await userEvent.keyboard('o');
+
+    expect(toolOf(deps)).toBe('portals');
+  });
+
+  it.each(['player', 'spectator'] as const)('O does nothing for a %s', async (role) => {
+    const deps = await openAs(role);
+    await userEvent.keyboard('o');
+
+    expect(toolOf(deps)).toBe('select');
+  });
+
+  it('Delete on the picked pair sends one deletePortal expecting it', async () => {
+    const deps = await stairsPicked();
+    await userEvent.keyboard('{Delete}');
+
+    expect(deps.boardCommands.sentAs('deletePortal').map(({ fields }) => fields)).toEqual([
+      { portalId: TOWER_STAIRS_ID, expect: towerStairsContent() },
+    ]);
+  });
+
+  it('Delete with no pair picked deletes none', async () => {
+    const deps = await openAs('master');
+    await userEvent.keyboard('o{Delete}');
+
+    expect(deps.boardCommands.sentAs('deletePortal')).toEqual([]);
+  });
+
+  it('Delete and O typed in a text field of the room leave the picked pair and the tool alone', async () => {
+    const deps = await stairsPicked();
+    await userEvent.keyboard('t');
+    const field = screen.getByRole('combobox', { name: 'Mensagem' });
+    expect(field).toHaveFocus();
+    await userEvent.keyboard('vo{Delete}{Backspace}');
+
+    expect(field).toHaveValue('v');
+    expect(deps.boardCommands.sentAs('deletePortal')).toEqual([]);
+    expect(toolOf(deps)).toBe('portals');
   });
 });

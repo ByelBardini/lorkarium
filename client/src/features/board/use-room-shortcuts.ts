@@ -25,6 +25,7 @@ const TOOL_OF: Partial<Record<BoardShortcut, BoardTool>> = {
   'conditions-tool': 'conditions',
   'walls-tool': 'walls',
   'lights-tool': 'lights',
+  'portals-tool': 'portals',
 };
 
 const LAYER_OF: Partial<Record<BoardShortcut, TokenLayerDto>> = {
@@ -34,7 +35,7 @@ const LAYER_OF: Partial<Record<BoardShortcut, TokenLayerDto>> = {
 };
 
 /** The room keys anywhere on the page (F, Esc, Shift+B, \, V, R, G, T, B, M and C but for a spectator, and P,
- *  L and 1 2 3 for the master), except while typing or in a dialog. Ctrl/⌘+C stays the copy.
+ *  L, O and 1 2 3 for the master), except while typing or in a dialog. Ctrl/⌘+C stays the copy.
  *
  *  Example: `useRoomShortcuts({ roomLayout, interaction, role: campaign.myRole })` */
 export function useRoomShortcuts({

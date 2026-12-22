@@ -42,6 +42,14 @@ describe('shortcutFor', () => {
     expect(shortcutFor(press(key))).toBe('lights-tool');
   });
 
+  it.each(['o', 'O'])('%s picks the portals tool', (key) => {
+    expect(shortcutFor(press(key))).toBe('portals-tool');
+  });
+
+  it('O typed in the name of a pair is text', () => {
+    expect(shortcutFor(press('o', { target: mounted('<input data-target />') }))).toBeNull();
+  });
+
   it.each(['c', 'C'])('%s picks the condition tool', (key) => {
     expect(shortcutFor(press(key))).toBe('conditions-tool');
   });

@@ -44,6 +44,7 @@ export async function moveSelection(
   if (areas?.ok) ops.push({ kind: 'effectAreasReshaped', reshapes });
   if (tokens?.ok) ops.push({ kind: 'tokensMoved', moves: move.tokens });
   if (ops.length > 0) deps.recordEdit?.(ops);
+  if (tokens?.ok) getState().noteConfirmedMove(move.tokens, null);
   sayRefusal(deps, store, [drawings, areas, tokens]);
 }
 
