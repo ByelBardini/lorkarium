@@ -34,12 +34,16 @@ const IN_PLAN: Readonly<Record<(typeof PLANS_ON_OFFER)[number], string>> = {
   lenda: 'no plano Lenda',
 };
 
-/** How a counted resource is named: one, many, and the whole sentence when the plan has none.
+/** A resource the plan has none of, said with the amount the next plan frees: "Portais não fazem
+ *  parte do plano Grátis. O Narrador libera 5 pares por grid." */
+type LackingLabel = Readonly<{ subject: string; freedUnit: string }>;
+
+/** How a counted resource is named: one, many, and what is said when the plan has none.
  *  `account` reads as the person's own plan (mesas como dono); the rest is the table owner's. */
 export type PlanCountLabel = Readonly<{
   one: string;
   many: string;
-  absent: string;
+  absent: string | LackingLabel;
   scope: 'account' | 'table';
 }>;
 
@@ -56,6 +60,12 @@ export const PLAN_COUNT_LABEL: Readonly<Record<PlanCountResource, PlanCountLabel
   npcSheets: countLabel('ficha de NPC', 'fichas de NPC', 'Ficha de NPC está'),
   documentTabs: countLabel('aba por documento', 'abas por documento', 'Aba de documento está'),
   lights: countLabel('luz por cena', 'luzes por cena', 'Luz está'),
+  portals: {
+    one: 'par de portais por grid',
+    many: 'pares de portais por grid',
+    absent: { subject: 'Portais', freedUnit: 'pares por grid' },
+    scope: 'table',
+  },
   tokenBars: countLabel('barra por token', 'barras por token', 'Barra de token está'),
   tokenForms: countLabel('forma por token', 'formas por token', 'Forma de token está'),
   tokenBarPhases: countLabel(
@@ -161,6 +171,7 @@ export type PlanReadOnlyResource = Extract<
   | 'tokenBars'
   | 'tokenForms'
   | 'lights'
+  | 'portals'
   | 'patrols'
   | 'sightBlockers'
 >;
@@ -210,6 +221,11 @@ const READ_ONLY_LABEL: Readonly<Record<PlanReadOnlyResource, ReadOnlyLabel>> = {
   ),
   // "Apagar" is turning a light off: removing one is "excluir".
   lights: readOnlyLabel('Esta luz', 'acender e apagar seguem livres', 'Exclua uma luz mais antiga'),
+  portals: readOnlyLabel(
+    'Este portal',
+    'atravessar, esconder, mostrar e excluir seguem livres',
+    'Exclua um portal mais antigo',
+  ),
   patrols: readOnlyLabel(
     'Esta patrulha',
     'pause a patrulha para mudar a rota',
@@ -255,7 +271,7 @@ export function planLimitMessage(planLimit: PlanLimitDto): string {
   if (planLimit.reason === 'readOnly' && isReadOnlyResource(resource)) {
     return readOnlyText(READ_ONLY_LABEL[resource], limit, plan);
   }
-  if (limit === 0) return PLAN_COUNT_LABEL[resource].absent;
+  if (limit === 0) return absentText(resource, plan);
   if (PLAN_FAIR_USE_RESOURCES[plan].includes(resource)) {
     return `Esta mesa chegou ao limite de uso justo (${amountText(resource, limit)}).`;
   }
@@ -296,6 +312,14 @@ function isCountResource(resource: PlanLimitResource): resource is PlanCountReso
   return Object.hasOwn(PLAN_COUNT_LIMIT_KEY, resource);
 }
 
+function absentText(resource: PlanCountResource, plan: UserPlan): string {
+  const { absent } = PLAN_COUNT_LABEL[resource];
+  if (typeof absent === 'string') return absent;
+  const lacking = `${absent.subject} não fazem parte do plano ${PLAN_NAMES[plan]}.`;
+  const next = nextPlanText(resource, 0, plan, absent.freedUnit);
+  return next === null ? lacking : `${lacking} ${next}`;
+}
+
 function ceilingText(
   resource: PlanCountResource,
   limit: number,
@@ -309,15 +333,22 @@ function ceilingText(
   return `Esta mesa usa o plano ${PLAN_NAMES[plan]}, que permite até ${amount}.`;
 }
 
-function nextPlanText(resource: PlanCountResource, limit: number, plan: UserPlan): string | null {
+function nextPlanText(
+  resource: PlanCountResource,
+  limit: number,
+  plan: UserPlan,
+  unit?: string,
+): string | null {
   const above = PLANS_ON_OFFER.filter(
     (offer) => USER_PLANS.indexOf(offer) > USER_PLANS.indexOf(plan),
   );
   for (const candidate of above) {
     const ceiling = PLAN_LIMITS[candidate][PLAN_COUNT_LIMIT_KEY[resource]];
     if (ceiling === null) return `${PLAN_WITH_ARTICLE[candidate]} não tem limite.`;
-    if (ceiling > limit)
-      return `${PLAN_WITH_ARTICLE[candidate]} libera ${freedText(resource, ceiling)}.`;
+    if (ceiling > limit) {
+      const freed = freedText(resource, ceiling);
+      return `${PLAN_WITH_ARTICLE[candidate]} libera ${unit === undefined ? freed : `${freed} ${unit}`}.`;
+    }
   }
   return null;
 }

@@ -61,6 +61,24 @@ describe('planLimitMessage', () => {
     );
   });
 
+  it.each([
+    ['free', 'Grátis'],
+    ['apoiador', 'Apoiador'],
+  ] as const)(
+    'portals on %s, which has none, say so and what the Narrador frees',
+    (plan, planName) => {
+      expect(planLimitMessage({ resource: 'portals', limit: 0, plan })).toBe(
+        `Portais não fazem parte do plano ${planName}. O Narrador libera 5 pares por grid.`,
+      );
+    },
+  );
+
+  it('the 6th pair of portals on Narrador names the ceiling of 5 and the 20 of Lenda', () => {
+    expect(planLimitMessage({ resource: 'portals', limit: 5, plan: 'narrador' })).toBe(
+      'Esta mesa usa o plano Narrador, que permite até 5 pares de portais por grid. A Lenda libera 20.',
+    );
+  });
+
   it('tells Lenda its fair use, with no plan above', () => {
     expect(planLimitMessage({ resource: 'scenes', limit: 500, plan: 'lenda' })).toBe(
       'Esta mesa chegou ao limite de uso justo (500 grids).',
@@ -151,7 +169,7 @@ describe('planLimitMessage', () => {
   it('has a sentence for every resource of the contract', () => {
     for (const resource of [...PLAN_COUNT_RESOURCES, ...PLAN_FEATURE_RESOURCES]) {
       expect(planLimitMessage({ resource, limit: 0, plan: 'free' })).toMatch(
-        /(planos pagos|no plano Narrador|no plano Lenda)\.$/,
+        /(planos pagos|no plano Narrador|no plano Lenda|O Narrador libera 5 pares por grid)\.$/,
       );
     }
   });
@@ -208,6 +226,12 @@ describe('planLimitMessage with reason readOnly', () => {
       10,
       'free',
       'Esta luz passou do limite do plano Grátis (10) e está só leitura: acender e apagar seguem livres. Exclua uma luz mais antiga ou suba de plano.',
+    ],
+    [
+      'portals',
+      5,
+      'narrador',
+      'Este portal passou do limite do plano Narrador (5) e está só leitura: atravessar, esconder, mostrar e excluir seguem livres. Exclua um portal mais antigo ou suba de plano.',
     ],
     [
       'patrols',

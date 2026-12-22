@@ -1,5 +1,6 @@
 import { ASSET_MAX_SIDE } from '../assets/asset.dto';
 import { LIGHTS_PER_SCENE_MAX } from '../board/light.dto';
+import { PORTALS_PER_SCENE_MAX } from '../board/portal.dto';
 import { ROUND_CYCLE_MAX_PER_TABLE, ROUND_CYCLE_PHASES_MAX } from '../board/round-cycle.dto';
 import { SAVED_TOKEN_FOLDERS_MAX, SAVED_TOKENS_MAX } from '../board/saved-token.dto';
 import { BAR_PHASES_MAX } from '../board/token-bar-phase.dto';
@@ -37,6 +38,7 @@ export const PLAN_COUNT_LIMIT_KEY: Readonly<Record<PlanCountResource, PlanCountL
   npcSheets: 'maxNpcSheets',
   documentTabs: 'maxDocumentTabs',
   lights: 'maxLights',
+  portals: 'maxPortals',
   tokenBars: 'maxBarsPerToken',
   tokenForms: 'maxFormsPerToken',
   tokenBarPhases: 'maxBarPhasesPerList',
@@ -67,6 +69,7 @@ const UNBOUNDED: PlanLimits = {
   maxNpcSheets: null,
   maxDocumentTabs: DOCUMENT_TABS_MAX,
   maxLights: LIGHTS_PER_SCENE_MAX,
+  maxPortals: PORTALS_PER_SCENE_MAX,
   maxBarsPerToken: MAX_BARS_PER_TOKEN,
   maxFormsPerToken: TOKEN_FORMS_MAX,
   maxBarPhasesPerList: BAR_PHASES_MAX,
@@ -133,6 +136,7 @@ const NARRADOR: PlanLimits = {
   maxNpcSheets: 30,
   maxDocumentTabs: 10,
   maxLights: 30,
+  maxPortals: 5,
   maxBarsPerToken: 4,
   maxFormsPerToken: 4,
   maxBarPhasesPerList: 4,
@@ -168,6 +172,7 @@ const FREE: PlanLimits = {
   maxNpcSheets: 5,
   maxDocumentTabs: 3,
   maxLights: 10,
+  maxPortals: 0,
   maxBarsPerToken: 1,
   maxFormsPerToken: 2,
   maxBarPhasesPerList: 0,
