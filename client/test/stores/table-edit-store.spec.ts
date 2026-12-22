@@ -24,6 +24,7 @@ import {
 } from '../support/table-session-fixtures';
 import { shapeOfWall } from '@/lib/wall-geometry';
 import { NORTH_WALL_ID, northWall } from '../support/wall-fixtures';
+import { TOWER_STAIRS_ID, towerStairsContent } from '../support/portal-fixtures';
 import { BASE_FORM_ID as BASE_ID, WOLF_FORM_ID as WOLF_ID } from '../support/token-form-fixtures';
 
 const SCENE = { widthCells: 20, heightCells: 12 };
@@ -504,6 +505,37 @@ describe('table edit store', () => {
       await edits.getState().undo(context());
 
       expect(edits.getState().history.past).toEqual([]);
+    });
+
+    it('undoing a deleted pair of portals creates it again, hidden, and its older edit follows the new id', async () => {
+      const [first, second] = [towerStairsContent({ name: null }), towerStairsContent()];
+      const placed = { id: TOWER_STAIRS_ID, portal: second, hidden: true };
+      edits
+        .getState()
+        .record([{ kind: 'portalChanged', id: TOWER_STAIRS_ID, from: first, to: second }]);
+      edits.getState().record([{ kind: 'portalRemoved', ...placed }]);
+      commands.answerWith({ ok: true, version: 9, createdIds: [NEW_AREA] });
+
+      await edits.getState().undo(context());
+      await edits.getState().undo(context());
+
+      expect(commands.sent.map(({ name, fields }) => ({ name, fields }))).toEqual([
+        { name: 'createPortal', fields: { portal: second, hidden: true } },
+        { name: 'updatePortal', fields: { portalId: NEW_AREA, portal: first, expect: second } },
+      ]);
+    });
+
+    it('a portal undo refused with stale_undo drops the entry: someone changed the pair after', async () => {
+      const portal = towerStairsContent();
+      edits
+        .getState()
+        .record([{ kind: 'portalAdded', id: TOWER_STAIRS_ID, portal, hidden: false }]);
+      commands.answerWith({ ok: false, failure: 'stale_undo' });
+
+      const outcome = await edits.getState().undo(context());
+
+      expect(outcome).toEqual({ kind: 'refused', failure: 'stale_undo' });
+      expect(edits.getState().history).toEqual({ past: [], future: [] });
     });
 
     it('undoing a change of kind sends the old kind, expecting the new one', async () => {
