@@ -5,7 +5,6 @@ import {
   type Cell,
   type SceneSize,
   type TokenBox,
-  type TokenSize,
 } from '@lorkarium/game-core';
 import { placeInScene } from './token-rules.bo';
 import { NoFreeCellsError } from './tokens.error';
@@ -31,19 +30,24 @@ export function placeCharacters(placement: CharacterPlacement): Cell[] {
   const sizes = placement.footprints.map(({ width, height }) => tokenSize(width, height));
   const placed = freeCellsAround(center, sizes, occupied, scene);
   if (placed) return placed;
-  const fitting = fittingCount(center, sizes, occupied, scene);
+  const fits = (count: number): boolean =>
+    freeCellsAround(center, sizes.slice(0, count), occupied, scene) !== null;
+  const fitting = fittingCountOf(sizes.length, fits);
   throw new NoFreeCellsError(sceneId, sizes.length - fitting, sizes.length);
 }
 
-// How many of the first footprints still fit, to say how many were left out.
-function fittingCount(
-  center: Cell,
-  sizes: readonly TokenSize[],
-  occupied: readonly TokenBox[],
-  scene: SceneSize,
-): number {
-  for (let count = sizes.length - 1; count > 0; count -= 1) {
-    if (freeCellsAround(center, sizes.slice(0, count), occupied, scene)) return count;
+/** How many of the first `wanted` tokens still fit when not all do, to say how many were left out.
+ *  A shorter list lands on the same cells as the start of a longer one, so the count is halved
+ *  into instead of walked: each try may look at every cell of the scene.
+ *
+ *  Example: `fittingCountOf(3, (count) => freeCellsAround(center, sizes.slice(0, count), [], scene) !== null)` */
+export function fittingCountOf(wanted: number, fits: (count: number) => boolean): number {
+  let fitting = 0;
+  let missing = wanted;
+  while (missing - fitting > 1) {
+    const middle = Math.floor((fitting + missing) / 2);
+    if (fits(middle)) fitting = middle;
+    else missing = middle;
   }
-  return 0;
+  return fitting;
 }
