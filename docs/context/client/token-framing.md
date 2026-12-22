@@ -33,6 +33,7 @@ O `framing` (`{ x, y, zoom } | null`, contrato em [`../contracts/enquadramento.m
 ## Armadilhas
 
 - O jsdom arredonda o `%` do `style` (`-80.9524%`): o spec compara o número com `toBeCloseTo`, não a string.
+- O `span` do `TokenFace` com `framing` é `block`, nunca `inline-block`: em linha, a folga da linha de texto embaixo dele estica o anel do `TokenAvatar` (32×39 em vez de 32×32, oval), e só em quem tem enquadramento. O jsdom não calcula layout: o spec prende a classe; a medida só aparece num navegador.
 - `-1 * 0` é `-0` e o `toEqual` distingue: o espelho do deslocamento é `0 - offset`.
 - O `react-easy-crop` mede a área uma vez (`getBoundingClientRect`, ao carregar a imagem): dentro do diálogo ainda no `zoom-in-95` o círculo saía 95% da imagem desenhada, parava antes das bordas e salvava outro ponto. A `CropArea` só monta o `Cropper` depois que as animações em volta dela terminam (`whenAnimationsAroundSettle`, `src/lib/animations-around.ts`; sem `getAnimations`, como no jsdom, monta na hora). Vale para todo recorte (foto, capa, banner).
 - Token ligado: o `framing` vai ao personagem e chega só pelo `character:changed`; o `resolveLinkedTokens` (`src/lib/linked-tokens.ts`) precisa copiá-lo junto da imagem e da borda (`SHARED_FIELDS`), senão o tabuleiro fica com o enquadramento do snapshot até entrar de novo na mesa.

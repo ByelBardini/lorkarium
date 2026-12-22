@@ -67,6 +67,17 @@ describe('TokenFace with a framing', () => {
     expect(image.parentElement).toHaveClass('rounded-full', 'overflow-hidden');
   });
 
+  it('the round clip is a block: inline, the line gap below it stretched the avatar ring into an oval', () => {
+    render(
+      <TokenFace initials="LY" imageAssetId={LYRA_PORTRAIT.id} round framing={FACE} alt="Lyra" />,
+    );
+
+    const clip = screen.getByRole('img', { name: 'Lyra' }).parentElement;
+
+    expect(clip).toHaveClass('block');
+    expect(clip).not.toHaveClass('inline-block');
+  });
+
   it('round without a framing keeps the centered cover of today', () => {
     render(
       <TokenFace initials="LY" imageAssetId={LYRA_PORTRAIT.id} round framing={null} alt="Lyra" />,

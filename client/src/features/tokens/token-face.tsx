@@ -49,6 +49,7 @@ type FramedFaceProps = Readonly<{
 }>;
 
 // The image's own size is only known once it loads; until then it covers the face centered.
+// `block`, like the plain image: an inline box leaves the line's gap below it in the avatar's ring.
 function FramedFace({ image, framing, frame, onError }: FramedFaceProps): React.JSX.Element {
   const [loaded, setLoaded] = useState<(FramingSize & { src: string }) | null>(null);
   const size = loaded?.src === image.src && loaded.width > 0 ? loaded : null;
@@ -57,7 +58,7 @@ function FramedFace({ image, framing, frame, onError }: FramedFaceProps): React.
     setLoaded({ src: image.src, width: naturalWidth, height: naturalHeight });
   };
   return (
-    <span className={cn(frame, 'relative inline-block overflow-hidden')}>
+    <span className={cn(frame, 'relative block overflow-hidden')}>
       <img
         {...image}
         onLoad={onLoad}
