@@ -121,6 +121,7 @@ Funcionalidades:
 - Salvar posições dos tokens.
 - Reabrir cenas anteriormente configuradas.
 - Ligar o movimento livre em um grid (extensão aprovada, só o mestre): os tokens arrastados naquele grid caem onde forem soltos, em passos de 1/64 de casa, em vez de encaixar. As paredes continuam barrando o jogador, a régua mostra uma casa decimal, e ao desligar os tokens ficam onde estão e voltam a encaixar quando arrastados. Criar token e pontos de patrulha continuam encaixados.
+- Ligar dois pontos do mesmo grid por um par de portais (extensão aprovada, só o mestre e o co-mestre configuram): cada ponta ocupa de 1 a 10 casas inteiras de largura e de altura, com uma cor do par, um nome opcional e uma imagem opcional por ponta. Quem para um token em cima de uma ponta recebe a pergunta "Atravessar?" e, no sim, o token some dali e aparece na outra, no centro dela ou na casa livre mais perto; a volta é igual. Passar por cima não pergunta, e chegar por um portal também não. Um grupo atravessa inteiro ou não atravessa. O portal salta as paredes entre as pontas.
 
 Inicialmente, somente grids quadrados serão implementados.
 
@@ -279,6 +280,8 @@ Quem entra na campanha pelo código entra como espectador; qualquer mestre o pro
 
 O criador da mesa é o **dono**: um mestre fixo, que ninguém rebaixa. Só o dono promove um jogador ou espectador a **mestre** (co-mestre) e o rebaixa de volta; o co-mestre tem tudo do mestre, menos gerir os mestres e excluir a mesa. Um admin do Lorkarium pode ligar, mesa a mesa, o modo **juggernaut**: enquanto ligado, é mestre com os poderes do dono, ninguém o rebaixa, e a mesa só o vê enquanto ele está online.
 
+O mestre pode esconder um par de portais inteiro: o servidor não o envia a jogador nem a espectador, e a travessia do mestre por ele não diz por qual portal o token passou. Atravessa quem já pode mover o token; o espectador, nunca.
+
 As permissões serão validadas exclusivamente no servidor.
 
 ### 3.10. Persistência
@@ -322,6 +325,7 @@ Extensão aprovada em 11/11/2026. Cada conta tem **um plano só** — Grátis, A
 | Abas por documento / luzes por cena                                                                                                                                                          | 3 / 10         | 10 / 30        | 200 / 100            | 200 / 100 (técnico)   |
 | Barras / formas por token                                                                                                                                                                    | 1 / 2          | 4 / 4          | 8 / 8                | 8 / 8 (técnico)       |
 | Patrulhas ligadas por grid / tokens que bloqueiam visão por cena                                                                                                                             | 0 / 0          | 3 / 5          | 30 / 50              | 30 / 50 (técnico)     |
+| Pares de portais por grid                                                                                                                                                                    | 0              | 5              | 20                   | 20 (técnico)          |
 | Rolagens salvas / pastas por membro (o maior entre a mesa e a pessoa; o Apoiador leva 15 / 5)                                                                                                | 3 / 0          | 15 / 5         | 50 / 50              | 50 / 50 (técnico)     |
 | Ciclos por rodada por mesa / fases por ciclo                                                                                                                                                 | 1 / 3          | 3 / 6          | 10 / 12              | 20 / 12 (técnico)     |
 | Dados com física por rolagem                                                                                                                                                                 | 8              | 15             | 20                   | 20 (técnico)          |
@@ -332,8 +336,8 @@ Extensão aprovada em 11/11/2026. Cada conta tem **um plano só** — Grátis, A
 - **Validação.** Toda checagem mora no servidor, que lê o plano do dono na mesma transação da escrita, travando a linha que já trava (sem cache: um plano trocado no backoffice vale na escrita seguinte). A recusa é uma só, com código `PLAN_LIMIT`, o recurso, o limite, o plano e o motivo (passou do teto ao criar, ou o item está só leitura), no HTTP (403) e no ack do Socket.IO; o client monta a frase ("Esta mesa usa o plano Grátis, que permite até 3 grids. O Narrador libera 15.") e antecipa o limite desabilitando os botões de criar mais comuns. Dados acima do teto por rolagem não são recusados: sorteiam sem modelo 3D.
 - **Imagens e visibilidade da mesa.** No Grátis, sem capa e banner próprios, a mesa mostra a Foto recortada no centro como Capa e como Banner (sem Foto, o desenho da capa); a mesa nova nasce pública e não vira privada. Foto, capa e banner em GIF são aceitos em todo plano, mas só animam na Lenda: no Grátis e no Narrador ficam parados no 1º quadro.
 - **Queda de plano.** Descer de plano não apaga nada. O que passou do teto continua existindo, mas fica **só leitura**: os N mais antigos do grupo (os N do teto, pela ordem de criação) seguem editáveis, e o resto trava; apagar sempre passa, e apagar um item destrava o próximo. A lista da biblioteca, das abas e das rolagens salvas marca o item travado com um cadeado.
-  - **O jogo continua livre**, também no item travado: mover token, combate, ping, chat, dados, desenho e área de efeito no grid; os valores das barras e das fichas; abrir e fechar porta; acender e apagar luz, ligar e desligar o bloqueador de visão e pausar a patrulha (desligar só diminui o uso; religar passa pelo teto de novo).
-  - **O que trava é a configuração do item:** no grid, o nome, o fundo, a régua, as paredes, as portas, as luzes e duplicar; no mapa interativo, a imagem, os lugares, o nome e a pasta; no modelo de ficha, os arquivos; na aba, o conteúdo e o nome; na rolagem salva, a fórmula e o nome; na barra, o nome, o máximo e a cor; na forma, a imagem e o nome; na luz, a posição, o alcance e a cor; na patrulha ligada, a rota. O grupo é a mesa (grids, mapas, modelos), o documento (abas), a cena (luzes, patrulhas, bloqueadores), o token (barras e formas, pela posição) e o membro (rolagens salvas).
+  - **O jogo continua livre**, também no item travado: mover token, combate, ping, chat, dados, desenho e área de efeito no grid; os valores das barras e das fichas; abrir e fechar porta; acender e apagar luz, ligar e desligar o bloqueador de visão, atravessar, esconder e mostrar portal e pausar a patrulha (desligar só diminui o uso; religar passa pelo teto de novo).
+  - **O que trava é a configuração do item:** no grid, o nome, o fundo, a régua, as paredes, as portas, as luzes e duplicar; no mapa interativo, a imagem, os lugares, o nome e a pasta; no modelo de ficha, os arquivos; na aba, o conteúdo e o nome; na rolagem salva, a fórmula e o nome; na barra, o nome, o máximo e a cor; na forma, a imagem e o nome; na luz, a posição, o alcance e a cor; no par de portais, o nome, a cor, o lugar, o tamanho e a imagem das pontas; na patrulha ligada, a rota. O grupo é a mesa (grids, mapas, modelos), o documento (abas), a cena (luzes, portais, patrulhas, bloqueadores), o token (barras e formas, pela posição) e o membro (rolagens salvas).
   - **Scripts do modelo de ficha.** Numa mesa sem o plano que os libera, os `.js` do modelo param de rodar: a ficha abre só com HTML, CSS e os campos `data-lk`, e o console da ficha avisa. Os `.js` gravados e intactos sobrevivem e voltam a rodar quando a mesa sobe de plano; criar, importar ou duplicar um modelo com JS, e acrescentar ou alterar um `.js`, é recusado. O mestre continua corrigindo o HTML e o CSS.
   - **Ficam de fora da trava**, só barrando o que é novo: as mesas como dono (continuam inteiras), os membros (ninguém sai da mesa; só o convite novo é barrado), o armazenamento (só o envio novo) e as fichas de NPC (os valores delas são jogo).
   - A personalização já configurada fica; só a troca por uma nova é barrada. As contas de antes dos planos entraram no Amigo do Dono.
@@ -755,6 +759,18 @@ Os endpoints serão protegidos de acordo com autenticação e autorização.
 - token:created
 - token:delete
 - token:deleted
+- token:teleportedMany
+
+**Portais**
+
+- portal:create
+- portal:created
+- portal:update
+- portal:updated
+- portal:setHidden
+- portal:delete
+- portal:deleted
+- portal:cross
 
 **Combate**
 

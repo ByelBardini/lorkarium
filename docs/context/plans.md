@@ -79,7 +79,7 @@ Personalizações da conta (plano **da pessoa**, não do dono da mesa): o `Profi
 
 ## Tabuleiro
 
-Tokens, barras, formas, fases da barra, aura, bloqueadores, patrulhas e luzes: [`plans/tabuleiro.md`](plans/tabuleiro.md).
+Tokens, barras, formas, fases da barra, aura, bloqueadores, patrulhas, luzes e portais: [`plans/tabuleiro.md`](plans/tabuleiro.md).
 
 ## Cor personalizada no conteúdo da mesa (`plans/custom-color-plan.bo.ts`)
 
@@ -114,7 +114,7 @@ Tokens, barras, formas, fases da barra, aura, bloqueadores, patrulhas e luzes: [
   - teto da mesa: "Esta mesa usa o plano Grátis, que permite até 3 grids. O Narrador libera 15." (o próximo plano à venda, Narrador ou Lenda, com teto maior; nenhum → só a primeira frase; o Amigo do Dono nunca é oferecido);
   - mesas como dono (`campaigns`) fala do plano da pessoa: "Seu plano Grátis permite até 1 mesa como dono. …"; armazenamento em MB/GB (`byteSizeText`);
   - teto que veio do plano da pessoa (`planLimit.holder === 'account'`, rolagens salvas e pastas): "Seu plano Apoiador permite até 15 rolagens salvas por pessoa. A Lenda libera 50.";
-  - recurso ausente: "Aura com efeito ou imagem está no plano Lenda." (o plano mais barato que a tem; conta e teto 0: "… nos planos pagos."); item além do teto (`reason: 'readOnly'`): "Este grid passou do limite do plano Grátis (3) e está só leitura. …";
+  - recurso ausente: "Aura com efeito ou imagem está no plano Lenda." (o plano mais barato que a tem; conta e teto 0: "… nos planos pagos."; portais: "Portais não fazem parte do plano Grátis. O Narrador libera 5 pares por grid."); item além do teto (`reason: 'readOnly'`): "Este grid passou do limite do plano Grátis (3) e está só leitura. …";
   - uso justo da Lenda (`PLAN_FAIR_USE_RESOURCES`): "Esta mesa chegou ao limite de uso justo (500 grids)."
   - Os rótulos por recurso (`PLAN_COUNT_LABEL`, `PLAN_FEATURE_LABEL`) e `amountText(resource, n)` moram ali. `PLAN_LIMIT_FALLBACK` é o texto onde só o `kind` chega (as regiões do mapa).
 - A leitura: `planLimitFailureOf(response)` (`services/api-call.ts`) → `PlanLimitFailure = { kind: 'plan_limit', planLimit }`, checado primeiro no mapeamento de recusa de cada serviço que o server pode recusar pelo plano (campanhas, biblioteca, mapas, modelos e fichas, documentos, rolagens salvas, assets; perfil e cores salvas por `planAwareFailureOf` do `account-failure.ts`). Nos acks, `ackFailureOf(error)` (`board-command-sender.ts`) dá o mesmo objeto em `BoardCommandFailure` (= `BoardFailureCode | PlanLimitFailure`), usado por todo comando do tabuleiro, das condições, do vínculo de token, da ativação e do ping.
