@@ -9,6 +9,7 @@ import { libraryDocumentAssets } from '../documents/document-assets.po';
 import { libraryDocuments } from '../documents/documents.po';
 import { libraryImages } from '../library/library-images.po';
 import { libraryMaps } from '../library-maps/library-maps.po';
+import { portals } from '../portals/portals.po';
 import { roundCyclePhases } from '../round-cycles/round-cycles.po';
 import { savedTokenForms, savedTokens } from '../saved-tokens/saved-tokens.po';
 import { scenes } from '../scenes/scenes.po';
@@ -44,6 +45,8 @@ const ASSET_FOREIGN_KEYS: readonly AssetForeignKey[] = [
   { table: savedTokens, column: savedTokens.auraImageAssetId },
   { table: savedTokenForms, column: savedTokenForms.imageAssetId },
   { table: customDieFaceAssets, column: customDieFaceAssets.assetId },
+  { table: portals, column: portals.aImageAssetId },
+  { table: portals, column: portals.bImageAssetId },
 ];
 
 // Any stable number shared by every server: one sweep at a time across the instances.

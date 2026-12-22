@@ -14,6 +14,7 @@ import type { AssetStoragePort } from '../../src/modules/assets/asset-storage.po
 import type { AssetSweepService } from '../../src/modules/assets/asset-sweep.service';
 import { assets, type AssetPo } from '../../src/modules/assets/assets.po';
 import { storageDeletions } from '../../src/modules/assets/storage-deletions.po';
+import { PortalsDao } from '../../src/modules/portals/portals.dao';
 import { SavedTokensDao } from '../../src/modules/saved-tokens/saved-tokens.dao';
 import { scenes } from '../../src/modules/scenes/scenes.po';
 import { ClockFake } from '../support/auth-fakes';
@@ -148,6 +149,39 @@ describe('the sweep of loose files', () => {
 
     expect(await rowExists(portrait)).toBe(true);
     expect(await rowExists(formImage)).toBe(true);
+    storage.destroy();
+  });
+
+  it('old images of either end of a portal pair are not deleted, and one no pair uses is', async () => {
+    const storage = bucket();
+    const atEndA = await looseFile(storage, live.vharn, 25, 'portal');
+    const atEndB = await looseFile(storage, live.vharn, 25, 'portal');
+    const unused = await looseFile(storage, live.vharn, 25, 'portal');
+    const [grid] = await live.connection.db
+      .select()
+      .from(scenes)
+      .where(eq(scenes.campaignId, live.vharn.id));
+    if (!grid) throw new Error(`table ${live.vharn.id} has no grid; expected at least 1`);
+    const end = {
+      aCol: 0,
+      aRow: 0,
+      aWidth: 1,
+      aHeight: 1,
+      bCol: 5,
+      bRow: 5,
+      bWidth: 1,
+      bHeight: 1,
+    };
+    const pair = { sceneId: grid.id, name: null, color: 'violet', ...end } as const;
+    const portals = new PortalsDao(live.connection.db);
+    await portals.insert({ ...pair, aImageAssetId: atEndA });
+    await portals.insert({ ...pair, bImageAssetId: atEndB });
+
+    expect(await sweep().sweep()).toEqual({ deleted: 1 });
+
+    expect(await rowExists(atEndA)).toBe(true);
+    expect(await rowExists(atEndB)).toBe(true);
+    expect(await rowExists(unused)).toBe(false);
     storage.destroy();
   });
 

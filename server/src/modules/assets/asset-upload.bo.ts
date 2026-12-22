@@ -182,6 +182,8 @@ const MASTER_ONLY_PURPOSES: ReadonlySet<AssetPurpose> = new Set([
   'library_image',
   'library_map',
   'sheet_template_asset',
+  // Only a master sets up a portal pair, so only a master has a use for its image.
+  'portal',
 ]);
 
 /** Whether only the master may send an image of `purpose`.
