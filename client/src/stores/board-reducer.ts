@@ -24,6 +24,7 @@ import type {
 } from '@lorkarium/contracts';
 import type { BoardEvent } from '@/services/board-events';
 import { patrolPausesOf, withPatrolChanges, withPatrolPauses } from './board-patrol-reducer';
+import { portalChangesOf } from './board-portal-reducer';
 
 /** The board after one confirmed event, already checked to be `board.version + 1`. The patrols
  *  it paused stop first, so what the event itself says of those tokens (a cell, a facing) wins.
@@ -52,6 +53,7 @@ function changesOf(board: BoardStateDto, event: BoardEvent): Partial<BoardStateD
       return { tokens: mapToken(board.tokens, tokenId, (token) => ({ ...token, col, row })) };
     }
     case 'tokensMoved':
+    case 'tokensTeleported':
       return { tokens: withMoves(board.tokens, event.payload.moves) };
     case 'tokenLayerChanged': {
       const { tokenIds, layer } = event.payload;
@@ -91,6 +93,7 @@ function changesOf(board: BoardStateDto, event: BoardEvent): Partial<BoardStateD
         effectAreaChangesOf(board, event) ??
         wallChangesOf(board, event) ??
         lightChangesOf(board, event) ??
+        portalChangesOf(board, event) ??
         combatChangesOf(board, event)
       );
   }

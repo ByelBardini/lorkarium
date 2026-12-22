@@ -38,6 +38,24 @@ describe('RealtimeTableBoardCommands', () => {
     ]);
   });
 
+  it('the six wall commands go out each by its own event', () => {
+    const wallId = '5d4c3b2a-1f0e-4d9c-8b7a-6f5e4d3c2b1a';
+    void commands.createWalls(VHARN_GRID, []);
+    void commands.eraseWallArea(VHARN_GRID, { x: 0, y: 0, width: 1, height: 1 });
+    void commands.eraseWallSegment(VHARN_GRID, wallId, 0);
+    void commands.deleteWalls(VHARN_GRID, [wallId]);
+    void commands.setWallKinds(VHARN_GRID, [wallId], 'grate');
+    void commands.setDoor(VHARN_GRID, wallId, 'open');
+    expect(transport.sent.map(({ event }) => event)).toEqual([
+      'wall:createMany',
+      'wall:eraseArea',
+      'wall:eraseSegment',
+      'wall:deleteMany',
+      'wall:setKindMany',
+      'wall:setDoor',
+    ]);
+  });
+
   it('configureScene carries freeMovement when it is given, also when false', () => {
     void commands.configureScene(VHARN_GRID, GRID, undefined, undefined, false);
     expect(transport.sent[0]?.payload).toEqual({

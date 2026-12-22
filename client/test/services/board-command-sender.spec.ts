@@ -51,6 +51,10 @@ describe('BoardCommandSender', () => {
     ['UNAUTHENTICATED', 'unauthenticated'],
     ['CONDITION_NAME_TAKEN', 'name_taken'],
     ['INVALID_STACKS', 'invalid_stacks'],
+    ['PORTAL_NOT_FOUND', 'portal_not_found'],
+    ['PORTAL_LIMIT', 'portal_limit'],
+    ['NOT_ON_PORTAL', 'not_on_portal'],
+    ['PORTAL_ENDS_OVERLAP', 'portal_ends_overlap'],
     ['WHATEVER', 'unexpected'],
   ])('a refusal with %s is the %s failure', async (code, failure) => {
     const result = sender.send(EVENT, VHARN_GRID, {});

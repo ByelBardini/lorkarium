@@ -22,6 +22,7 @@ import { CELL_DOOR_ID, NORTH_WALL_ID, cellDoor, northWall } from '../support/wal
 import { CORRIDOR_TORCH_ID, corridorTorch, veiledTorch } from '../support/light-fixtures';
 import { fireAura, goldAura } from '../support/aura-fixtures';
 import { formChangedAt, formSwitchedAt } from '../support/token-form-fixtures';
+import { TOWER_STAIRS_ID, towerStairs } from '../support/portal-fixtures';
 import {
   PATROL_STARTED_AT as AT_OF_PATROL,
   patrolsChangedAt,
@@ -103,12 +104,29 @@ describe('parseBoardEvent', () => {
       'tokensRestyled',
       { tokenIds: ['5d4c3b2a-1f0e-4d9c-8b7a-6f5e4d3c2b1a'], style: { frame: 'round' } },
     ],
+    ['portal:created', 'portalCreated', { portal: towerStairs() }],
+    ['portal:updated', 'portalUpdated', { portal: towerStairs({ hidden: true }) }],
+    ['portal:deleted', 'portalDeleted', { portalId: TOWER_STAIRS_ID }],
+    [
+      'token:teleportedMany',
+      'tokensTeleported',
+      { moves: [{ tokenId: '5d4c3b2a-1f0e-4d9c-8b7a-6f5e4d3c2b1a', col: 12, row: 8 }] },
+    ],
   ])('a valid %s of the table is a %s event', (name, type, fields) => {
     const payload = { ...VHARN_GRID, version: 6, at: '2026-10-16T12:00:00.000Z', ...fields };
     expect(parseBoardEvent(name, payload, VHARN.id)).toEqual({
       kind: 'event',
       event: { type, payload },
     });
+  });
+
+  it.each([
+    ['portal:created', { portal: { ...towerStairs(), name: '' } }],
+    ['portal:deleted', { portalId: 'escada' }],
+    ['token:teleportedMany', { moves: [], portalId: TOWER_STAIRS_ID }],
+  ])('a %s outside the DTO is invalid (resync)', (name, fields) => {
+    const payload = { ...VHARN_GRID, version: 6, at: '2026-10-16T12:00:00.000Z', ...fields };
+    expect(parseBoardEvent(name, payload, VHARN.id)).toEqual({ kind: 'invalid' });
   });
 
   it('a token:facedMany of the table with facing 360 is invalid (resync)', () => {

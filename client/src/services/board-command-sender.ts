@@ -33,6 +33,10 @@ export type BoardFailureCode =
   | 'wall_blocked'
   | 'light_not_found'
   | 'light_limit'
+  | 'portal_not_found'
+  | 'portal_limit'
+  | 'not_on_portal'
+  | 'portal_ends_overlap'
   | 'member_not_found'
   | 'character_not_found'
   | 'sheet_not_found'
@@ -68,7 +72,7 @@ export type BoardFailureCode =
 export type BoardCommandFailure = BoardFailureCode | PlanLimitFailure;
 
 /** `createdIds` only on a creating command (`createTokens`, `createDrawings`, `createEffectAreas`, `eraseWallSegment`,
- *  `createWalls`, `createLights`): the ids the server gave, in the order sent. `retryAfterSeconds`
+ *  `createWalls`, `createLights`, `createPortal`): the ids the server gave, in the order sent. `retryAfterSeconds`
  *  only when the server said how long to wait (a bucket refusal). */
 export type BoardCommandResult =
   | Readonly<{ ok: true; version: number; createdIds?: readonly string[] }>
@@ -116,6 +120,10 @@ const FAILURE_BY_CODE: Readonly<Record<string, BoardFailureCode>> = {
   WALL_SEGMENT_NOT_FOUND: 'wall_not_found',
   LIGHT_NOT_FOUND: 'light_not_found',
   LIGHT_LIMIT: 'light_limit',
+  PORTAL_NOT_FOUND: 'portal_not_found',
+  PORTAL_LIMIT: 'portal_limit',
+  NOT_ON_PORTAL: 'not_on_portal',
+  PORTAL_ENDS_OVERLAP: 'portal_ends_overlap',
   MEMBER_NOT_FOUND: 'member_not_found',
   CHARACTER_NOT_FOUND: 'character_not_found',
   SHEET_NOT_FOUND: 'sheet_not_found',
