@@ -37,6 +37,7 @@ const EDIT_TOOLS = [
   'Área de efeito (M)',
   'Paredes (P)',
   'Luzes (L)',
+  'Portais (O)',
   'Novo token',
   'Adicionar jogadores',
   'Configurar cena',

@@ -429,3 +429,54 @@ describe('BoardToolbar on a grid past the plan', () => {
     expect(walls).not.toHaveAccessibleDescription();
   });
 });
+
+describe('BoardToolbar, Portais', () => {
+  const NOT_IN_PLAN =
+    'Portais não fazem parte do plano Grátis. O Narrador libera 5 pares por grid.';
+
+  function renderPortals(portalLock?: PlanGate): StoreApi<BoardInteractionStore> {
+    const interaction = createBoardInteractionStore({
+      scopeOf: () => VHARN_GRID,
+      commands: new TableBoardCommandsFake(),
+      describeRefusal: String,
+    });
+    interaction.getState().allowLayerChoice(true);
+    render(
+      <BoardToolbar
+        interaction={interaction}
+        renderer={new BoardRendererFake(() => undefined, 'resolve')}
+        role="master"
+        auraMotion={createAuraMotionStore(new StorageFake())}
+        fogLook={createFogLookStore(new StorageFake())}
+        portalLock={portalLock}
+        onConfigure={() => undefined}
+        onNewToken={() => undefined}
+      />,
+    );
+    return interaction;
+  }
+
+  it('comes right after Luzes and picks the portals tool', async () => {
+    const interaction = renderPortals();
+    const names = screen.getAllByRole('button').map((button) => button.getAttribute('aria-label'));
+    expect(names[names.indexOf('Luzes (L)') + 1]).toBe('Portais (O)');
+
+    await userEvent.click(screen.getByRole('button', { name: 'Portais (O)' }));
+
+    expect(interaction.getState().tool).toBe('portals');
+    expect(screen.getByRole('button', { name: 'Portais (O)' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+  });
+
+  it('off in the plan, it is disabled and says which plan frees it; Paredes stays', () => {
+    renderPortals({ open: false, hint: NOT_IN_PLAN });
+
+    expect(screen.getByRole('button', { name: 'Portais (O)' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Portais (O)' })).toHaveAccessibleDescription(
+      NOT_IN_PLAN,
+    );
+    expect(screen.getByRole('button', { name: 'Paredes (P)' })).toBeEnabled();
+  });
+});

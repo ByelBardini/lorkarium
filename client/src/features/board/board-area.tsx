@@ -38,6 +38,9 @@ import type { TokenMenuRequest } from './token-context-menu';
 import type { TokenHoverRequest } from './use-token-hover';
 import type { DoorMenuRequest } from '@/features/walls/door-menu';
 import type { LightMenuRequest } from '@/features/lights/light-menu';
+import { usePlanLimits } from '@/features/plans/use-plan-limits';
+import { routePortalIntent } from '@/features/portals/portal-intents';
+import type { PortalMenuRequest } from '@/features/portals/portal-menu';
 import type { PingPoint } from '@/services/table-pings';
 import {
   BOARD_LOAD_FAILED,
@@ -67,6 +70,8 @@ export type BoardAreaProps = Readonly<{
   onDoorMenu: (request: DoorMenuRequest) => void;
   /** A short right click on a map light (master): open the light menu there. */
   onLightMenu: (request: LightMenuRequest) => void;
+  /** A short right click on a portal (master): open the menu of its pair there. */
+  onPortalMenu: (request: PortalMenuRequest) => void;
   /** The style a finished sketch is drawn with. */
   drawingStyle: StoreApi<DrawingStyleStore>;
   /** The style the area tool draws with. */
@@ -162,6 +167,7 @@ function InteractiveCanvas({
   onTokenHover,
   onDoorMenu,
   onLightMenu,
+  onPortalMenu,
   drawingStyle,
   effectAreaStyle,
   wallStyle,
@@ -178,6 +184,7 @@ function InteractiveCanvas({
   fogCommands,
   connected,
 }: Omit<OpenBoardProps, 'presence'> & Pick<BoardCanvasProps, 'connected'>): React.JSX.Element {
+  const { table: limits } = usePlanLimits();
   const onKeyDown = useBoardKeyboard({
     board,
     interaction,
@@ -218,6 +225,10 @@ function InteractiveCanvas({
           if (intent.kind === 'lightMenuRequested') {
             return onLightMenu({ lightId: intent.lightId, x: intent.x, y: intent.y });
           }
+          if (intent.kind === 'portalMenuRequested') {
+            return onPortalMenu({ portalId: intent.portalId, x: intent.x, y: intent.y });
+          }
+          if (routePortalIntent({ board, interaction, limits }, intent)) return;
           if (routeLightIntent({ board, interaction, lightReach, lightColor }, intent)) return;
           if (routeConditionIntent({ board, interaction, conditionTool }, intent)) return;
           routeIntent({ board, interaction, drawingStyle, wallStyle }, intent);

@@ -39,6 +39,10 @@ import { RoomWallPanel } from '@/features/walls/room-wall-panel';
 import { RoomLightPanel } from '@/features/lights/room-light-panel';
 import { DoorMenu, type DoorMenuRequest } from '@/features/walls/door-menu';
 import { LightMenu, type LightMenuRequest } from '@/features/lights/light-menu';
+import { CrossingPrompt } from '@/features/portals/crossing-prompt';
+import { PortalMenu, type PortalMenuRequest } from '@/features/portals/portal-menu';
+import { RoomPortalPanel } from '@/features/portals/room-portal-panel';
+import { usePortalToolLock } from '@/features/portals/use-portal-tool-lock';
 import type { InteractionClock } from '@/lib/interaction-clock';
 import type { DiceRendererFactory } from '@lorkarium/dice-renderer';
 import type { DiceSoundFactory } from '@/dice-audio/dice-sound';
@@ -196,6 +200,7 @@ export function PlayRoomPage(props: PlayRoomPageProps): React.JSX.Element {
   const [savingTokenId, setSavingTokenId] = useState<string | null>(null);
   const [doorMenu, setDoorMenu] = useState<DoorMenuRequest | null>(null);
   const [lightMenu, setLightMenu] = useState<LightMenuRequest | null>(null);
+  const [portalMenu, setPortalMenu] = useState<PortalMenuRequest | null>(null);
   const [conditionTargets, setConditionTargets] = useState<readonly string[] | null>(null);
   const [imageTokenId, setImageTokenId] = useState<string | null>(null);
   const [auraTokenId, setAuraTokenId] = useState<string | null>(null);
@@ -278,6 +283,7 @@ export function PlayRoomPage(props: PlayRoomPageProps): React.JSX.Element {
   useConditionToolFollow(table ? { board: table.board, interaction, conditionTool } : null);
   const tool = useBoardInteraction(interaction, (state) => state.tool);
   const setupLock = useGridSetupLock(table?.board ?? null, interaction);
+  const portalLock = usePortalToolLock(table?.board ?? null, interaction);
   const drawMode = useBoardInteraction(interaction, (state) => state.drawMode);
   const ping = useBoardPings({
     renderer,
@@ -358,6 +364,7 @@ export function PlayRoomPage(props: PlayRoomPageProps): React.JSX.Element {
               onTokenHover={onTokenHover}
               onDoorMenu={(request) => isMaster && setDoorMenu(request)}
               onLightMenu={(request) => isMaster && setLightMenu(request)}
+              onPortalMenu={(request) => isMaster && setPortalMenu(request)}
               drawingStyle={props.drawingStyle}
               effectAreaStyle={props.effectAreaStyle}
               wallStyle={props.wallStyle}
@@ -414,6 +421,14 @@ export function PlayRoomPage(props: PlayRoomPageProps): React.JSX.Element {
                 lightColor={props.lightColor}
               />
             )}
+            {tool === 'portals' && !focus && table && (
+              <RoomPortalPanel
+                board={table.board}
+                interaction={interaction}
+                campaignId={campaign.id}
+                assets={props.assets}
+              />
+            )}
             <HoverCardLayer
               ref={hoverLayer}
               clock={props.interactionClock}
@@ -465,6 +480,14 @@ export function PlayRoomPage(props: PlayRoomPageProps): React.JSX.Element {
                 board={table.board}
                 interaction={interaction}
                 onClose={() => setLightMenu(null)}
+              />
+            )}
+            {portalMenu && table && (
+              <PortalMenu
+                request={portalMenu}
+                board={table.board}
+                interaction={interaction}
+                onClose={() => setPortalMenu(null)}
               />
             )}
             {conditionTargets && table && (
@@ -523,6 +546,13 @@ export function PlayRoomPage(props: PlayRoomPageProps): React.JSX.Element {
                 }}
               />
             )}
+            {table && !watchesOnly(role) && (
+              <CrossingPrompt
+                board={table.board}
+                interaction={interaction}
+                roomLayout={roomLayout}
+              />
+            )}
             <BoardStatusLine table={table} interaction={interaction} />
             <BoardRefusalBalloon interaction={interaction} />
             <DiceRollNotice
@@ -557,6 +587,7 @@ export function PlayRoomPage(props: PlayRoomPageProps): React.JSX.Element {
                 auraMotion={props.auraMotion}
                 fogLook={props.fogLook}
                 setupLock={setupLock}
+                portalLock={portalLock}
                 onConfigure={() => setSceneDialog(true)}
                 onNewToken={() => setTokenDialog({ tokenId: null })}
               />
