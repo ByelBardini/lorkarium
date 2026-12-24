@@ -25,9 +25,9 @@
     "@astrojs/check": "^0.9.12",
     "@lorkarium/tsconfig": "workspace:*",
     "@types/jsdom": "^30.0.0",
-    "@types/node": "^26.6.11",
-    "jsdom": "^31.0.1",
-    "playwright": "^1.65.2",
+    "@types/node": "^26.6.12",
+    "jsdom": "^31.3.0",
+    "playwright": "^1.66.0",
     "sharp": "^0.35.6",
     "typescript": "^6.0.3"
   }
