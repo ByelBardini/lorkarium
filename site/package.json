@@ -11,13 +11,13 @@
     "og:images": "node scripts/og-images.ts"
   },
   "dependencies": {
-    "@astrojs/sitemap": "^3.7.7",
+    "@astrojs/sitemap": "^3.7.8",
     "@fontsource-variable/cinzel": "^5.3.1",
     "@lorkarium/brand": "workspace:*",
     "@lorkarium/contracts": "workspace:*",
     "@lorkarium/dice-renderer": "workspace:*",
     "@tailwindcss/vite": "^4.3.5",
-    "astro": "^7.4.14",
+    "astro": "^7.5.2",
     "tailwindcss": "^4.3.5",
     "zod": "^4.6.7"
   },
